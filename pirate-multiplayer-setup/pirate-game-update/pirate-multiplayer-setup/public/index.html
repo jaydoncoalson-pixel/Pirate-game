@@ -6644,6 +6644,14 @@ window.__pgBoot = () => {
         end: () => { if (!STATE.swords.includes('emberbrand')) STATE.swords.push('emberbrand'); save(); setTimeout(() => { SFX.fanfare(); try { tutCard('EMBERBRAND', 'LEGENDARY BLADE EARNED', 3.5); } catch (e) {} toast('Ye received the Emberbrand! Equip it from the Swords panel (I).'); }, 900); } },
     ] };   // (the story comes first in the quest list)
   // ---- quests of the wider sea ----
+  QUESTS.greyghost = { title: 'The Grey Ghost', reward: 3500, giver: 'Captain Inez', hint: 'Captain Inez, on the Port Coral dock, has lost ships to something in the east.',
+    start: ["Three ships lost in the Grey Reach this season, east of Skull Isle. No storm, no raiders. Just bite marks.", "The old hands call it the Grey Ghost. A shark, captain, longer than my whole ship.", "Kill it, and every captain in Port Coral will drink to yer name."],
+    done: ["The Grey Ghost, dead. I still dream about that fin. But less now."],
+    stages: [
+      { type: 'sail', at: () => MEGZ, r: 1800, text: 'Sail into the Grey Reach, far east of Skull Isle' },
+      { type: 'kill', what: 'megalodon', n: 1, at: () => MEGZ, text: 'Slay the Megalodon of the Grey Reach' },
+      { type: 'talk', npc: 'Captain Inez', text: 'Tell Captain Inez on the Port Coral dock that the Grey Ghost is dead', lines: ["Ye killed it? Ye actually killed it!", "Keep that tooth, captain. And take this: the Reach is safe to fish again, and Port Coral pays its debts."] },
+    ] };
   const N_ = k => () => NISL[k];
   Object.assign(QUESTS, {
     thornback: { title: 'Thorns and Blackwater', reward: 1100, giver: 'Ranger Kestrel', hint: 'Ranger Kestrel, on the beach of Thornback Isle in the far south-west, has trouble with the Blackwater.',
@@ -6726,7 +6734,7 @@ window.__pgBoot = () => {
   }
   // legendary weapons earned by feats: the moment the feat's done, the weapon is yers
   const LEGEND_FEATS = [
-    ['sword', 'krakenfang', () => (STATE.krKills || 0) >= 3], ['sword', 'serpenttooth', () => (STATE.serpKills || 0) >= 5],
+    ['sword', 'megatooth', () => (STATE.megKills || 0) >= 1], ['sword', 'krakenfang', () => (STATE.krKills || 0) >= 3], ['sword', 'serpenttooth', () => (STATE.serpKills || 0) >= 5],
     ['pistol', 'stormcaller', () => (STATE.raiderKills || 0) >= 30], ['pistol', 'widowskiss', () => STATE.quests.ghostblade === 'done'], ['pistol', 'dragonbreath', () => (STATE.levKills || 0) >= 1],
   ];
   function legendCheck() {
@@ -6765,6 +6773,7 @@ window.__pgBoot = () => {
       const st = curStage(id); if (!st) continue;
       let hit = false;
       if (st.type === 'kill') { hit = kind === 'bandit' ? st.what === info : kind === 'raider' && (st.what === 'raider' || (st.what === 'galleon' && info === 'galleon'));
+        if (kind === 'meg') hit = st.what === 'megalodon';
         if (hit && st.near) { const a = st.near(); hit = !!a && Math.hypot(P.pos.x - a.x, P.pos.z - a.z) < (st.nr || 350); } }   // (some only count on one island)
       else if (st.type === 'cargo') hit = kind === 'cargo';
       else if (st.type === 'kraken') { const a = st.at(); hit = kind === 'kraken' && (STATE.qprog[id] === 1 || (ship && Math.hypot(ship.x - a.x, ship.z - a.z) < st.r * 4)); }
@@ -7355,6 +7364,8 @@ window.__pgBoot = () => {
       ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI - r.heading); ctx.fillStyle = r.admiral ? '#141414' : r.bountied ? '#e8c44a' : '#c0392b'; ctx.strokeStyle = r.admiral ? '#e8c44a' : '#1c1c1c'; ctx.lineWidth = r.admiral ? 2.5 : 1.5;
       ctx.beginPath(); ctx.moveTo(0, -7 * sz); ctx.lineTo(4 * sz, 5 * sz); ctx.lineTo(-4 * sz, 5 * sz); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     }
+    try { const [x, y] = S(MEGZ.x, MEGZ.z), [x2] = S(MEGZ.x + MEGZ.r, MEGZ.z), rr = Math.max(6, Math.abs(x2 - x)); ctx.strokeStyle = 'rgba(200,215,225,.5)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, rr, 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
+      if (big) { ctx.fillStyle = '#d8e4ec'; ctx.font = 'italic 12px Georgia'; ctx.textAlign = 'center'; ctx.fillText('The Grey Reach', x, y + rr + 13); } } catch (e) {}
     try { if (ABY.built) { const [x, y] = S(ABY.x, ABY.z), [x2] = S(ABY.x + 600, ABY.z), rr = Math.max(5, Math.abs(x2 - x)); ctx.fillStyle = 'rgba(2,10,14,.75)'; ctx.strokeStyle = '#3ff2ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.stroke(); if (big) { ctx.fillStyle = '#bff8ff'; ctx.font = 'italic 13px Georgia'; ctx.textAlign = 'center'; ctx.fillText('The Abyssal Trench', x, y - rr - 6); } } } catch (e) {}
     try { if (isleOwned()) { const I = isleI(), [x, y] = S(I.c.x, I.c.y); ctx.fillStyle = '#2b4a7a'; ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 7, y - 1); ctx.lineTo(x + 5, y - 1); ctx.lineTo(x + 5, y + 6); ctx.lineTo(x - 5, y + 6); ctx.lineTo(x - 5, y - 1); ctx.lineTo(x - 7, y - 1); ctx.closePath(); ctx.fill(); ctx.stroke(); } } catch (e) {}
     try { drawFactions(ctx, S); } catch (e) {}
@@ -7539,6 +7550,8 @@ window.__pgBoot = () => {
   };
   // three more legendary blades, each earned by a feat (checked by legendCheck below)
   Object.assign(SWORDS, {
+    megatooth: { name: 'Megatooth', desc: "A single tooth from the Megalodon of the Grey Reach, serrated like a saw and hafted in sharkskin. Passive: every hit tears a bleeding wound, and every 4th hit is a savage bite for half again the damage.", dmg: 80, cool: 0.42, reach: 3.3, arc: 0.0, cost: {}, gold: 0, legendary: true,
+      get claim() { return `Slay the Megalodon of the Grey Reach (${Math.min(1, STATE.megKills || 0)}/1).`; }, look: { style: 'megatooth', blade: 0xf2ece0, guard: 0x4a545c, len: 0.95, curve: 0.04, width: 0.5 } },
     krakenfang: { name: 'Krakenfang', desc: "A great curved blade carved from the Kraken's own beak-tooth, its grip wound with a dried tentacle. Passive: every few blows a tentacle bursts from the ground beneath yer foe and lashes everyone around it.", dmg: 76, cool: 0.44, reach: 3.6, arc: 0.0, cost: {}, gold: 0, legendary: true,
       get claim() { return `Defeat the Kraken 3 times (${Math.min(3, STATE.krKills || 0)}/3).`; }, look: { style: 'krakenfang', blade: 0xece2cc, guard: 0x6a3a7a, len: 1.3, curve: 0.34, width: 0.17 } },
     serpenttooth: { name: "Serpent's Tooth", desc: "A sea serpent's fang, long as a man's arm and still wet with venom. Light and quick. Passive: hits poison yer foe (venom stacks up to 3 times, 9 damage a second each).", dmg: 62, cool: 0.32, reach: 3.4, arc: 0.18, cost: {}, gold: 0, legendary: true,
@@ -7557,6 +7570,7 @@ window.__pgBoot = () => {
     saber: ['Discipline', 'Each hit in an unbroken combo adds +10% damage (up to +40%).'],
     golden: ['Plunder', 'Foes ye defeat drop extra gold, and crits shake coins loose.'],
     flame: ['Burn', 'Hits set foes alight: 12 damage a second for 3 s.'],
+    megatooth: ['Frenzy', 'Every hit bleeds (10 damage a second for 4 s); every 4th hit bites for 50% more.'],
     krakenfang: ['Tentacle Lash', 'Every 3rd hit a tentacle bursts from the ground under yer foe, striking all within 5 m for 60% damage.'],
     serpenttooth: ['Venom', 'Hits poison: 9 damage a second for 4 s, stacking up to 3 times.'],
     emberbrand: ['Molten', 'Hits burn (14 a second for 3 s); a finishing blow erupts in a ring of fire hitting all within 5 m for 50%.'],
@@ -7581,6 +7595,8 @@ window.__pgBoot = () => {
       for (let k = 0; k < 14; k++) { const a = k / 14 * 6.28; puff(pos.x, pos.y + 0.6, pos.z, { color: k % 3 ? 0x9ff0ff : 0xffffff, size: 0.35 + Math.random() * 0.3, life: 0.5, grow: 0.8, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, vy: 2 + Math.random() * 2, op: 0.85 }); }
       SWP.undertow = false; }
     if (id === 'scimitar') tg.bleed = { t: 4, dps: 8 };
+    if (id === 'megatooth') { tg.bleed = { t: 4, dps: 10 }; SWP.mgN = (SWP.mgN || 0) + 1;
+      if (SWP.mgN % 4 === 0) { legendSplash(null, pos, 1.2, Math.round(dm * 0.5)); for (let k = 0; k < 8; k++) puff(pos.x, pos.y + 1, pos.z, { color: 0x9a1010, size: 0.4, life: 0.6, grow: 0.8, vx: (Math.random() - 0.5) * 6, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 6, op: 0.9 }); } }
     if (id === 'flame') tg.burn = { t: 3, dps: 12 };
     if (id === 'serpenttooth') { const v = tg.venom; tg.venom = { t: 4, dps: Math.min(27, (v && v.t > 0 ? v.dps : 0) + 9) }; puff(pos.x, pos.y + 1.2, pos.z, { color: 0x6aff8a, size: 0.35, life: 0.5, grow: 0.8, vy: 1, op: 0.85 }); }
     if (id === 'emberbrand') { tg.burn = { t: 3, dps: 14 };
@@ -7619,7 +7635,7 @@ window.__pgBoot = () => {
     PLAYER.move = { mul: 2.1 + power * 1.3, reach: 1.25 + power * 0.25, arc: -1, heavy: true, slam: true, kb: 10 + power * 6 }; CMB.comboT = 0;
     SFX.swing(); setTimeout(() => SFX.swing(), 90); if (window.__mpSlash) window.__mpSlash(0.3);
   }
-  const SWCOL = { krakenfang: 0xd8b8f0, serpenttooth: 0x7affa0, emberbrand: 0xff8a2a, rusty: 0xe8d8c8, steel: 0xf2f6ff, axe: 0xd8dde2, rapier: 0xffffff, scimitar: 0xfff0c8, saber: 0xcfe0ff, golden: 0xffd86a, flame: 0xffa050, tidecaller: 0x7fe8ff, ghost: 0xaaffd8, admiral: 0xff5a5a, cursed: 0x1a181c };
+  const SWCOL = { megatooth: 0xf0f4ff, krakenfang: 0xd8b8f0, serpenttooth: 0x7affa0, emberbrand: 0xff8a2a, rusty: 0xe8d8c8, steel: 0xf2f6ff, axe: 0xd8dde2, rapier: 0xffffff, scimitar: 0xfff0c8, saber: 0xcfe0ff, golden: 0xffd86a, flame: 0xffa050, tidecaller: 0x7fe8ff, ghost: 0xaaffd8, admiral: 0xff5a5a, cursed: 0x1a181c };
   function updateSwordExtras(dt) {
     SWP.dashCd = Math.max(0, (SWP.dashCd || 0) - dt);
     if (SWP.cmdT > 0) { SWP.cmdT -= dt; if (SWP.cmdT <= 0) SWP.cmdN = 0; }
@@ -7830,6 +7846,21 @@ window.__pgBoot = () => {
       const R = Math.random;
       bladeKit(g, { len: lk.len, curve: lk.curve, body: iron, edge: metal(0xc4c8cc, 60), w: t => 0.1 * (1 - 0.45 * t) + 0.012,
         each: (i, tm, cy, cz, rx, w) => { if (i % 2 === 0 || i === 5) { const sp = new THREE.Mesh(new THREE.CircleGeometry(0.012 + (i % 3) * 0.006, 6), rust); sp.position.set(0.012, cy + (i % 2 ? -1 : 1) * w * 0.15, cz); sp.rotation.y = Math.PI / 2; g.add(sp); } if (i === 3 || i === 7) { const nick = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.025), matte(0x1a1612)); nick.position.set(0, cy - w / 2, cz); g.add(nick); } } });
+      return g;
+    }
+    if (S === 'megatooth') {
+      // Megatooth: one great triangular shark's tooth, ivory with a dark root, both edges serrated like a saw; the grip is
+      // bound in rough grey sharkskin, the guard is a ring of smaller teeth and the pommel a blunt grey fin
+      const ivory = metal(0xf2ece0, 60), root = matte(0x5a4a3a), skinM = matte(0x4a545c), skinL = matte(0x6a747c), toothS = metal(0xe8e2d4, 50);
+      gripKit(g, { len: 0.24, r: 0.032, mat: skinM, band: skinL, bands: 9 });
+      { const fn = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 3), skinM); fn.scale.set(0.35, 1, 1); fn.position.set(0, 0, -0.29); fn.rotation.x = -Math.PI / 2; g.add(fn); }   // the fin pommel
+      for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28, c = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 4), toothS); c.position.set(Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0.02); c.rotation.set(Math.PI / 2 - 0.5, 0, 0); c.lookAt(Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0.1); g.add(c); }   // a ring of small teeth for a guard
+      g.add(at3(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), root), 0, 0, 0.035, Math.PI / 2));
+      const W = t => lk.width * Math.pow(1 - t, 1.15) * (t < 0.08 ? 0.75 + t * 3 : 1) + 0.006;
+      const B = bladeKit(g, { len: lk.len, curve: lk.curve, body: ivory, edge: metal(0xfffaf0, 120), w: W, thick: 0.03, segs: 16,
+        each: (i, tm, cy, cz, rx, w) => { if (tm < 0.12) { const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.034, w * 0.96, 0.03), root); r2.position.set(0, cy, cz); g.add(r2); } } });
+      for (let i = 2; i < 30; i++) { const t = i / 30, p = B.at(t), w = W(t); for (const sd of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.022, 3), metal(0xfffaf0, 90)); c.position.set(0, p.y + sd * (w / 2 + 0.006), p.z); c.rotation.x = sd > 0 ? -0.6 : Math.PI + 0.6; g.add(c); } }   // serrations down both edges
+      g.add(at3(legendGlow(0xd0e8ff, 0.2), 0, 0, 0.1));
       return g;
     }
     if (S === 'krakenfang') {
@@ -8454,9 +8485,11 @@ window.__pgBoot = () => {
     for (const b of bandits) if (b.state !== 'dead' && b.state !== 'gone') out.push({ o: b, pos: b.pos, k: 'b' });
     for (const c of activeFighters()) out.push({ o: c, pos: c.pos, k: 'f' });
     if (window.__mpGunTargets) try { for (const t of window.__mpGunTargets()) out.push(t); } catch (e) {}   // other captains
+    if (MEG.on && (MEG.st === 'bite' || MEG.st === 'stun')) { const hp = megPt(15, 1); out.push({ o: MEG, pos: new THREE.Vector3(hp.x, hp.y, hp.z), k: 'm' }); }   // the Megalodon's head, up beside the hull
     return out;
   }
   function pistolHit(t, dm, fx, fz, heavy, tag) {
+    if (t.k === 'm') { megHurt(dm, t.pos); return; }
     if (t.k === 'p') { const pd = Math.min(70, Math.round(dm * 0.6)); if (window.__mpGunHit) window.__mpGunHit(t.peer, pd); dmgNum(t.pos, tag ? `${pd}${tag}` : `${pd}`, tag ? 'crit' : 'heavy'); puff(t.pos.x, t.pos.y + 1.3, t.pos.z, { color: 0xb02020, size: 0.7, life: 0.35, grow: 1, op: 0.9 }); return; }   // vs players: 60% damage, at most 70 a shot
     if (t.k === 'b') { hitBandit(t.o, dm); dmgNum(t.o.pos, tag ? `${dm}${tag}` : `${dm}`, tag ? 'crit' : heavy ? 'heavy' : ''); banditFlinch(t.o, heavy, fx, fz); }
     else { if (hitFighter(t.o, dm, heavy) !== false) dmgNum(t.o.pos, tag ? `${dm}${tag}` : `${dm}`, tag ? 'crit' : heavy ? 'heavy' : ''); if (t.o.st === 'dead') try { swordOnKill(); } catch (e) {} }
@@ -8536,7 +8569,7 @@ window.__pgBoot = () => {
   setTimeout(() => { try { refreshPistol(); } catch (e) {} }, 0);
   window.__legCam = (n) => { const P0 = P.pos; if (n === 'hilt') window.__camO = [P0.x + 1.5, 296.5, P0.z - 50.5, P0.x, 296.2, P0.z - 60]; else if (n === 'pist') window.__camO = [P0.x + 210, 300.3, P0.z - 52.5, P0.x + 210, 300, P0.z - 60]; };
   window.__leg = { give: () => { for (const k of ['krakenfang', 'serpenttooth', 'emberbrand']) if (!STATE.swords.includes(k)) STATE.swords.push(k); }, sword: id => { STATE.sword = id; refreshBlade(); onSwordChanged(); setWeapon('cutlass'); }, swing: () => { const b = bandits.filter(b => b.state !== 'dead' && b.state !== 'gone').sort((x, y) => Math.hypot(x.pos.x - P.pos.x, x.pos.z - P.pos.z) - Math.hypot(y.pos.x - P.pos.x, y.pos.z - P.pos.z))[0]; if (b) { P.facing = Math.atan2(b.pos.x - P.pos.x, b.pos.z - P.pos.z); yaw = P.facing + Math.PI; } playerAttack(); }, feats: () => { STATE.krKills = 3; STATE.serpKills = 5; STATE.raiderKills = 30; STATE.levKills = 1; STATE.quests.ghostblade = 'done'; legendCheck(); return JSON.stringify([STATE.swords, STATE.pistols]); },
-    showSwords: () => { const g = new THREE.Group(); ['krakenfang', 'serpenttooth', 'emberbrand'].forEach((k, i) => { const o = new THREE.Group(), b = buildBlade(SWORDS[k].look); b.rotation.x = -Math.PI / 2; o.add(b); o.rotation.y = Math.PI / 2; o.position.set(-0.5 + i * 0.5, -0.7, 0); g.add(o); }); g.scale.setScalar(9); g.position.set(P.pos.x, 300, P.pos.z - 60); scene.add(g); window.__camO = [P.pos.x + 4, 300, P.pos.z - 36, P.pos.x, 300, P.pos.z - 60]; },
+    showSwords: (L) => { const g = new THREE.Group(); (L || ['krakenfang', 'serpenttooth', 'emberbrand']).forEach((k, i) => { const o = new THREE.Group(), b = buildBlade(SWORDS[k].look); b.rotation.x = -Math.PI / 2; o.add(b); o.rotation.y = Math.PI / 2; o.position.set(-0.5 + i * 0.5, -0.7, 0); g.add(o); }); g.scale.setScalar(9); g.position.set(P.pos.x, 300, P.pos.z - 60); scene.add(g); window.__camO = [P.pos.x + 4, 300, P.pos.z - 36, P.pos.x, 300, P.pos.z - 60]; },
     showPistols: () => { const g = new THREE.Group(); ['stormcaller', 'widowskiss', 'dragonbreath'].forEach((k, i) => { const o = new THREE.Group(), m = buildPistol(PISTOLS[k].look); m.rotation.x = Math.PI / 2; o.add(m); o.rotation.y = -Math.PI / 2; o.position.set(-0.75 + i * 0.75, 0, 0); g.add(o); }); g.scale.setScalar(10); g.position.set(P.pos.x + 200, 300, P.pos.z - 60); scene.add(g); window.__camO = [P.pos.x + 200, 300, P.pos.z - 47, P.pos.x + 200, 300, P.pos.z - 60]; } };
   window.__pis = { equip: pistolEquip, fire: firePistol, PLAYER, curPistol, PISTOLS, yaw: v => { yaw = v; },
     near: () => { const b = bandits.find(b => b.state !== 'dead' && b.state !== 'gone'); if (!b) return null; P.pos.set(b.pos.x - 10, b.pos.y, b.pos.z); yaw = Math.atan2(b.pos.x - P.pos.x, b.pos.z - P.pos.z) + Math.PI; b.state = 'idle'; return { hp: b.hp, name: b.name }; },
@@ -10561,7 +10594,7 @@ window.__pgBoot = () => {
         }
       }
       if (!hit && !b.enemy && serpentBallHit(x, y, z, b.dmg || 11)) { hit = true; SFX.crash({ x, z }); }
-      if (!hit && !b.enemy && (bwBallHit(x, y, z, b.dmg || 11) || stbBallHit(x, y, z, b.dmg || 11))) { hit = true; SFX.crash({ x, z }); }
+      if (!hit && !b.enemy && (bwBallHit(x, y, z, b.dmg || 11) || stbBallHit(x, y, z, b.dmg || 11) || megBallHit(x, y, z, b.dmg || 11))) { hit = true; SFX.crash({ x, z }); }
       if (!hit && !b.enemy && BALL_HOOKS.some(f => f(x, y, z, b))) { hit = true; SFX.crash({ x, z }); }
       if (!hit && y < waveHeight(x, z, t)) {
         hit = true; if (b.mortar) mortarBurst(x, z, b);
@@ -10776,7 +10809,7 @@ window.__pgBoot = () => {
         if (mv.slam || PLAYER.swingKind === 3) CMB.shake = Math.max(CMB.shake, 0.8);
         if (hits) { const fin = PLAYER.swingKind === 2 || !!mv.heavy; CMB.shake = Math.max(CMB.shake, (fin ? 0.45 : 0.22) + (critHit ? 0.2 : 0)); CMB.stop = fin || critHit ? 0.09 : 0.05; if (critHit) CMB.riposteT = 0; if (fin) SFX.hit(); }
         krSwordHit(curSword());
-        serpentSwordHit(curSword());
+        serpentSwordHit(curSword()); megSwordHit(curSword());
         if (STATE.sword === 'seasword') { if (SEAF.on) seaFormSlashes(); else seaSlash(); const wp = new THREE.Vector3(); player.root.getWorldPosition(wp); const rx = wp.x + fx * 2.2, rz = wp.z + fz * 2.2; for (let k = 0; k < 8; k++) { const a = P.facing + (k - 3.5) * 0.28; puff(rx, wp.y + 1.1, rz, { color: 0xbff8ff, size: 0.7, life: 0.5, grow: 2.2, vx: Math.sin(a) * 10, vz: Math.cos(a) * 10, vy: 1.5, op: 0.75 }); } }   // the swing throws a fan of spray
       }
     }
@@ -11421,6 +11454,7 @@ window.__pgBoot = () => {
     try {
       if (LEV.on && levNear()) return 0;
       if (STB.on) return 0;
+      if (MEG.on && MEG.st !== 'leave' && MEG.st !== 'dying') return 0;
       if (VOID.st !== 'none') return 0;
       if (bwLive() && Math.hypot(BWS.m.B.position.x - P.pos.x, BWS.m.B.position.z - P.pos.z) < 2600) return 0;
       if (KR.lock && KR.lock === ship && (KR.st === 'attack' || KR.st === 'grip')) return 0.15;
@@ -13917,6 +13951,169 @@ window.__pgBoot = () => {
       if (tmp2.z < 1) { STB.tag.style.display = 'block'; STB.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; STB.bar.style.width = Math.max(0, STB.hp / STB.max * 100) + '%'; } else STB.tag.style.display = 'none'; }
     else STB.tag.style.display = 'none';
   }
+  // ---------- The Megalodon of the Grey Reach ----------
+  // A shark the length of a galleon hunts the open water east of Skull Isle. Sail (or swim!) into the Grey Reach and its
+  // fin breaks the surface: it circles, closer and closer, then charges and bursts up beside the hull to bite. Hurt it
+  // badly and it starts to breach, hurling itself clean out of the sea to crash down across yer deck. Cannonballs hurt
+  // it whenever it's near the surface (more when it's out of the water), and blades and pistols reach it when it bites.
+  // It's yer own fight (each captain meets their own, online too). Once slain it's a while before another finds the Reach.
+  const MEGZ = { x: 4800 * WS, z: -3000 * WS, r: 2400, name: 'The Grey Reach' };
+  const MEG = { on: false, st: '', t: 0, hp: 0, max: 0, x: 0, z: 0, y: -40, h: 0, vy: 0, pitch: 0, roll: 0, ang: 0, rad: 240, m: null, tag: null, bar: null, cool: 0, hitDone: false, wt: 0, told: {} };
+  function makeMeg() {
+    const G = new THREE.Group(), top = new THREE.Color(0x46525c), belly = new THREE.Color(0xdcd6cb), tmpc = new THREE.Color();
+    const skin = new THREE.MeshLambertMaterial({ vertexColors: true }), finM = lam(0x3a444d), dark = new THREE.MeshBasicMaterial({ color: 0x0a0a0c }), mouthM = lam(0x5a1e22), toothM = lam(0xf2eee2), scarM = lam(0x8a949a);
+    // countershaded: dark grey on the back fading to a pale belly
+    const paint = (geo, cut) => { const p = geo.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const k = sstep(cut - 0.9, cut + 0.9, p.getY(i)); tmpc.copy(belly).lerp(top, k); c[i * 3] = tmpc.r; c[i * 3 + 1] = tmpc.g; c[i * 3 + 2] = tmpc.b; } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo; };
+    const blob = (rx, ry, rz, x, y, z, cut, par = G) => { const g = new THREE.SphereGeometry(1, 26, 16); g.scale(rx, ry, rz); g.translate(x, y, z); const m = new THREE.Mesh(paint(g, cut), skin); par.add(m); return m; };
+    const finShape = (pts, depth) => { const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) { const q = pts[i]; if (q.length === 4) sh.quadraticCurveTo(q[0], q[1], q[2], q[3]); else sh.lineTo(q[0], q[1]); }
+      const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: depth * 0.4, bevelSize: depth * 0.5, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -depth / 2); return g; };
+    const body = new THREE.Group(); G.add(body);
+    blob(5.2, 4.7, 13, 0, 0, 1.5, -0.8, body);                          // the great barrel of the body
+    blob(4.3, 3.3, 6.5, 0, 0.7, 13.5, -0.6, body);                      // the head, tapering to a blunt snout
+    blob(2.6, 1.6, 2.4, 0, 1.4, 19.2, 0.4, body);
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), mouthM); mouth.scale.set(3.6, 1.0, 5.4); mouth.position.set(0, -1.7, 15); body.add(mouth);   // the red of the mouth, seen when it gapes
+    const jaw = new THREE.Group(); jaw.position.set(0, -1.9, 10.5); body.add(jaw);
+    blob(3.7, 1.35, 5.8, 0, -0.4, 4.6, 0.6, jaw);                        // the lower jaw, pale underneath
+    const tooth = (par, x, y, z, s, down) => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.32 * s, 1.25 * s, 4), toothM); c.position.set(x, y, z); c.rotation.x = down ? Math.PI : 0; par.add(c); };
+    for (let k = -8; k <= 8; k++) { const a = k / 8 * 1.32, s = 1.15 - Math.abs(k) * 0.06;
+      tooth(body, Math.sin(a) * 3.35, -1.85, 10.5 + Math.cos(a) * 5.9, s, true);                // the upper row, hanging down
+      tooth(jaw, Math.sin(a) * 3.1, 0.75, 4.4 + Math.cos(a) * 5.2 - 4.2 + 4.2, s * 0.9, false); }   // the lower row, pointing up
+    for (const sd of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), dark); eye.position.set(sd * 3.25, 1.35, 15.4); body.add(eye);   // dead black eyes
+      for (let k = 0; k < 5; k++) { const gl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.4 - k * 0.2, 0.3), dark); gl.position.set(sd * 4.65, -0.2, 8.6 - k * 1.05); gl.rotation.set(0, sd * 0.2, sd * 0.12); body.add(gl); }   // gill slits
+      for (let k = 0; k < 2; k++) { const sc = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 3 - k), scarM); sc.position.set(sd * (3.9 - k * 0.3), 2.4 - k * 0.8, 12 - k * 2.5); sc.rotation.set(0.3 * sd, sd * 0.35, 0); body.add(sc); }   // old scars
+      const pec = new THREE.Mesh(finShape([[0, 0], [5, 0, 9, -7.5], [3.5, -4, 0, 0]], 0.7), finM); pec.rotation.set(0, sd > 0 ? -Math.PI / 2 : Math.PI / 2, 0); pec.position.set(sd * 4.2, -2.4, 7.5); pec.rotation.z = sd * 0.5; body.add(pec);   // pectoral fins, swept back
+    }
+    const dorsal = new THREE.Mesh(finShape([[5, 0], [-5.5, 0], [-4.5, 5, -7.5, 10.5], [-1, 6, 5, 0]], 0.9), finM); dorsal.rotation.y = -Math.PI / 2; dorsal.position.set(0, 3.7, 1.5); body.add(dorsal);   // the fin that breaks the water
+    const tail = new THREE.Group(); tail.position.set(0, 0, -9.5); G.add(tail);
+    blob(3.5, 3.3, 7.5, 0, 0.2, -4, -0.4, tail);
+    const tail2 = new THREE.Group(); tail2.position.set(0, 0.3, -10.5); tail.add(tail2);
+    blob(1.9, 2.1, 4.5, 0, 0, -2.5, -0.2, tail2);
+    const fin2 = new THREE.Mesh(finShape([[1.5, 0], [-1.5, 0], [-1.6, 2.2], [1.5, 0]], 0.5), finM); fin2.rotation.y = -Math.PI / 2; fin2.position.set(0, 2.9, -6); tail.add(fin2);
+    const caudal = new THREE.Mesh(finShape([[1.5, 0], [-2, 2, -6.5, 11], [-3.5, 4, -1, 0], [-3.5, -3, -5.5, -7.5], [-0.5, -3, 1.5, 0]], 0.6), finM); caudal.rotation.y = -Math.PI / 2; caudal.position.set(0, 0, -6); tail2.add(caudal);   // the great crescent tail
+    G.scale.setScalar(0.88); G.visible = false; scene.add(G);
+    return { G, body, jaw, tail, tail2 };
+  }
+  function megTarget() {   // what it's hunting: yer ship, or ye, if ye're daft enough to swim out here
+    if (ship && (sailing || onShip) && !ship.sinking && !ship.tutWreck) return { x: ship.x, z: ship.z, ship: true, r: ship.T.B / 2 };
+    if (!inInterior && !DUN.on && krSwimming()) return { x: P.pos.x, z: P.pos.z, ship: false, r: 1 };
+    return null;
+  }
+  function megStart() {
+    if (!MEG.m) { MEG.m = makeMeg(); const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = 'The Megalodon<div class="ehp"><div></div></div>'; tag.style.display = 'none'; tagLayer.appendChild(tag); MEG.tag = tag; MEG.bar = tag.querySelector('.ehp div'); }
+    const tg = megTarget(); if (!tg) return;
+    const fire = ship ? Math.max(12, gunCount(ship) * shotDamage(ship, false)) : 60;
+    MEG.max = MEG.hp = Math.round(Math.min(8000, Math.max(1400, fire * 14)));
+    MEG.on = true; MEG.ang = Math.random() * 6.28; MEG.rad = 300; MEG.x = tg.x + Math.sin(MEG.ang) * MEG.rad; MEG.z = tg.z + Math.cos(MEG.ang) * MEG.rad; MEG.y = -30; MEG.pitch = MEG.roll = 0; MEG.h = MEG.ang + Math.PI / 2;
+    MEG.m.G.visible = true; MEG.told = {}; megSt('stalk');
+    try { tutCard('THE MEGALODON', 'A FIN BREAKS THE WATER', 3.4); } catch (e) {}
+    toast(tg.ship ? 'A fin, tall as a sail, cuts the water and begins to circle yer ship...' : 'Something huge is circling ye in the water. Swim. NOW.');
+  }
+  function megSt(st) { MEG.st = st; MEG.t = 0; MEG.hitDone = false; }
+  function megEnd(won) {
+    MEG.on = false; if (MEG.tag) MEG.tag.style.display = 'none'; if (MEG.m) MEG.m.G.visible = false;
+    if (won) { MEG.cool = performance.now() + 6 * 60 * 1000; STATE.megKills = (STATE.megKills || 0) + 1; save();
+      addGold(2500, 'The Megalodon'); addMat('pearl', 4); questEvent('meg', 'megalodon');
+      toast(`The Megalodon is dead! Yer crew hack a tooth the size of a cutlass from its jaw. (${STATE.megKills} slain)`); }
+    else MEG.cool = performance.now() + 25 * 1000;   // (it lost ye: it'll find ye again soon enough if ye linger)
+  }
+  function megHurt(n, pos) {
+    if (!MEG.on || MEG.st === 'dying') return;
+    MEG.hp -= n; dmgNum(pos, `${Math.round(n)}`, 'heavy'); puff(pos.x, pos.y, pos.z, { color: 0x8a1010, size: 3, life: 1.2, grow: 1.8, vy: 1, op: 0.85 });
+    if (MEG.hp <= 0) { MEG.hp = 0; megSt('dying'); SFX.crash({ x: MEG.x, z: MEG.z }); CMB.shake = Math.max(CMB.shake, 0.8); }
+    else if (MEG.st === 'stalk' && Math.random() < 0.12) megSt(MEG.hp < MEG.max * 0.7 && Math.random() < 0.5 ? 'breachIn' : 'charge');   // stung, it comes for ye
+  }
+  // where its head and tail are in the world (for hits)
+  const megPt = (along, up) => { const k = 0.88; return { x: MEG.x + Math.sin(MEG.h) * along * k * Math.cos(MEG.pitch), y: MEG.y + (up + along * Math.sin(-MEG.pitch)) * k, z: MEG.z + Math.cos(MEG.h) * along * k * Math.cos(MEG.pitch) }; };
+  function megBallHit(x, y, z, dmg) {
+    if (!MEG.on || MEG.st === 'dying' || MEG.y < -14) return false;
+    const a = megPt(19, 0), b = megPt(-22, 0), abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, L2 = abx * abx + aby * aby + abz * abz;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (y - a.y) * aby + (z - a.z) * abz) / L2)), d = Math.hypot(x - (a.x + abx * t), y - (a.y + aby * t), z - (a.z + abz * t));
+    if (d > 6.5 + (MEG.st === 'stalk' ? 3 : 0)) return false;
+    const exposed = MEG.st === 'bite' || MEG.st === 'breach' || MEG.st === 'stun';
+    megHurt(dmg * (exposed ? 1.6 : 1), { x, y: Math.max(y, 1), z }); return true;
+  }
+  function megSwordHit(sw) {   // only when its head is up beside the hull, or ye're in the water with it
+    if (!MEG.on || (MEG.st !== 'bite' && MEG.st !== 'stun')) return;
+    const hp = megPt(15, 1);
+    if (Math.hypot(P.pos.x - hp.x, P.pos.z - hp.z) < sw.reach + 7 && Math.abs(P.pos.y - hp.y) < 9) megHurt(sw.dmg * 1.2, hp);
+  }
+  function updateMeg(dt, t) {
+    if (!MEG.on) {
+      if (performance.now() < MEG.cool || TUT.on || inInterior || DUN.on || STB.on) return;
+      const tg = megTarget(); if (tg && Math.hypot(tg.x - MEGZ.x, tg.z - MEGZ.z) < MEGZ.r) megStart();
+      return;
+    }
+    const C = MEG.m, tg = megTarget(); MEG.t += dt;
+    if (MEG.st !== 'dying' && MEG.st !== 'leave' && (!tg || Math.hypot(tg.x - MEGZ.x, tg.z - MEGZ.z) > MEGZ.r + 1600)) { megSt('leave'); toast('The fin turns away and sinks from sight. It won\'t follow ye out of the Reach.'); }
+    const sx = tg ? tg.x : MEG.x + 100, sz = tg ? tg.z : MEG.z, d = Math.hypot(sx - MEG.x, sz - MEG.z);
+    let spd = 0, tx = sx, tz = sz, wantY = -6, open = 0, swim = 1, turn = 1.5, wantPitch = 0, wantRoll = 0;
+    switch (MEG.st) {
+      case 'stalk':   // the fin circles, tighter and tighter
+        MEG.rad = Math.max(110, MEG.rad - dt * 9); MEG.ang += dt * (24 / MEG.rad); tx = sx + Math.sin(MEG.ang) * MEG.rad; tz = sz + Math.cos(MEG.ang) * MEG.rad; spd = 26; wantY = MEG.t < 2 ? -30 + 25.5 * (MEG.t / 2) : -4.5;
+        if (!MEG.told.stalk && MEG.t > 4) { MEG.told.stalk = true; toast('Keep yer guns on that fin! Shoot it while it circles.'); }
+        if (MEG.t > 12 + Math.random() * 6 * dt * 60 / 60 + (MEG.hp / MEG.max) * 5) megSt(MEG.hp < MEG.max * 0.7 && Math.random() < 0.45 ? 'breachIn' : 'charge');
+        break;
+      case 'charge':   // straight for the hull, dropping under as it closes
+        spd = 44; swim = 1.8; turn = 2.6; wantY = d < 140 ? -10 : -4.5;
+        if (d < (tg ? tg.r : 4) + 24) { megSt('bite'); MEG.h = Math.atan2(sx - MEG.x, sz - MEG.z); }
+        if (MEG.t > 14) megSt('stalk');
+        break;
+      case 'bite': {   // it erupts beside the hull, jaws wide, and bites
+        const ax = (MEG.x - sx) / Math.max(d, 1), az = (MEG.z - sz) / Math.max(d, 1), reach = (tg ? tg.r : 2) + 15;
+        MEG.x += (sx + ax * reach - MEG.x) * Math.min(1, dt * 3); MEG.z += (sz + az * reach - MEG.z) * Math.min(1, dt * 3);
+        wantY = -2.5; wantPitch = -0.55; open = MEG.t < 0.75 ? Math.min(1, MEG.t / 0.5) : Math.max(0, 0.15 - (MEG.t - 0.75)); swim = 0.4; turn = 5;
+        if (MEG.t < 0.1) { for (let k = 0; k < 14; k++) wSplash(MEG.x + (Math.random() - 0.5) * 20, 1, MEG.z + (Math.random() - 0.5) * 20, true); SFX.splash({ x: MEG.x, z: MEG.z }, true); }
+        if (MEG.t > 0.75 && !MEG.hitDone && tg) { MEG.hitDone = true; SFX.crash({ x: sx, z: sz }); SEACTL.shake = Math.max(SEACTL.shake, 1);
+          if (tg.ship) { damageShip(ship, Math.max(14, ship.maxHp * 0.09)); ship.krJolt = 2; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.18; if (onShip && Math.random() < 0.5) hurtPlayer(10);
+            if (!MEG.told.bite) { MEG.told.bite = true; toast('Its jaws close on the hull! Cut at its head from the rail, and pour shot into it while it\'s up!'); } }
+          else { hurtPlayer(45); toast(PLAYER.hp > 0 ? 'The Megalodon\'s jaws close on ye! Get out of the water!' : 'The Megalodon drags ye down into the grey...'); } }
+        if (MEG.t > 0.8) wantRoll = Math.sin(MEG.t * 14) * 0.25;   // shaking its head, teeth in the timber
+        if (MEG.t > 2.6) megSt('dive');
+        break; }
+      case 'breachIn':   // sinking deep, out to one side, ready to launch
+        wantY = -30; spd = 30; swim = 1.6; { const a = Math.atan2(MEG.x - sx, MEG.z - sz); tx = sx + Math.sin(a) * 110; tz = sz + Math.cos(a) * 110; }
+        if (MEG.t > 3.2 && tg) { const dir = Math.atan2(sx - MEG.x, sz - MEG.z), dd = Math.max(60, d); MEG.h = dir; MEG.bv = (dd + 12) / 2.4; MEG.vy = 0.5 * 30 * 2.4; MEG.y = -3;   /* an arc that comes down right across the deck */ megSt('breach');
+          for (let k = 0; k < 24; k++) wSplash(MEG.x + (Math.random() - 0.5) * 24, 1, MEG.z + (Math.random() - 0.5) * 24, true); SFX.splash({ x: MEG.x, z: MEG.z }, true);
+          if (!MEG.told.breach) { MEG.told.breach = true; toast('It\'s breaching! Brace!'); } }
+        break;
+      case 'breach': {   // clean out of the sea, in an arc across yer deck
+        MEG.x += Math.sin(MEG.h) * MEG.bv * dt; MEG.z += Math.cos(MEG.h) * MEG.bv * dt; MEG.vy -= 30 * dt; MEG.y += MEG.vy * dt;
+        MEG.pitch = -Math.atan2(MEG.vy, MEG.bv) * 0.9; open = MEG.vy > 0 ? 1 : 0.3; swim = 2.2;
+        if (!MEG.hitDone && tg && tg.ship && Math.hypot(sx - MEG.x, sz - MEG.z) < 20 + tg.r && MEG.y < 17 && MEG.vy < 0) { MEG.hitDone = true; damageShip(ship, Math.max(18, ship.maxHp * 0.12)); ship.krJolt = 2.6; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.3;
+          SFX.crash({ x: sx, z: sz }); SEACTL.shake = Math.max(SEACTL.shake, 1.4); CMB.shake = Math.max(CMB.shake, 1); if (onShip || sailing) hurtPlayer(16); toast('The Megalodon comes crashing down across yer deck!'); }
+        if (MEG.y < -2 && MEG.vy < 0) { for (let k = 0; k < 30; k++) wSplash(MEG.x + (Math.random() - 0.5) * 30, 1, MEG.z + (Math.random() - 0.5) * 30, true); SFX.splash({ x: MEG.x, z: MEG.z }, true); megSt('stun'); }
+        break; }
+      case 'stun': wantY = -3.5; swim = 0.3; wantRoll = 0.35; if (MEG.t > 2.2) megSt('dive'); break;   // dazed a moment after hitting the water: a target!
+      case 'dive': wantY = -34; spd = 30; swim = 1.4; tx = MEG.x + (MEG.x - sx); tz = MEG.z + (MEG.z - sz);
+        if (MEG.t > 4.5) { MEG.ang = Math.random() * 6.28; MEG.rad = 280; MEG.x = sx + Math.sin(MEG.ang) * 320; MEG.z = sz + Math.cos(MEG.ang) * 320; MEG.y = -34; megSt('stalk'); }
+        break;
+      case 'leave': wantY = -40; spd = 30; tx = MEG.x + (MEG.x - sx); tz = MEG.z + (MEG.z - sz); if (MEG.t > 5) { megEnd(false); return; } break;
+      case 'dying': wantY = MEG.t < 7 ? -1 : -1 - (MEG.t - 7) * 3; wantRoll = Math.PI; swim = Math.max(0, 0.6 - MEG.t * 0.1);   // rolls belly-up, drifts, then sinks
+        if (MEG.t < 0.1) { toast('The Megalodon thrashes... and rolls over.'); }
+        if (MEG.t > 12) { megEnd(true); return; }
+        break;
+    }
+    if (MEG.st !== 'breach') {
+      if (spd > 0) { const want = Math.atan2(tx - MEG.x, tz - MEG.z); MEG.h += angDiff(MEG.h, want) * Math.min(1, dt * turn); MEG.x += Math.sin(MEG.h) * spd * dt; MEG.z += Math.cos(MEG.h) * spd * dt; }
+      else if (MEG.st !== 'dying') MEG.h += angDiff(MEG.h, Math.atan2(sx - MEG.x, sz - MEG.z)) * Math.min(1, dt * turn);
+      MEG.y += (wantY - MEG.y) * Math.min(1, dt * (MEG.st === 'bite' ? 6 : 2)); MEG.pitch += (wantPitch - MEG.pitch) * Math.min(1, dt * 5);
+    }
+    MEG.roll += (wantRoll - MEG.roll) * Math.min(1, dt * (MEG.st === 'dying' ? 0.8 : 6));
+    const G = C.G; G.position.set(MEG.x, MEG.y + (MEG.st === 'breach' ? 0 : waveHeight(MEG.x, MEG.z, t) * 0.4), MEG.z);
+    G.rotation.set(0, 0, 0); G.rotateY(MEG.h); G.rotateX(MEG.pitch); G.rotateZ(MEG.roll);
+    MEG.wt += dt * (2.2 + swim * 3.2);
+    C.tail.rotation.y = Math.sin(MEG.wt) * 0.22 * swim; C.tail2.rotation.y = Math.sin(MEG.wt - 1.1) * 0.38 * swim; C.body.rotation.y = -Math.sin(MEG.wt) * 0.05 * swim;
+    C.jaw.rotation.x += (open * 0.8 - C.jaw.rotation.x) * Math.min(1, dt * (open > C.jaw.rotation.x ? 6 : 18));
+    // the fin's wake as it cuts the surface
+    const camD = Math.hypot(MEG.x - camera.position.x, MEG.z - camera.position.z);
+    if (spd > 20 && MEG.y > -9 && camD < 2500 && Math.random() < 0.5) { const f = megPt(1, 4); puff(f.x + (Math.random() - 0.5) * 3, 0.6, f.z + (Math.random() - 0.5) * 3, { color: 0xffffff, size: 2.2, life: 1.3, grow: 1.6, vy: 1, op: 0.7 }); }
+    G.visible = !inInterior && !DUN.on && camD < 7000;
+    if (camD < 2200 && MEG.y > -16 && MEG.st !== 'dying' && !inInterior) { tmp2.set(MEG.x, MEG.y + 22, MEG.z).project(camera);
+      if (tmp2.z < 1) { MEG.tag.style.display = 'block'; MEG.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; MEG.bar.style.width = Math.max(0, MEG.hp / MEG.max * 100) + '%'; } else MEG.tag.style.display = 'none'; }
+    else MEG.tag.style.display = 'none';
+  }
+  window.__meg = { MEG, MEGZ, ship: () => ship, start: () => megStart(), st: s => megSt(s), hurt: n => megHurt(n, megPt(10, 2)) };
   // the raid banner: how long the raid has left and which wave is coming
   let raidEl = null;
   function updateRaidHud() {
@@ -17669,6 +17866,7 @@ window.__pgBoot = () => {
     updateSerpents(dt, t);
     updateSeaBeast(dt, t);
     try { updateStoryBeast(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
+    try { updateMeg(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     updateEnvironment(dt);
     try { updateTut(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }   // the opening: its cutscenes take the camera
     try { applyAbyss(dt); } catch (e) { console.error(e); }
