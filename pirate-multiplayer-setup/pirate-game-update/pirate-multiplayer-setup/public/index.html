@@ -3614,6 +3614,7 @@ window.__pgBoot = () => {
     lines: ["...cold... so cold, down in the dark...", "Leave me be, living one. Unless ye've come to set me free."] });
 
   // ---- quest-givers out across the islands, each by one of its landmarks ----
+  const NISL = {};   // landmarks on the wider sea's islands, for their quests
   const QG = (() => {
     const v2 = (x, z) => new THREE.Vector2(x, z), toward = (p, q, d) => { const dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz) || 1; return v2(p.x + dx / L * d, p.z + dz / L * d); }, faceTo = (a, q) => { const d = v2(q.x - a.x, q.z - a.y); return d.lengthSq() > 0.01 ? d.normalize() : v2(0, 1); };
     const G = {}, add = (key, at, lookAt, def) => { if (!at) return; G[key] = { x: at.x, z: at.y }; NPC_DEFS.push(Object.assign({ at, face: faceTo(at, lookAt) }, def)); };
@@ -3638,6 +3639,68 @@ window.__pgBoot = () => {
       ['Saltmarsh', 'morg', { name: 'Eel-catcher Morg', look: { shirt: 0x5a6a4a, pants: 0x3a3424, hat: 'bandana', hatColor: 0x4a5a3a, beard: 0x5a4a2a, hair: 0x5a4a2a, skin: 0xa8784e }, lines: ["Eels, captain. Smoked, stewed, pickled, pied. Saltmarsh runs on eels.", "There's one out there as long as yer ship. I've seen it."] }]]) {
       const V = SITES.find(q => q.name === vn); if (V) add(key, v2(V.x - 7, V.z + 5), { x: V.x, z: V.z }, def); }
     { const V = HOME.vil; add('mabel', v2(V.x + 6, V.z + 6), { x: V.x, z: V.z }, { name: 'Mabel of Brackenford', look: { shirt: 0xc87a8a, dress: 0x8a4a5a, hair: 0x6a4a2a, longHair: true, skin: 0xe0b08a }, lines: ["Brackenford's quiet, captain. We like it that way.", "My Finn went to sea a year ago and never came home."] }); }
+    // ---- the wider sea's islands: a quest-giver on each, and the landmarks their quests send ye to ----
+    {
+      const isl = n => ISLANDS.find(I => I.name === n);
+      // a spot on the island along a heading from its centre: f = how far out (0-1), lo/hi = the ground height wanted
+      const spotOn = (I, ang, f, lo = 2.5, hi = 60) => { for (let k = 0; k < 16; k++) { const a = ang + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.3;
+          for (let ff = f; ff > 0.05; ff -= 0.04) { const x = I.c.x + Math.cos(a) * I.r * ff, z = I.c.y + Math.sin(a) * I.r * ff, h = heightAt(x, z); if (h >= lo && h <= hi) return { x, z, h }; } }
+        return { x: I.c.x, z: I.c.y, h: heightAt(I.c.x, I.c.y) }; };
+      // the beach facing a heading: the last dry, low ground before the sea
+      const shore = (I, ang) => { for (let k = 0; k < 20; k++) { const a = ang + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.25, dx = Math.cos(a), dz = Math.sin(a); let last = null;
+          for (let d = 0; d < I.r * 1.9; d += 2) { const x = I.c.x + dx * d, z = I.c.y + dz * d, h = heightAt(x, z); if (h < 0.8) { if (last) return last; break; } if (h < 6) last = { x: x - dx * 6, z: z - dz * 6, h }; else last = null; } }
+        return spotOn(I, ang, 0.8, 1, 10); };
+      const summit = I => { let t = { x: I.c.x, z: I.c.y, h: -99 }; for (let j = -14; j <= 14; j++) for (let i = -14; i <= 14; i++) { const x = I.c.x + i * I.r / 10, z = I.c.y + j * I.r / 10, h = heightAt(x, z); if (h > t.h && h < 300) t = { x, z, h }; } return t; };
+      const homeAng = I => Math.atan2(I.toHome.y, I.toHome.x);
+      const camp = I => { const S = SITES.find(q => q.kind === 'camp' && ISLANDS[q.i] === I); return S ? { x: S.x, z: S.z } : null; };
+      const P3 = (o) => new THREE.Vector3(o.x, heightAt(o.x, o.z), o.z);
+      // landmarks: little props on the islands so each quest spot is something to find
+      const put = (I, o, build) => { const g = new THREE.Group(); g.position.copy(P3(o)); I.group.add(g); build(g); return g; };
+      const stoneM = lam(0x7a7670), woodM = lam(0x6a4a2a), darkW = lam(0x3a2a1a), ironM = lam(0x3a3a3e), brassM = lam(0xb08a3a);
+      const chest = g => { const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 1), woodM); b.position.y = 0.45; g.add(b); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.6, 10, 1, false, 0, Math.PI), woodM); l.rotation.z = Math.PI / 2; l.position.y = 0.9; g.add(l); [-0.55, 0.55].forEach(x => { const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.45, 1.04), ironM); s2.position.set(x, 0.7, 0); g.add(s2); }); };
+      const T = NISL;
+      { const I = isl('Thornback Isle'); if (I) { const a = homeAng(I); T.thornBeach = shore(I, a); T.thornCamp = camp(I) || spotOn(I, a + 2.2, 0.45);
+          T.thornCache = spotOn(I, a + 2.6, 0.5, 4); put(I, T.thornCache, g => { chest(g); const t = new THREE.Mesh(new THREE.ConeGeometry(2.4, 3, 6, 1, true), lam(0x6a5a3a)); t.position.set(2.6, 1.5, 0); g.add(t); });
+          add('kestrel', v2(T.thornBeach.x, T.thornBeach.z), { x: I.c.x, z: I.c.y }, { name: 'Ranger Kestrel', look: { coat: 0x3a4a2a, shirt: 0x8a7a5a, pants: 0x3a3424, hat: 'tricorn', hatColor: 0x2a3420, hair: 0x6a3a1a, longHair: true, skin: 0xc8946a }, lines: ["Thornback's got teeth, captain. The thorns, the snakes, and now the Blackwater.", "I hunted boar here for ten years before they came. Now I hunt them."] }); } }
+      { const I = isl('Greenhollow'), V = SITES.find(q => q.name === 'Thornwick'); if (I && V) { const a = homeAng(I);
+          T.greenTree = spotOn(I, a + Math.PI, 0.45, 8); put(I, T.greenTree, g => { const tr = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 7, 44, 14), darkW); tr.position.y = 22; g.add(tr);
+            const hole = new THREE.Mesh(new THREE.CircleGeometry(1.6, 12), new THREE.MeshBasicMaterial({ color: 0x0c0806 })); hole.scale.setScalar(1.5); hole.position.set(0, 3, 6.75); g.add(hole);
+            for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.SphereGeometry(11 + (k % 3) * 3, 10, 8), lam(k % 2 ? 0x2a5a24 : 0x4a7a2a)); const b = k / 6 * 6.28; c.position.set(Math.cos(b) * 10, 46 + (k % 2) * 6, Math.sin(b) * 10); g.add(c); }
+            for (let k = 0; k < 5; k++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.6, 12, 6), darkW); const b = k / 5 * 6.28; r.position.set(Math.cos(b) * 7, 1.6, Math.sin(b) * 7); r.rotation.set(Math.sin(b) * 1.1, 0, -Math.cos(b) * 1.1); g.add(r); } });
+          add('maren', v2(V.x - 7, V.z + 5), { x: V.x, z: V.z }, { name: 'Elder Maren', look: { coat: 0x4a5a3a, shirt: 0xd8d0b0, dress: 0x5a6a3a, hair: 0xd8d8d0, longHair: true, skin: 0xb88a60 }, lines: ["Welcome to Thornwick, captain. Few sail this far out.", "The great tree watched over us before there was a village. It still does."] }); } }
+      { const I = isl('Tidewater Isle'), V = SITES.find(q => q.name === 'Tidewater'); if (I && V) {
+          add('quill', v2(V.x + 6, V.z - 5), { x: V.x, z: V.z }, { name: 'Harbourmaster Quill', look: { coat: 0x2a3a5a, shirt: 0xe8e0d0, pants: 0x3a3428, hat: 'tricorn', hatColor: 0x1c2438, beard: 0xa8a8a0, hair: 0xa8a8a0, skin: 0xd8a87a }, lines: ["Tidewater's the last harbour before the edge of the chart. Mind the currents.", "Every ship that passes, I write in my book. Ye're in it now."] }); } }
+      { const I = isl('Saltbone Key'); if (I) { T.saltBell = shore(I, homeAng(I) + Math.PI * 0.7); put(I, T.saltBell, g => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.5, 2.2, 14, 1, true), new THREE.MeshLambertMaterial({ color: 0x6a7a4a, side: THREE.DoubleSide })); b.position.y = 0.7; b.rotation.z = 0.5; g.add(b);
+            const r = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.12, 6, 10), brassM); r.position.set(-0.6, 1.9, 0); g.add(r); }); } }
+      { const I = isl('Storm Reach'); if (I) { const a = homeAng(I); T.stormBeach = shore(I, a); T.stormCamp = camp(I) || spotOn(I, a - 1.6, 0.45); T.stormTop = summit(I);
+          put(I, T.stormTop, g => { for (let k = 0; k < 9; k++) { const b = k / 9 * 6.28, st = new THREE.Mesh(new THREE.BoxGeometry(1.6, 5 + (k % 3), 1), stoneM), sx = Math.cos(b) * 9, sz = Math.sin(b) * 9; st.position.set(sx, heightAt(T.stormTop.x + sx, T.stormTop.z + sz) - T.stormTop.h + 1.8, sz); st.rotation.y = -b; g.add(st); }
+            const alt = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.2, 1.2, 10), stoneM); alt.position.y = 0.6; g.add(alt);
+            const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0x8ab8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); orb.position.y = 2.4; orb.scale.setScalar(3); g.add(orb); });
+          add('odile', v2(T.stormBeach.x, T.stormBeach.z), { x: I.c.x, z: I.c.y }, { name: 'Stormwatcher Odile', look: { coat: 0x3a4a6a, shirt: 0xc8c8d8, pants: 0x2a2a34, hair: 0x2a2a34, longHair: true, skin: 0x8a5a3a, hat: 'bandana', hatColor: 0x5a6a9a }, lines: ["The storms are born here, captain. I listen for them.", "When the stones on the hill hum, ye'd best be in harbour."] }); } }
+      { const I = isl('Lantern Isle'); if (I) { const a = homeAng(I); T.lanternTop = summit(I); T.lanternBeach = shore(I, a);
+          put(I, T.lanternTop, g => { const tw = new THREE.Mesh(new THREE.CylinderGeometry(3, 4.4, 24, 12), lam(0xd8d0c0)); tw.position.y = 12; g.add(tw);
+            for (let k = 0; k < 3; k++) { const band = new THREE.Mesh(new THREE.CylinderGeometry(3.4 - k * 0.45, 3.6 - k * 0.45, 2, 12), lam(0x9a2a22)); band.position.y = 5 + k * 7; g.add(band); }
+            const room = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 3, 10), new THREE.MeshLambertMaterial({ color: 0x2a3a3a, transparent: true, opacity: 0.6 })); room.position.y = 25.5; g.add(room);
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(3, 2.6, 10), ironM); cap.position.y = 28.3; g.add(cap);
+            const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xffd070, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); glow.position.y = 25.5; glow.scale.setScalar(11); glow.material.opacity = 0.85; g.add(glow);
+            const beam = new THREE.PointLight(0xffc860, 1.4, 160); beam.position.y = 25.5; glow.add(beam);
+            T.lanternGlow = glow; glow.visible = STATE.quests.lantern === 'done'; });
+          add('ansel', v2(T.lanternBeach.x, T.lanternBeach.z), { x: T.lanternTop.x, z: T.lanternTop.z }, { name: 'Keeper Ansel', look: { coat: 0x2a2a34, shirt: 0xe0d8c8, pants: 0x3a3428, hat: 'tricorn', hatColor: 0x1c1c24, beard: 0xd8d8d0, hair: 0xd8d8d0, skin: 0xd8a87a }, lines: ["Forty years I kept that light. Then the Blackwater smashed the lens.", "Ships still come to grief on Ember Rocks every season, with no light to warn them."] }); } }
+      { const I = isl('Ember Rocks'); if (I) T.emberCamp = camp(I) || { x: I.c.x, z: I.c.y }; }
+      { const I = isl("Corsair's Rest"); if (I) { const a = homeAng(I); T.corsBeach = shore(I, a); T.corsCamp = camp(I) || spotOn(I, a + 1, 0.3); T.corsHoard = spotOn(I, a + Math.PI, 0.5, 2.5);
+          put(I, T.corsHoard, g => { const x1 = new THREE.Mesh(new THREE.BoxGeometry(4, 0.08, 0.5), new THREE.MeshBasicMaterial({ color: 0x8a1a14 })); x1.rotation.y = 0.785; x1.position.y = 0.15; g.add(x1); const x2 = x1.clone(); x2.rotation.y = -0.785; g.add(x2);
+            const sk = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), lam(0xd8d0bc)); sk.position.set(2.4, 0.3, 1); g.add(sk); const sh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.8, 0.5), woodM); sh.position.set(-2.2, 0.8, -1); sh.rotation.z = 0.3; g.add(sh); });
+          add('vane', v2(T.corsBeach.x, T.corsBeach.z), { x: I.c.x, z: I.c.y }, { name: 'Old Corsair Vane', look: { coat: 0x5a1a1a, shirt: 0xd8c8a8, pants: 0x2a2420, hat: 'tricorn', hatColor: 0x2a1414, feather: 0xd8d0c0, beard: 0xe0e0d8, hair: 0xe0e0d8, skin: 0xb8865a }, lines: ["Corsair's Rest. Named for us old corsairs who came here to die rich.", "Most of us managed the dying. The rich part's still buried somewhere."] }); } }
+      { const I = isl("Widow's Reach"); if (I) { T.widowBeach = shore(I, homeAng(I));
+          add('sabine', v2(T.widowBeach.x, T.widowBeach.z), { x: I.c.x + I.toHome.x * 400, z: I.c.y + I.toHome.y * 400 }, { name: 'Widow Sabine', look: { shirt: 0x2a2a2e, dress: 0x1c1c22, hair: 0x5a5a5a, longHair: true, skin: 0xd8b090, hat: 'bandana', hatColor: 0x1c1c1c }, lines: ["They call this place after me. I wait here for a ship that won't come.", "My husband sailed for Coldwater Isle eleven winters ago."] }); } }
+      { const I = isl('Coldwater Isle'); if (I) { T.coldBeach = shore(I, homeAng(I) + 0.8);
+          add('gale', v2(T.coldBeach.x, T.coldBeach.z), { x: I.c.x, z: I.c.y }, { name: 'Hermit Gale', look: { coat: 0x5a5a4a, shirt: 0x8a8a7a, pants: 0x3a3a30, beard: 0xc8c8c0, hair: 0xc8c8c0, skin: 0xc8946a }, lines: ["Go away. No. Wait. Ye've a ship? Ye've come from the south?", "Nobody comes to Coldwater. That's why I like it."] }); } }
+      { const I = isl('Hollow Cay'); if (I) { T.hollowBeach = shore(I, homeAng(I)); T.hollowCave = shore(I, homeAng(I) + Math.PI);
+          put(I, T.hollowCave, g => { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(5, 1), stoneM); r.scale.set(1.4, 1, 1); r.position.set(0, 2, -3); g.add(r); const m = new THREE.Mesh(new THREE.CircleGeometry(1.8, 10), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); m.position.set(0, 1.6, 2.2); g.add(m); });
+          add('pim', v2(T.hollowBeach.x, T.hollowBeach.z), { x: I.c.x, z: I.c.y }, { name: 'Beachcomber Pim', look: { shirt: 0xd8b878, pants: 0x5a4a30, hat: 'straw', hatColor: 0xd8c890, hair: 0xb87a3a, skin: 0xd89a6a, scale: 0.92 }, lines: ["Shells, bottles, boots, a whole wooden leg once. The sea brings me everything.", "Everything except a way off this sandbar."] }); } }
+      { const I = isl('Sunken Crown'); if (I) { T.crownWreck = shore(I, homeAng(I) + 2.4); put(I, T.crownWreck, g => { const h = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 14, 10, 1, true, 0, Math.PI), new THREE.MeshLambertMaterial({ color: 0x4a3a28, side: THREE.DoubleSide })); h.rotation.set(0, 0.6, Math.PI / 2 + 0.25); h.position.y = 0.6; g.add(h);
+            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 9, 6), darkW); mast.rotation.z = 1.1; mast.position.set(2, 2.2, 1); g.add(mast); chest(g); }); } }
+    }
     // the opening's survivors, washed up on three beaches, looking out to sea (they move to the Gull Island dock once found)
     {
       const H = ISLANDS[0].c;
@@ -6580,11 +6643,78 @@ window.__pgBoot = () => {
       { type: 'talk', npc: 'Pyre-keeper Ashra', need: { mats: { gem: 3, steel: 4 } }, text: 'Bring the fire gems and steel to Pyre-keeper Ashra on Smoke Peak', lines: ["Three fire gems... they hum, don't they? Like the mountain's heart.", "*the obsidian goes into the lava, glowing white... and comes out black, with fire running in its veins*", "Emberbrand. It is yours, captain."],
         end: () => { if (!STATE.swords.includes('emberbrand')) STATE.swords.push('emberbrand'); save(); setTimeout(() => { SFX.fanfare(); try { tutCard('EMBERBRAND', 'LEGENDARY BLADE EARNED', 3.5); } catch (e) {} toast('Ye received the Emberbrand! Equip it from the Swords panel (I).'); }, 900); } },
     ] };   // (the story comes first in the quest list)
+  // ---- quests of the wider sea ----
+  const N_ = k => () => NISL[k];
+  Object.assign(QUESTS, {
+    thornback: { title: 'Thorns and Blackwater', reward: 1100, giver: 'Ranger Kestrel', hint: 'Ranger Kestrel, on the beach of Thornback Isle in the far south-west, has trouble with the Blackwater.',
+      start: ["The Blackwater have dug in on the south side of the island. Five of 'em at least, with a supply cache.", "Drive them out, and search their cache. I want to know what they're doing this far from Skull Isle."],
+      done: ["Thornback's quiet again. Well, the snakes are still here. But they were here first."],
+      stages: [
+        { type: 'kill', what: 'Blackwater raider', n: 5, near: N_('thornCamp'), nr: 300, at: N_('thornCamp'), text: 'Defeat Blackwater raiders at their camp on Thornback Isle' },
+        { type: 'spot', at: N_('thornCache'), r: 6, label: 'Search the supply cache', text: 'Search the Blackwater supply cache on Thornback Isle', act: () => toast('Powder, salt pork, and a chart marked with every island on the far edge of the sea. They mean to take them all.') },
+        { type: 'talk', npc: 'Ranger Kestrel', text: 'Show Ranger Kestrel the Blackwater chart', lines: ["Every island out here, circled in red. Greenhollow. Tidewater. Storm Reach. Even Lantern Isle.", "Warn them, captain, if ye sail that way. I'll keep Thornback."] },
+      ] },
+    hollowtree: { title: 'The Heart of the Hollow Tree', reward: 900, giver: 'Elder Maren', hint: 'Elder Maren of Thornwick, on Greenhollow in the far north-east, worries for the great tree.',
+      start: ["The great hollow tree is sick, captain. Its leaves are falling in the wrong season.", "Look inside the hollow, on the far side of the island, and tell me what ye find."],
+      done: ["Green again! Thornwick owes ye, captain. Come back when the fruit's ripe."],
+      stages: [
+        { type: 'spot', at: N_('greenTree'), r: 9, label: 'Look inside the hollow', text: 'Look inside the great hollow tree on Greenhollow', act: () => toast('Rot, deep in the heartwood. Something has been boring into it... ship-worm, carried here on Blackwater timber.') },
+        { type: 'mats', mats: { wood: 6, pearl: 2 }, text: 'Gather 6 hardwood and 2 pearls (crushed pearl draws out the rot)' },
+        { type: 'talk', npc: 'Elder Maren', need: { mats: { wood: 6, pearl: 2 } }, text: 'Bring the hardwood and pearls to Elder Maren in Thornwick', lines: ["Hardwood to brace the hollow, and crushed pearl for the rot. Ye listened to the old stories.", "We'll have it mended by the new moon. Thank ye, captain."] },
+      ] },
+    drownedbell: { title: 'The Drowned Bell', reward: 800, giver: 'Harbourmaster Quill', hint: 'Harbourmaster Quill, in Tidewater on Tidewater Isle, has lost something precious.',
+      start: ["Tidewater's harbour bell was stolen off its post in a storm. Or by someone pretending to be a storm.", "Fishermen say they've seen green bronze glinting on the beach at Saltbone Key, to the north-east. Fetch it back?"],
+      done: ["Hear that? *dong... dong* That's the sound of Tidewater being Tidewater again."],
+      stages: [
+        { type: 'spot', at: N_('saltBell'), r: 6, label: 'Dig out the bell', text: 'Find Tidewater\'s bell on the beach of Saltbone Key', act: () => toast('Ye haul the bell out of the sand. Scratched on the lip: BW. Blackwater, again.') },
+        { type: 'talk', npc: 'Harbourmaster Quill', text: 'Bring the bell back to Harbourmaster Quill in Tidewater', lines: ["My bell! Scratched, but sound.", "BW, eh? They took it so we couldn't ring a warning when their ships come. Not anymore."] },
+      ] },
+    stormstones: { title: 'Eye of the Storm', reward: 1200, giver: 'Stormwatcher Odile', hint: 'Stormwatcher Odile, on Storm Reach in the far south, says the storm stones have gone silent.',
+      start: ["The storm stones on the summit have gone silent. The Blackwater camped beside them and smashed the altar.", "Clear them out, then put yer hand on the altar stone. If it still hums, the storms will warn us again."],
+      done: ["The stones are singing. Listen... there's a squall coming in from the east by nightfall."],
+      stages: [
+        { type: 'kill', what: 'Blackwater raider', n: 4, near: N_('stormCamp'), nr: 300, at: N_('stormCamp'), text: 'Defeat the Blackwater raiders on Storm Reach' },
+        { type: 'spot', at: N_('stormTop'), r: 8, label: 'Touch the altar stone', text: 'Climb to the storm stones on the summit of Storm Reach', act: () => { toast('The stone is warm. A deep hum rises through yer hand, and the air smells of rain.'); try { SFX.roar(); } catch (e) {} } },
+        { type: 'talk', npc: 'Stormwatcher Odile', text: 'Tell Stormwatcher Odile the stones hum again', lines: ["I felt it from down here. Thank ye, captain.", "Here: a stormwatcher's share. And ye'll always know when the weather turns, if ye stop by."] },
+      ] },
+    lantern: { title: 'Light the Lantern', reward: 1000, giver: 'Keeper Ansel', hint: 'Keeper Ansel, on Lantern Isle in the far south-east, wants his lighthouse lit again.',
+      start: ["The Blackwater smashed the lens and stole the brass. Without the light, ships break up on Ember Rocks.", "Bring me iron for the frame and pearls to grind a new lens: four iron, three pearls. And deal with whoever's been luring ships onto the rocks."],
+      done: ["Look at her shine! Forty years, and she's never looked better."],
+      stages: [
+        { type: 'kill', what: 'Blackwater raider', n: 3, near: N_('emberCamp'), nr: 300, at: N_('emberCamp'), text: 'Deal with the wreckers on Ember Rocks, east of Lantern Isle' },
+        { type: 'mats', mats: { iron: 4, pearl: 3 }, text: 'Gather 4 iron scrap and 3 pearls' },
+        { type: 'talk', npc: 'Keeper Ansel', need: { mats: { iron: 4, pearl: 3 } }, text: 'Bring the iron and pearls to Keeper Ansel on Lantern Isle', lines: ["Good iron. And these pearls will grind down to a fine lens.", "Give me till dusk, captain, then look to the hill."],
+          end: () => { setTimeout(() => { if (NISL.lanternGlow) NISL.lanternGlow.visible = true; toast('The lighthouse on Lantern Isle blazes into life!'); }, 1500); } },
+      ] },
+    corsair: { title: "The Corsair's Hoard", reward: 1600, giver: 'Old Corsair Vane', hint: "Old Corsair Vane, on Corsair's Rest in the far west, has one last treasure to tell of.",
+      start: ["I buried my share on the far side of this island fifty years ago, under a red cross and a skull.", "But the Blackwater squat right on the path. Get rid of 'em, dig it up, and we'll split it. Fair's fair."],
+      done: ["Rich at last! Pity I'm too old to spend it. Well. I'll try."],
+      stages: [
+        { type: 'kill', what: 'Blackwater raider', n: 4, near: N_('corsCamp'), nr: 300, at: N_('corsCamp'), text: "Clear the Blackwater raiders off Corsair's Rest" },
+        { type: 'spot', at: N_('corsHoard'), r: 6, label: 'Dig at the red cross', text: "Dig up Vane's hoard on the far side of Corsair's Rest", act: () => { toast('Clink. A rotted chest full of old doubloons and a fistful of pearls!'); addMat('pearl', 3); } },
+        { type: 'talk', npc: 'Old Corsair Vane', text: 'Bring the hoard back to Old Corsair Vane', lines: ["Still there! Bless my barnacles.", "Half for me, half for ye. And the pearls, keep 'em. They never suited me."] },
+      ] },
+    coldletter: { title: 'Eleven Winters', reward: 700, giver: 'Widow Sabine', hint: "Widow Sabine, on Widow's Reach in the far north, waits for news of her husband.",
+      start: ["My husband Tobias sailed to Coldwater Isle, west of here, eleven winters ago, and never came home.", "There's a hermit there now, they say. Would ye ask him if he knew my Tobias?"],
+      done: ["I'll stop waiting on this beach now. Thank ye, captain. Truly."],
+      stages: [
+        { type: 'talk', npc: 'Hermit Gale', text: 'Ask Hermit Gale on Coldwater Isle about Tobias', lines: ["Tobias? ...Aye. I knew him. We were wrecked here together.", "He didn't last the first winter. He made me promise to keep this for her, if anyone ever came.", "*he presses a tarnished locket into yer hand*"] },
+        { type: 'talk', npc: 'Widow Sabine', text: "Bring the locket back to Widow Sabine on Widow's Reach", lines: ["His locket. With my picture still in it.", "So he didn't leave me. He just couldn't come home."] },
+      ] },
+    hollowcay: { title: 'The Sea Cave', reward: 650, giver: 'Beachcomber Pim', hint: 'Beachcomber Pim, on Hollow Cay in the far west, has found something he daren\'t explore.',
+      start: ["There's a cave on the other side of the cay. It whistles at night.", "I'm not going in. YOU'RE going in. Tell me what's there?"],
+      done: ["A smugglers' map! I knew that whistling meant something."],
+      stages: [
+        { type: 'spot', at: N_('hollowCave'), r: 7, label: 'Peer into the sea cave', text: 'Explore the sea cave on the far side of Hollow Cay', act: () => toast('Old crates, a lantern, and a smugglers\' map showing a wreck on Sunken Crown, far to the east.') },
+        { type: 'spot', at: N_('crownWreck'), r: 8, label: 'Search the wreck', text: 'Search the wreck on Sunken Crown, as the smugglers\' map shows', act: () => { toast('In the wreck\'s hold: a strongbox of silver and two fire gems.'); addMat('gem', 2); } },
+        { type: 'talk', npc: 'Beachcomber Pim', text: 'Tell Beachcomber Pim what the map led to', lines: ["Silver! Fire gems! And I sat on top of that map for three years.", "Keep the gems, captain. Ye did the sailing. I'll keep... the story."] },
+      ] },
+  });
   // where the survivors stand: on their beaches until they're found, then on the Gull Island dock
   window.__story = { STORY, get STB() { return STB; }, qs: () => JSON.stringify(STATE.quests), prog: () => JSON.stringify(STATE.qprog),
     talk: name => { const q = questTalk(name); if (q && q.end) q.end(); return q ? q.lines : null; }, ev: (k, i) => questEvent(k, i),
     spot: () => { const q = nearQSpot(); if (q) q.act(); return !!q; }, npc: name => { const n = npcs.find(m => m.def.name === name); return n ? [Math.round(n.pos.x), Math.round(n.pos.z), n.def.storyAt] : null; },
-    tp: (x, z) => { P.pos.set(x, heightAt(x, z) + 0.5, z); P.vy = 0; snapCam = true; }, hit: n => stbBallHit(STB.x, STB.y + 20, STB.z, n), tick: () => questTick(), ship: k => spawnShip(k), get KR() { return KR; }, krHurt: n => krHurt(n), KD: KRAKEN_DEEP, setQ: (id, v) => { STATE.quests[id] = v; STATE.qprog[id] = 0; STATE.track = id; save(); refreshQuestHud(); } };
+    tp: (x, z) => { P.pos.set(x, heightAt(x, z) + 0.5, z); P.vy = 0; snapCam = true; }, hit: n => stbBallHit(STB.x, STB.y + 20, STB.z, n), tick: () => questTick(), ship: k => spawnShip(k), get KR() { return KR; }, krHurt: n => krHurt(n), KD: KRAKEN_DEEP, nisl: NISL, mat: (k, n) => addMat(k, n), setQ: (id, v) => { STATE.quests[id] = v; STATE.qprog[id] = 0; STATE.track = id; save(); refreshQuestHud(); } };
   function storyNpcs() {
     const found = STATE.quests.survivors === 'done';
     for (const [name, key, dock] of [['First Mate Hargreave', 'hargreave', [4, DOCK_LEN + 1]], ['Bosun Briggs', 'briggs', [4.5, DOCK_LEN - 5]], ['Gunner Rook', 'rook', [-4, DOCK_LEN - 3]]]) {
@@ -6608,6 +6738,7 @@ window.__pgBoot = () => {
   STATE.qprog = STATE.qprog || {};
   for (const id in STATE.quests) { const s = STATE.quests[id]; if (!QUESTS[id]) delete STATE.quests[id]; else if (typeof s === 'number' && s >= QUESTS[id].stages.length) STATE.quests[id] = QUESTS[id].stages.length - 1; }
   const curStage = id => { const s = STATE.quests[id]; return typeof s === 'number' ? QUESTS[id].stages[s] : null; };
+  window.__qstage = id => curStage(id);
   const haveMats = m => Object.entries(m || {}).every(([k, n]) => (STATE.mats[k] || 0) >= n);
   function stageText(id) {
     const st = curStage(id); if (!st) return '';
@@ -6633,7 +6764,8 @@ window.__pgBoot = () => {
     for (const id in QUESTS) {
       const st = curStage(id); if (!st) continue;
       let hit = false;
-      if (st.type === 'kill') hit = kind === 'bandit' ? st.what === info : kind === 'raider' && (st.what === 'raider' || (st.what === 'galleon' && info === 'galleon'));
+      if (st.type === 'kill') { hit = kind === 'bandit' ? st.what === info : kind === 'raider' && (st.what === 'raider' || (st.what === 'galleon' && info === 'galleon'));
+        if (hit && st.near) { const a = st.near(); hit = !!a && Math.hypot(P.pos.x - a.x, P.pos.z - a.z) < (st.nr || 350); } }   // (some only count on one island)
       else if (st.type === 'cargo') hit = kind === 'cargo';
       else if (st.type === 'kraken') { const a = st.at(); hit = kind === 'kraken' && (STATE.qprog[id] === 1 || (ship && Math.hypot(ship.x - a.x, ship.z - a.z) < st.r * 4)); }
       if (!hit) continue;
@@ -8007,6 +8139,9 @@ window.__pgBoot = () => {
   [1, 6, 7, 0, 9].forEach(i => addNodes(ISLANDS[i], 'pearl', 6, -0.5, 1.6));
   addNodes(ISLANDS[8], 'pearl', 22, -0.5, 1.6);
   addNodes(ISLANDS[3], 'gem', 12, 3.5, 14);
+  // the fruits of the far islands: hardwood in their jungles, pearls in their shallows
+  ['Thornback Isle', 'Greenhollow', 'Storm Reach'].forEach(n => { const I = ISLANDS.find(J => J.name === n); if (I) addNodes(I, 'wood', 10, 4.5, 60); });
+  ['Saltbone Key', "Corsair's Rest", 'Hollow Cay', 'Tidewater Isle', 'Sunken Crown', 'Widow\'s Reach', 'Lantern Isle'].forEach(n => { const I = ISLANDS.find(J => J.name === n); if (I) addNodes(I, 'pearl', 5, -0.5, 1.6); });
   function nearNode() { if (onShip || sailing || inInterior) return null; return NODES.find(n => n.respawn <= 0 && Math.hypot(n.x - P.pos.x, n.z - P.pos.z) < 3.6) || null; }
   function gather(n) {
     SFX[n.kind === 'wood' ? 'chop' : n.kind === 'gem' ? 'ping' : 'shell']();
