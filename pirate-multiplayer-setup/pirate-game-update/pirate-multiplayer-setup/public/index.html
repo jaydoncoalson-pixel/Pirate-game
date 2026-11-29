@@ -492,7 +492,8 @@ window.__pgBoot = () => {
   const colliders = [];
   // The archipelago: islands spread WS times further apart than the original chart and IRS times bigger.
   // KEEP IN STEP WITH world.js (the server builds the very same terrain).
-  const WS = 2.2, IRS = 2.5, HILLS = 2.2;
+  const SPREAD = 4;   // the sea is 4x as wide as it was (16x the area): islands sit 4x further apart, sizes unchanged
+  const WS = 2.2 * SPREAD, IRS = 2.5, HILLS = 2.2;
   const ISLAND = new THREE.Vector2(-150 * WS, -320 * WS);   // centre (x, z)
   const R = 300 * IRS;                                        // radius
   const DOCK_DIR = new THREE.Vector2(-ISLAND.x, -ISLAND.y).normalize(); // points from island toward start
@@ -531,6 +532,19 @@ window.__pgBoot = () => {
     { name: 'Turtle Cay', c: new THREE.Vector2(-1300, -1600), r: 100, kind: 'islet', hill: 10, seed: 77, palms: 10, rocks: 8, aspect: 1.4, rot: -0.8 },
     { name: 'Mermaid Cove', c: new THREE.Vector2(1100, 4200), r: 270, kind: 'cove', hill: 22, seed: 83, palms: 34, rocks: 22, aspect: 1.15, rot: 0.5, rough: 0.16 },
     { name: 'Driftwood Isle', c: new THREE.Vector2(-3600, -1900), r: 170, kind: 'sandbar', hill: 18, seed: 89, palms: 24, rocks: 10, aspect: 1.3, rot: 0.2 },
+    // the wider sea's islands (keep in step with world.js)
+    { name: 'Thornback Isle', c: new THREE.Vector2(-5200, -4800), r: 300, kind: 'jungle', hill: 80, seed: 101, palms: 90, rocks: 18, aspect: 1.3, rot: 0.7 },
+    { name: 'Saltbone Key', c: new THREE.Vector2(5600, 3200), r: 140, kind: 'sandbar', hill: 8, seed: 107, palms: 22, rocks: 8, aspect: 2.1, rot: -0.5 },
+    { name: 'Widow\'s Reach', c: new THREE.Vector2(-400, 5600), r: 110, kind: 'islet', hill: 18, seed: 113, palms: 10, rocks: 14, aspect: 1.5, rot: 1.1 },
+    { name: 'Ember Rocks', c: new THREE.Vector2(5200, -5200), r: 90, kind: 'islet', hill: 22, seed: 127, palms: 4, rocks: 18, aspect: 1.3, rot: 0.4 },
+    { name: 'Greenhollow', c: new THREE.Vector2(4600, 5400), r: 340, kind: 'jungle', hill: 95, seed: 131, palms: 100, rocks: 20, aspect: 1.35, rot: 0.3 },
+    { name: 'Corsair\'s Rest', c: new THREE.Vector2(-5600, 4200), r: 180, kind: 'sandbar', hill: 16, seed: 137, palms: 26, rocks: 10, aspect: 1.6, rot: -1.0 },
+    { name: 'Lantern Isle', c: new THREE.Vector2(2600, -5800), r: 120, kind: 'islet', hill: 20, seed: 139, palms: 12, rocks: 14, aspect: 1.4, rot: -0.3 },
+    { name: 'Hollow Cay', c: new THREE.Vector2(-5000, -200), r: 150, kind: 'sandbar', hill: 14, seed: 149, palms: 22, rocks: 8, aspect: 1.8, rot: 0.9 },
+    { name: 'Storm Reach', c: new THREE.Vector2(0, -5900), r: 260, kind: 'jungle', hill: 85, seed: 151, palms: 70, rocks: 18, aspect: 1.25, rot: -0.6 },
+    { name: 'Tidewater Isle', c: new THREE.Vector2(6000, 700), r: 200, kind: 'sandbar', hill: 20, seed: 157, palms: 30, rocks: 10, aspect: 1.4, rot: 0.2 },
+    { name: 'Coldwater Isle', c: new THREE.Vector2(-2700, 5900), r: 130, kind: 'islet', hill: 24, seed: 163, palms: 10, rocks: 16, aspect: 1.3, rot: 0.8 },
+    { name: 'Sunken Crown', c: new THREE.Vector2(2900, 2500), r: 100, kind: 'islet', hill: 14, seed: 167, palms: 12, rocks: 12, aspect: 1.5, rot: -1.2 },
   ];
   ISLANDS.forEach(I => {
     if (I.kind !== 'home') { I.c.multiplyScalar(WS); I.r *= IRS; }
@@ -593,6 +607,13 @@ window.__pgBoot = () => {
     { i: 7, kind: 'camp', name: 'Blackwater raider', a: 0.0, f: 0.2, r: 34, n: 3 },
     { i: 5, kind: 'camp', name: 'Blackwater raider', a: -2.4, f: 0.5, r: 36, n: 4 },
     { i: 6, kind: 'camp', name: 'Blackwater raider', a: 0.0, f: 0.2, r: 32, n: 3 },
+    // the wider sea (4x the old chart): villages and raider camps on the new islands
+    { i: 14, kind: 'village', name: 'Thornwick', a: 0.4, f: 0.5, r: 62 },
+    { i: 19, kind: 'village', name: 'Tidewater', a: 0.2, f: 0.4, r: 58 },
+    { i: 10, kind: 'camp', name: 'Blackwater raider', a: 2.2, f: 0.45, r: 36, n: 5 },
+    { i: 18, kind: 'camp', name: 'Blackwater raider', a: -1.6, f: 0.45, r: 36, n: 4 },
+    { i: 15, kind: 'camp', name: 'Blackwater raider', a: 1.0, f: 0.3, r: 34, n: 4 },
+    { i: 13, kind: 'camp', name: 'Blackwater raider', a: 0.0, f: 0.2, r: 32, n: 3 },
     { i: 4, kind: 'fort', name: 'Blackwater soldier', a: 0, f: 0, r: 400, n: 20, A: 390, B: 250, h: 14 },   // Skull Isle: Fort Blackwater, walls round most of the island and a harbour bay
   ];
   const FORT_PIER_ANGLES = [Math.PI * 0.62, Math.PI, Math.PI * 1.38];
@@ -677,9 +698,9 @@ window.__pgBoot = () => {
   // Part of the terrain itself (heightAt), so ships, raiders, cannonballs, the kraken and the autopilot all treat the rocks as solid.
   // The server builds the very same rocks from the same seed (world.js); keep the two in step.
   // the charted sea runs 3x as far as the old map: ships can't sail past EDGE in any direction
-  const EDGE = 14400;
+  const EDGE = 14400 * SPREAD;
   const VOID_EDGE = EDGE + 9000;   // the uncharted sea runs on past the chart's edge, as far as this: past it, the Watcher waits
-  const MIST = { x: -12900, z: 12900, r: 1350, rocks: [], name: 'The Mistwrack Shoals' };   // tucked into the far south-west corner of the world
+  const MIST = { x: -12900 * SPREAD, z: 12900 * SPREAD, r: 1350, rocks: [], name: 'The Mistwrack Shoals' };   // tucked into the far south-west corner of the world
   {
     let s = 917; const mr = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const J = ISLANDS[2], jx = J.c.x, jz = J.c.y, jr = J.r * 1.7 + 120;
@@ -1626,7 +1647,7 @@ window.__pgBoot = () => {
 
   // ---------- The Ghost Blade: the old graveyard behind Gull Town's chapel, and the wreck of the Widow's Lament ----------
   const GRAVE_F = SITES[0].F, GRAVE_SPOT = (() => { const p = frameLocal(GRAVE_F, -74, 30); return { x: p.x, z: p.y }; })();
-  const LAMENT = { x: 5200, z: 5600 };   // where Captain Hollowell's ship went down: open sea, south-east
+  const LAMENT = { x: 5200 * SPREAD, z: 5600 * SPREAD };   // where Captain Hollowell's ship went down: open sea, south-east
   const GHOST_LIGHTS = [];               // will-o'-wisps that only come out at night
   {
     decoParent = ISLANDS[0].group; const F = GRAVE_F;
@@ -2326,7 +2347,7 @@ window.__pgBoot = () => {
       s.userData = { age: 99, life: 1 + Math.random() * 5 }; scene.add(s); sprites.push(s); }   // (in the world, not on the ship: see updateCursed)
     REV_AURAS.push({ m, sprites });
   }
-  window.__islx = () => ISLX; window.__dol = () => HMX.dolphins;
+  window.__islx = () => ISLX; window.__dol = () => HMX.dolphins; window.__isl = () => ISLANDS; window.__plan = (a, b, c, d) => { const t = performance.now(), r = planRoute(a, b, c, d); return { ms: Math.round(performance.now() - t), n: r ? r.length : -1 }; }; window.__wmap = () => ({ mx: WMAP.mx, mz: WMAP.mz, job: !!WMAP.job });
   function updateHome(dt, t) {
     if (HMX.sails) HMX.sails.rotation.z -= dt * 0.55;
     for (const F of HMX.flames) { const k = 0.8 + 0.25 * Math.sin(t * 9 + F.ph) + 0.15 * Math.sin(t * 23 + F.ph * 2); F.f.scale.set(F.s * (0.85 + 0.15 * Math.sin(t * 7 + F.ph)), F.s * k * 1.2, 1); F.f.material.opacity = 0.75 + 0.25 * Math.sin(t * 13 + F.ph); }
@@ -2419,44 +2440,74 @@ window.__pgBoot = () => {
   }
   floraBin = null;
 
-  // ---------- World chart: one height sample per cell, for the shallows and the maps ----------
-  const WMAP = { N: 1536, min: -15600, size: 31200 };
-  const wmapH = new Float32Array(WMAP.N * WMAP.N);
-  { const N = WMAP.N, cell = WMAP.size / N;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) wmapH[j * N + i] = heightAt(WMAP.min + (i + 0.5) * cell, WMAP.min + (j + 0.5) * cell); }
+  // ---------- The shallows map: one height sample per ~20 m cell, in a 31 km window that follows the captain ----------
+  // The sea is far too wide now for one map of the whole world at this detail, so the window is rebuilt round the camera,
+  // a few rows a frame, whenever it drifts well away from the window's middle. (WM is the same window as a picture, for the
+  // minimap; CHART is a coarse picture of the whole sea, for the big chart.)
+  const WMAP = { N: 1536, size: 31200, mx: 0, mz: 0, job: null };
+  let wmapH = new Float32Array(WMAP.N * WMAP.N);
   const shallowData = new Uint8Array(WMAP.N * WMAP.N * 4);
-  for (let i = 0; i < WMAP.N * WMAP.N; i++) { shallowData[i * 4] = Math.round(sstep(-6.95, -1.2, wmapH[i]) * 255); shallowData[i * 4 + 3] = 255; }
-  // distance to the shoreline, in metres (green channel, 0-200 m): the surf rolls toward the nearest beach by this, so it
-  // always comes ashore, even over sandbars, coves and bumps in the seabed (where "shallower" can point back out to sea).
-  // Seeded at the waterline itself (interpolated between a land cell and its sea neighbour), then a two-pass chamfer sweep.
-  { const N = WMAP.N, cell = WMAP.size / N, D = new Float32Array(N * N).fill(1e9), H = wmapH;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, h = H[k]; if (h >= 0) { D[k] = 0; continue; }
+  const wmCol = (h, mx, mz, out, o) => { let r, gg, b;
+    if (h > -1 && mistRockH(mx, mz) >= h - 0.01) { const t = Math.min(1, h / 40); r = 112 - t * 40; gg = 114 - t * 40; b = 112 - t * 36; }
+    else if (h <= -6.8) { r = 45; gg = 106; b = 144; }
+    else if (h < 0) { const t = (h + 6.8) / 6.8; r = 45 + t * 70; gg = 106 + t * 85; b = 144 + t * 40; }
+    else if (h < 3.4) { r = 232; gg = 212; b = 154; }
+    else if (h < 24) { const t = Math.min(1, (h - 3.4) / 20); r = 95 - t * 30; gg = 158 - t * 45; b = 72 - t * 18; }
+    else if (h < 40) { r = 138; gg = 131; b = 120; }
+    else { r = 70; gg = 62; b = 58; }
+    out[o] = r; out[o + 1] = gg; out[o + 2] = b; out[o + 3] = 255; };
+  const WM = document.createElement('canvas'); WM.width = WM.height = WMAP.N;
+  // land and shallows only exist near islands, the shoals and the trench: elsewhere every cell is plain deep sea
+  const wmapNear = (x0, z0, x1, z1) => ISLANDS.some(I => I.c.x + I.r * 1.9 > x0 && I.c.x - I.r * 1.9 < x1 && I.c.y + I.r * 1.9 > z0 && I.c.y - I.r * 1.9 < z1) || (MIST.x + MIST.r + 100 > x0 && MIST.x - MIST.r - 100 < x1 && MIST.z + MIST.r + 100 > z0 && MIST.z - MIST.r - 100 < z1);
+  function* wmapBuild(cx, cz, sync) {
+    const N = WMAP.N, cell = WMAP.size / N, mx = cx - WMAP.size / 2, mz = cz - WMAP.size / 2, H = sync ? wmapH : new Float32Array(N * N);
+    for (let j = 0; j < N; j++) { const z = mz + (j + 0.5) * cell, row = j * N;
+      if (!wmapNear(mx, z - 1, mx + WMAP.size, z + 1)) { H.fill(-7, row, row + N); } else for (let i = 0; i < N; i++) H[row + i] = heightAt(mx + (i + 0.5) * cell, z);
+      if (!sync && j % 8 === 7) yield; }
+    // distance to the shoreline, in metres (0-200): the surf rolls toward the nearest beach by this, so it always comes ashore,
+    // even over sandbars, coves and bumps in the seabed. Seeded at the waterline itself, then a two-pass chamfer sweep.
+    const D = new Float32Array(N * N).fill(1e9);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, h = H[k]; if (!sync && i === 0 && j % 256 === 255) yield; if (h >= 0) { D[k] = 0; continue; } if (h <= -6.99) continue;
       let best = 1e9; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; const hl = H[jj * N + ii]; if (hl >= 0) best = Math.min(best, cell * (-h) / (hl - h)); }
       D[k] = best; }
+    if (!sync) yield;
     const a = cell, b = cell * Math.SQRT2;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i; let d = D[k];
-      if (i > 0) d = Math.min(d, D[k - 1] + a); if (j > 0) { d = Math.min(d, D[k - N] + a); if (i > 0) d = Math.min(d, D[k - N - 1] + b); if (i < N - 1) d = Math.min(d, D[k - N + 1] + b); } D[k] = d; }
+      if (i > 0) d = Math.min(d, D[k - 1] + a); if (j > 0) { d = Math.min(d, D[k - N] + a); if (i > 0) d = Math.min(d, D[k - N - 1] + b); if (i < N - 1) d = Math.min(d, D[k - N + 1] + b); } D[k] = d;
+      if (!sync && i === N - 1 && j % 128 === 127) yield; }
+    if (!sync) yield;
     for (let j = N - 1; j >= 0; j--) for (let i = N - 1; i >= 0; i--) { const k = j * N + i; let d = D[k];
-      if (i < N - 1) d = Math.min(d, D[k + 1] + a); if (j < N - 1) { d = Math.min(d, D[k + N] + a); if (i < N - 1) d = Math.min(d, D[k + N + 1] + b); if (i > 0) d = Math.min(d, D[k + N - 1] + b); } D[k] = d; }
-    for (let k = 0; k < N * N; k++) shallowData[k * 4 + 1] = Math.round(Math.min(1, D[k] / 200) * 255); }
-  window.__sd = (x, z) => { const N = WMAP.N, i = Math.floor((x - WMAP.min) / WMAP.size * N), j = Math.floor((z - WMAP.min) / WMAP.size * N); const k = j * N + i; return [shallowData[k * 4 + 1] / 255 * 200, wmapH[k]]; };
+      if (i < N - 1) d = Math.min(d, D[k + 1] + a); if (j < N - 1) { d = Math.min(d, D[k + N] + a); if (i < N - 1) d = Math.min(d, D[k + N + 1] + b); if (i > 0) d = Math.min(d, D[k + N - 1] + b); } D[k] = d;
+      if (!sync && i === 0 && j % 128 === 0) yield; }
+    if (!sync) yield;
+    const g = WM.getContext('2d'), img = g.createImageData(N, N), px = img.data, SD = sync ? shallowData : new Uint8Array(N * N * 4);
+    for (let k = 0; k < N * N; k++) { const h = H[k]; if (!sync && k % (N * 192) === N * 192 - 1) yield;
+      SD[k * 4] = Math.round(sstep(-6.95, -1.2, h) * 255); SD[k * 4 + 1] = Math.round(Math.min(1, D[k] / 200) * 255); SD[k * 4 + 3] = 255;
+      if (h <= -6.8) { px[k * 4] = 45; px[k * 4 + 1] = 106; px[k * 4 + 2] = 144; px[k * 4 + 3] = 255; } else wmCol(h, mx + (k % N + 0.5) * cell, mz + (Math.floor(k / N) + 0.5) * cell, px, k * 4); }
+    if (!sync) { yield; shallowData.set(SD); }
+    g.putImageData(img, 0, 0);
+    wmapH = H; WMAP.mx = mx; WMAP.mz = mz;
+    if (WMAP.live) { WMAP.live.needsUpdate = true; oceanMat.uniforms.wmin.value.set(mx, mz); }
+  }
+  { const it = wmapBuild(DOCK_BASE.x, DOCK_BASE.y, true); while (!it.next().done); }   // the first window, round Gull Town, before the game starts
+  function updateWmap(x, z) {   // called every frame with the camera position
+    if (WMAP.job) { const t0 = performance.now(); do { if (WMAP.job.next().done) { WMAP.job = null; break; } } while (performance.now() - t0 < 6); return; }   // ~6 ms of work a frame
+    if (Math.abs(x - (WMAP.mx + WMAP.size / 2)) > 5200 || Math.abs(z - (WMAP.mz + WMAP.size / 2)) > 5200) WMAP.job = wmapBuild(Math.round(x / 1200) * 1200, Math.round(z / 1200) * 1200, false);
+  }
+  window.__sd = (x, z) => { const N = WMAP.N, i = Math.floor((x - WMAP.mx) / WMAP.size * N), j = Math.floor((z - WMAP.mz) / WMAP.size * N); const k = j * N + i; return [shallowData[k * 4 + 1] / 255 * 200, wmapH[k]]; };
   const shallowTex = new THREE.DataTexture(shallowData, WMAP.N, WMAP.N, THREE.RGBAFormat);
   shallowTex.magFilter = THREE.LinearFilter; shallowTex.minFilter = THREE.LinearFilter; shallowTex.needsUpdate = true;
-  const WM = (() => {
-    const N = WMAP.N, c = document.createElement('canvas'); c.width = c.height = N;
+  WMAP.live = shallowTex;
+  // the whole charted sea as one coarse picture (about 115 m a pixel), for the big chart
+  const CHART = { N: 1024, min: -(EDGE + 3000), size: 2 * (EDGE + 3000) };
+  CHART.c = (() => {
+    const N = CHART.N, cell = CHART.size / N, c = document.createElement('canvas'); c.width = c.height = N;
     const g = c.getContext('2d'), img = g.createImageData(N, N);
-    for (let i = 0; i < N * N; i++) {
-      const h = wmapH[i]; let r, gg, b;
-      const mx = WMAP.min + (i % N + 0.5) * (WMAP.size / N), mz = WMAP.min + (Math.floor(i / N) + 0.5) * (WMAP.size / N);
-      if (h > -1 && mistRockH(mx, mz) >= h - 0.01) { const t = Math.min(1, h / 40); r = 112 - t * 40; gg = 114 - t * 40; b = 112 - t * 36; }
-      else if (h <= -6.8) { r = 45; gg = 106; b = 144; }
-      else if (h < 0) { const t = (h + 6.8) / 6.8; r = 45 + t * 70; gg = 106 + t * 85; b = 144 + t * 40; }
-      else if (h < 3.4) { r = 232; gg = 212; b = 154; }
-      else if (h < 24) { const t = Math.min(1, (h - 3.4) / 20); r = 95 - t * 30; gg = 158 - t * 45; b = 72 - t * 18; }
-      else if (h < 40) { r = 138; gg = 131; b = 120; }
-      else { r = 70; gg = 62; b = 58; }
-      img.data[i * 4] = r; img.data[i * 4 + 1] = gg; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255;
-    }
+    for (let j = 0; j < N; j++) { const z = CHART.min + (j + 0.5) * cell, near = wmapNear(CHART.min, z - cell, CHART.min + CHART.size, z + cell);
+      for (let i = 0; i < N; i++) { const k = (j * N + i) * 4, x = CHART.min + (i + 0.5) * cell;
+        // sample a few points per pixel so small islands don't vanish between samples
+        let h = -7; if (near) for (const [ox, oz] of [[0, 0], [-0.3, -0.3], [0.3, 0.3], [-0.3, 0.3], [0.3, -0.3]]) h = Math.max(h, heightAt(x + ox * cell, z + oz * cell));
+        if (h <= -6.8) { img.data[k] = 45; img.data[k + 1] = 106; img.data[k + 2] = 144; img.data[k + 3] = 255; } else wmCol(h, x, z, img.data, k); } }
     g.putImageData(img, 0, 0); return c;
   })();
 
@@ -2507,7 +2558,7 @@ window.__pgBoot = () => {
       shallow: { value: new THREE.Color(0x1d7f9a) },
       skyTop: { value: SKY_TOP },
       horizon: { value: SKY_HORIZON },
-      nrmTex: { value: WATER_NRM }, shallowTex: { value: shallowTex }, wmin: { value: new THREE.Vector2(WMAP.min, WMAP.min) }, wsize: { value: WMAP.size },
+      nrmTex: { value: WATER_NRM }, shallowTex: { value: shallowTex }, wmin: { value: new THREE.Vector2(WMAP.mx, WMAP.mz) }, wsize: { value: WMAP.size },
     },
     vertexShader: `
       #define WAVE_N ${WAVE_N}
@@ -4807,7 +4858,8 @@ window.__pgBoot = () => {
     return pts.some(([lx, lz]) => { const wx = cx + lx * c + lz * s, wz = cz - lx * s + lz * c; return heightAt(wx, wz) > -2.2 || onDock(wx, wz); });
   }
   // ---- autopilot route planning: A* over a grid of open water, so the crew sails round islands and reefs ----
-  const NAV_CELL = 40, NAV_MIN = -EDGE, NAV_N = Math.ceil(EDGE * 2 / NAV_CELL);
+  const NAV_CELL = 80, NAV_MIN = -EDGE, NAV_N = Math.ceil(EDGE * 2 / NAV_CELL);   // 80 m cells: the sea is too wide now for finer
+  let NAV_GS = null, NAV_FROM = null, NAV_CLOSED = null;
   let navGrid = null;
   const navOpenSea = (x, z) => ISLANDS.every(I => Math.hypot(x - I.c.x, z - I.c.y) > I.r * 1.9 + 60) && Math.hypot(x - MIST.x, z - MIST.z) > MIST.r + 140 && Math.hypot(x - DOCK_BASE.x, z - DOCK_BASE.y) > 400 && SEA_ROCKS.every(r => Math.hypot(x - r.x, z - r.z) > r.hitRadius + 60);
   function buildNavGrid() {
@@ -4849,7 +4901,8 @@ window.__pgBoot = () => {
     if (!navGrid) buildNavGrid();
     const s0 = navNearestOpen(fx, fz), g0 = navNearestOpen(tx, tz);
     if (s0 < 0 || g0 < 0) return null;
-    const N = NAV_N * NAV_N, gs = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+    const N = NAV_N * NAV_N; if (!NAV_GS) { NAV_GS = new Float32Array(N); NAV_FROM = new Int32Array(N); NAV_CLOSED = new Uint8Array(N); }
+    const gs = NAV_GS.fill(Infinity), from = NAV_FROM.fill(-1), closed = NAV_CLOSED.fill(0);
     const gp = navPos(g0), h = c => { const p = navPos(c), dx = Math.abs(p.x - gp.x), dz = Math.abs(p.z - gp.z); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
     const heap = [];   // binary heap of [f, cell]
     const push = (f, c) => { heap.push([f, c]); let i = heap.length - 1; while (i > 0) { const pi = (i - 1) >> 1; if (heap[pi][0] <= heap[i][0]) break; [heap[pi], heap[i]] = [heap[i], heap[pi]]; i = pi; } };
@@ -7133,11 +7186,13 @@ window.__pgBoot = () => {
   function drawMapTo(ctx, W, H, cx, cz, scale, big) {
     ctx.fillStyle = '#2d6a90'; ctx.fillRect(0, 0, W, H);
     const S = (x, z) => [W / 2 + (x - cx) / scale, H / 2 + (z - cz) / scale];
-    { const ppu = WMAP.N / WMAP.size, k = 1 / (scale * ppu);
-      const sx = (cx - W / 2 * scale - WMAP.min) * ppu, sy = (cz - H / 2 * scale - WMAP.min) * ppu, sw = W / k, sh = H / k;
-      const x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(WMAP.N, sx + sw), y1 = Math.min(WMAP.N, sy + sh);
-      if (x1 > x0 && y1 > y0) ctx.drawImage(WM, x0, y0, x1 - x0, y1 - y0, (x0 - sx) * k, (y0 - sy) * k, (x1 - x0) * k, (y1 - y0) * k); }
-    if (big) { ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1; for (let i = -15000; i <= 15000; i += 1000) { let [a, b] = S(i, 0); ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(a, H); ctx.stroke(); [a, b] = S(0, i); ctx.beginPath(); ctx.moveTo(0, b); ctx.lineTo(W, b); ctx.stroke(); } }
+    const blit = (img, N, mx, mz, size) => { const ppu = N / size, k = 1 / (scale * ppu);
+      const sx = (cx - W / 2 * scale - mx) * ppu, sy = (cz - H / 2 * scale - mz) * ppu, sw = W / k, sh = H / k;
+      const x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(N, sx + sw), y1 = Math.min(N, sy + sh);
+      if (x1 > x0 && y1 > y0) ctx.drawImage(img, x0, y0, x1 - x0, y1 - y0, (x0 - sx) * k, (y0 - sy) * k, (x1 - x0) * k, (y1 - y0) * k); };
+    if (big || scale > 40) blit(CHART.c, CHART.N, CHART.min, CHART.min, CHART.size);   // the whole sea, coarse...
+    if (scale < 60) blit(WM, WMAP.N, WMAP.mx, WMAP.mz, WMAP.size);                 // ...and the detailed window round the captain over it
+    if (big) { const step = scale > 60 ? 8000 : 2000; ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1; for (let i = -EDGE; i <= EDGE; i += step) { let [a, b] = S(i, 0); ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(a, H); ctx.stroke(); [a, b] = S(0, i); ctx.beginPath(); ctx.moveTo(0, b); ctx.lineTo(W, b); ctx.stroke(); } }
     if (big) { const [a, b] = S(-EDGE, -EDGE), [c, d] = S(EDGE, EDGE); ctx.strokeStyle = 'rgba(120,20,10,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(a, b, c - a, d - b); ctx.setLineDash([]);   // the edge of the chart
       const [e, f] = S(-VOID_EDGE, -VOID_EDGE), [g2, h2] = S(VOID_EDGE, VOID_EDGE); ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 3; ctx.strokeRect(e, f, g2 - e, h2 - f); }   // and the end of the sea, where the Watcher waits
     ctx.fillStyle = '#d6a868';
@@ -7145,6 +7200,7 @@ window.__pgBoot = () => {
     for (const I of ISLANDS) {
       const [x, y] = S(I.c.x, I.c.y), r = Math.max(2.5, I.r / scale);
       if (x < -80 || x > W + 80 || y < -80 || y > H + 80) continue;
+      if (big && I.r / scale < 4) { ctx.fillStyle = '#e8d49a'; ctx.strokeStyle = 'rgba(60,40,20,.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.28); ctx.fill(); ctx.stroke(); }   // zoomed far out: a sandy dot so small isles still show
       if (big || r > 5) { ctx.fillStyle = '#fff3d6'; ctx.strokeStyle = 'rgba(20,14,8,.6)'; ctx.lineWidth = 3; ctx.font = big ? '13px Georgia' : '10px Georgia'; ctx.textAlign = 'center'; ctx.strokeText(I.name, x, y - r * 1.15 - 4); ctx.fillText(I.name, x, y - r * 1.15 - 4); }
     }
     // towns and villages (a little roof) and raider camps (a red skull-and-crossed mark)
@@ -7195,7 +7251,10 @@ window.__pgBoot = () => {
     const mp = mapPos(); drawMapTo(mctx, 200, 200, mp.x, mp.z, 18, false);
     if (uiOpen === 'map') drawBigMap();
   }
-  const BIG = { cx: 900, cz: 450, s: 31 };   // the chart frames the whole archipelago
+  const BIG = { cx: 0, cz: 0, s: 190 };   // the chart opens on the whole charted sea; scroll to zoom in
+  bigc.addEventListener('wheel', e => { e.preventDefault(); const r = bigc.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * 640, py = (e.clientY - r.top) / r.height * 640;
+    const wx = BIG.cx + (px - 320) * BIG.s, wz = BIG.cz + (py - 320) * BIG.s; BIG.s = Math.max(12, Math.min(200, BIG.s * (e.deltaY > 0 ? 1.25 : 0.8)));
+    BIG.cx = wx - (px - 320) * BIG.s; BIG.cz = wz - (py - 320) * BIG.s; drawBigMap(); }, { passive: false });
   const STATE_unknown = { out: false };   // the chart shows the home waters, as it always has
   function drawBigMap() { drawMapTo(bctx, 640, 640, BIG.cx, BIG.cz, BIG.s, true); drawRouteOverlay(); }
   function drawRouteOverlay() {
@@ -9750,12 +9809,12 @@ window.__pgBoot = () => {
   const meId = () => (levOnline() && window.__mpMe && window.__mpMe()) || 'me';
   function abyssSite() {
     let best = null;
-    for (let k = 0; k < 200; k++) { const a = k * 2.399, d = 7000 + (k % 7) * 500, x = Math.sin(a) * d, z = Math.cos(a) * d;
+    for (let k = 0; k < 200; k++) { const a = k * 2.399, d = (7000 + (k % 7) * 500) * SPREAD, x = Math.sin(a) * d, z = Math.cos(a) * d;
       if (Math.abs(x) > EDGE - 2200 || Math.abs(z) > EDGE - 2200) continue;
       const clear = ISLANDS.every(I => Math.hypot(x - I.c.x, z - I.c.y) > I.r + 2600); if (!clear) continue;
       let ok = true; for (let j = 0; j < 12 && ok; j++) { const b = j / 12 * 6.28; if (heightAt(x + Math.sin(b) * 1200, z + Math.cos(b) * 1200) > -6) ok = false; }
       if (ok) { best = { x, z }; break; } }
-    return best || { x: -9000, z: 9000 };
+    return best || { x: -9000 * SPREAD, z: 9000 * SPREAD };
   }
   function buildAbyss() {
     Object.assign(ABY, abyssSite()); ABY.built = true;
@@ -10446,7 +10505,7 @@ window.__pgBoot = () => {
   function spawnRaider(r) {
     let ok = false;
     // half turn up in the old home waters, half somewhere within a few km of ye, so the wider sea isn't empty of them
-    for (let i = 0; i < 60 && !ok; i++) { if (i % 2) { r.x = (Math.random() - 0.5) * 9000; r.z = (Math.random() - 0.5) * 9000; } else { const a = Math.random() * 6.28, d = 1400 + Math.random() * 3200; r.x = P.pos.x + Math.sin(a) * d; r.z = P.pos.z + Math.cos(a) * d; } ok = raidSea(r.x, r.z) && Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 1000 && !blockedAt(r, r.x, r.z, 0); }
+    for (let i = 0; i < 60 && !ok; i++) { if (i % 2) { r.x = (Math.random() - 0.5) * 9000 * SPREAD; r.z = (Math.random() - 0.5) * 9000 * SPREAD; } else { const a = Math.random() * 6.28, d = 1400 + Math.random() * 3200; r.x = P.pos.x + Math.sin(a) * d; r.z = P.pos.z + Math.cos(a) * d; } ok = raidSea(r.x, r.z) && Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 1000 && !blockedAt(r, r.x, r.z, 0); }
     if (!ok) for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28; r.x = r.home.x + Math.cos(a) * 350; r.z = r.home.z + Math.sin(a) * 350; if (!blockedAt(r, r.x, r.z, 0)) break; }
     raiderWaypoint(r);
     if (r.deckCrew) r.deckCrew.forEach(c => { c.ch.root.visible = true; c.krLost = false; c.krGrab = null; c.st = null; c.ch.root.rotation.x = 0; if (c.home) c.lp.copy(c.home); }); r.captured = false; r.boarded = false; if (r.flags) r.flags.forEach(f => f.visible = true);
@@ -10838,7 +10897,7 @@ window.__pgBoot = () => {
     { // the Mistwrack Shoals: thick fog that closes in as ye sail into them, whatever the weather
       const mp0 = mapPos(), md = Math.hypot(mp0.x - MIST.x, mp0.z - MIST.z), mf = sstep(MIST.r + 450, MIST.r - 250, md);
       { // leaving the part of the sea the chart shows
-        const half = 320 * BIG.s, ox = Math.abs(mp0.x - BIG.cx) - half, oz = Math.abs(mp0.z - BIG.cz) - half, out = Math.max(ox, oz);
+        const out = Math.max(Math.abs(mp0.x), Math.abs(mp0.z)) - EDGE;   // past the edge of the chart (the big chart can be zoomed now, so not its frame)
         if (!inInterior && out > 30 && !STATE_unknown.out) { STATE_unknown.out = true; toast('You venture into unknown waters.'); }
         else if (out < -100) STATE_unknown.out = false;
       }
@@ -12588,7 +12647,7 @@ window.__pgBoot = () => {
   // it to a dead stop, the sea around turns black, and its tentacles rise out of the water all around the hull: they
   // smash down on the deck, coil round the masts, haul on the rails and snatch the crew. The crew fight back with
   // their blades; ye can too, with sword and cannon.
-  const KR = { st: 'roam', x: -1300, z: 2700, hp: 480, max: 480, t: 0, cd: 20, rs: 0, dark: 0, wp: null, tgt: null, lock: null, lockH: 0,
+  const KR = { st: 'roam', x: -1300 * WS, z: 2700 * WS, hp: 480, max: 480, t: 0, cd: 20, rs: 0, dark: 0, wp: null, tgt: null, lock: null, lockH: 0,
                tents: [], heldPlayer: false, atk: 2, head: 0, side: 1, toldHunt: false, ally: 0, callCd: 0 };
   {   // start somewhere in the open sea, well away from Gull Island
     for (const [x, z] of [[-1300, 2700], [-800, 3100], [600, 2600], [-2200, -300], [200, -3600]].map(([a, b]) => [a * WS, b * WS])) if (heightAt(x, z) < -6.9) { KR.x = x; KR.z = z; break; }
@@ -17504,6 +17563,7 @@ window.__pgBoot = () => {
     if (gemMesh.visible) gemMesh.userData.gem.rotation.y += dt * 1.5;
     sunLight.position.copy(camTarget).addScaledVector(LIGHT_DIR, 400); sunLight.target.position.copy(camTarget);
     ocean.position.set(Math.round(camera.position.x / CELL) * CELL, 0, Math.round(camera.position.z / CELL) * CELL);
+    updateWmap(camera.position.x, camera.position.z);
     far.position.x = camera.position.x; far.position.z = camera.position.z;
     sky.position.copy(camera.position);
     clouds.position.set(camera.position.x, 0, camera.position.z);

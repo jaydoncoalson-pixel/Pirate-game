@@ -8,13 +8,13 @@ const { createLeviathanCore } = require('./public/abyss-core');
 // the same spot the game picks: open deep water well clear of every island
 function abyssSite() {
   for (let k = 0; k < 200; k++) {
-    const a = k * 2.399, d = 7000 + (k % 7) * 500, x = Math.sin(a) * d, z = Math.cos(a) * d;
+    const a = k * 2.399, d = (7000 + (k % 7) * 500) * W.SPREAD, x = Math.sin(a) * d, z = Math.cos(a) * d;
     if (Math.abs(x) > W.EDGE - 2200 || Math.abs(z) > W.EDGE - 2200) continue;
     if (!W.ISLANDS.every(I => Math.hypot(x - I.c.x, z - I.c.y) > I.r + 2600)) continue;
     let ok = true; for (let j = 0; j < 12 && ok; j++) { const b = j / 12 * 6.28; if (W.heightAt(x + Math.sin(b) * 1200, z + Math.cos(b) * 1200) > -6) ok = false; }
     if (ok) return { x, z };
   }
-  return { x: -9000, z: 9000 };
+  return { x: -9000 * W.SPREAD, z: 9000 * W.SPREAD };
 }
 
 function createAbyss({ sendTo, broadcast }) {

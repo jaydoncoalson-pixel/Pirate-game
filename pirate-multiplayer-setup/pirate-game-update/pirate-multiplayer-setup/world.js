@@ -15,7 +15,8 @@ class V2 {
 }
 
 // KEEP IN STEP WITH public/index.html: islands spread WS times apart and IRS times bigger
-const WS = 2.2, IRS = 2.5, HILLS = 2.2;
+const SPREAD = 4;   // the sea is 4x as wide as it was (keep in step with the game)
+const WS = 2.2 * SPREAD, IRS = 2.5, HILLS = 2.2;
 const ISLAND = new V2(-150 * WS, -320 * WS);
 const R = 300 * IRS;
 const DOCK_DIR = new V2(-ISLAND.x, -ISLAND.y).normalize();
@@ -52,6 +53,18 @@ const ISLANDS = [
   { name: 'Turtle Cay', c: new V2(-1300, -1600), r: 100, kind: 'islet', hill: 10, seed: 77, aspect: 1.4, rot: -0.8 },
   { name: 'Mermaid Cove', c: new V2(1100, 4200), r: 270, kind: 'cove', hill: 22, seed: 83, aspect: 1.15, rot: 0.5, rough: 0.16 },
   { name: 'Driftwood Isle', c: new V2(-3600, -1900), r: 170, kind: 'sandbar', hill: 18, seed: 89, aspect: 1.3, rot: 0.2 },
+  { name: 'Thornback Isle', c: new V2(-5200, -4800), r: 300, kind: 'jungle', hill: 80, seed: 101, aspect: 1.3, rot: 0.7 },
+  { name: 'Saltbone Key', c: new V2(5600, 3200), r: 140, kind: 'sandbar', hill: 8, seed: 107, aspect: 2.1, rot: -0.5 },
+  { name: 'Widow\'s Reach', c: new V2(-400, 5600), r: 110, kind: 'islet', hill: 18, seed: 113, aspect: 1.5, rot: 1.1 },
+  { name: 'Ember Rocks', c: new V2(5200, -5200), r: 90, kind: 'islet', hill: 22, seed: 127, aspect: 1.3, rot: 0.4 },
+  { name: 'Greenhollow', c: new V2(4600, 5400), r: 340, kind: 'jungle', hill: 95, seed: 131, aspect: 1.35, rot: 0.3 },
+  { name: 'Corsair\'s Rest', c: new V2(-5600, 4200), r: 180, kind: 'sandbar', hill: 16, seed: 137, aspect: 1.6, rot: -1.0 },
+  { name: 'Lantern Isle', c: new V2(2600, -5800), r: 120, kind: 'islet', hill: 20, seed: 139, aspect: 1.4, rot: -0.3 },
+  { name: 'Hollow Cay', c: new V2(-5000, -200), r: 150, kind: 'sandbar', hill: 14, seed: 149, aspect: 1.8, rot: 0.9 },
+  { name: 'Storm Reach', c: new V2(0, -5900), r: 260, kind: 'jungle', hill: 85, seed: 151, aspect: 1.25, rot: -0.6 },
+  { name: 'Tidewater Isle', c: new V2(6000, 700), r: 200, kind: 'sandbar', hill: 20, seed: 157, aspect: 1.4, rot: 0.2 },
+  { name: 'Coldwater Isle', c: new V2(-2700, 5900), r: 130, kind: 'islet', hill: 24, seed: 163, aspect: 1.3, rot: 0.8 },
+  { name: 'Sunken Crown', c: new V2(2900, 2500), r: 100, kind: 'islet', hill: 14, seed: 167, aspect: 1.5, rot: -1.2 },
 ];
 ISLANDS.forEach(I => {
   if (I.kind !== 'home') { I.c.multiplyScalar(WS); I.r *= IRS; }
@@ -81,6 +94,13 @@ const SITES = [
   { i: 7, kind: 'camp', name: 'Blackwater raider', a: 0.0, f: 0.2, r: 34, n: 3 },
   { i: 5, kind: 'camp', name: 'Blackwater raider', a: -2.4, f: 0.5, r: 36, n: 4 },
   { i: 6, kind: 'camp', name: 'Blackwater raider', a: 0.0, f: 0.2, r: 32, n: 3 },
+  // the wider sea (4x the old chart): villages and raider camps on the new islands
+  { i: 14, kind: 'village', name: 'Thornwick', a: 0.4, f: 0.5, r: 62 },
+  { i: 19, kind: 'village', name: 'Tidewater', a: 0.2, f: 0.4, r: 58 },
+  { i: 10, kind: 'camp', name: 'Blackwater raider', a: 2.2, f: 0.45, r: 36, n: 5 },
+  { i: 18, kind: 'camp', name: 'Blackwater raider', a: -1.6, f: 0.45, r: 36, n: 4 },
+  { i: 15, kind: 'camp', name: 'Blackwater raider', a: 1.0, f: 0.3, r: 34, n: 4 },
+  { i: 13, kind: 'camp', name: 'Blackwater raider', a: 0.0, f: 0.2, r: 32, n: 3 },
   { i: 4, kind: 'fort', name: 'Blackwater soldier', a: 0, f: 0, r: 400, n: 20, A: 390, B: 250, h: 14 },   // Skull Isle: Fort Blackwater, walls round most of the island and a harbour bay
 ];
 const FORT_PIER_ANGLES = [Math.PI * 0.62, Math.PI, Math.PI * 1.38];
@@ -144,8 +164,8 @@ function islandHeight(I, x, z, raw) {
 // ---------- The Mistwrack Shoals: a wide field of sea stacks and reefs in the south-west, always shrouded in fog ----------
 // Part of the terrain itself (heightAt), so ships, raiders, cannonballs, the kraken and the autopilot all treat the rocks as solid.
 // The server builds the very same rocks from the same seed (world.js); keep the two in step.
-const EDGE = 14400;   // keep in step with the game: the edge of the charted sea
-const MIST = { x: -12900, z: 12900, r: 1350, rocks: [], name: 'The Mistwrack Shoals' };
+const EDGE = 14400 * SPREAD;   // keep in step with the game: the edge of the charted sea
+const MIST = { x: -12900 * SPREAD, z: 12900 * SPREAD, r: 1350, rocks: [], name: 'The Mistwrack Shoals' };
 {
   let s = 917; const mr = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const J = ISLANDS[2], jx = J.c.x, jz = J.c.y, jr = J.r * 1.7 + 120;
@@ -284,4 +304,4 @@ function blockedAt(T, cx, cz, h) {
 }
 const raidSea = (x, z) => Math.abs(x) < EDGE - 300 && Math.abs(z) < EDGE - 300 && heightAt(x, z) < -6.5 && ISLANDS.every(I => Math.hypot(x - I.c.x, z - I.c.y) > I.r * 1.25 + 60);
 
-module.exports = { WS, ISLANDS, SITES, fortPosts, fortLocal, fortBayDist, EDGE, MIST, TOWER, heightAt, onDock, walkable, blockedAt, raidSea, campColliders, BANDIT_SPAWNS, RAIDER_SPAWNS, SPOT_X };
+module.exports = { SPREAD, WS, ISLANDS, SITES, fortPosts, fortLocal, fortBayDist, EDGE, MIST, TOWER, heightAt, onDock, walkable, blockedAt, raidSea, campColliders, BANDIT_SPAWNS, RAIDER_SPAWNS, SPOT_X };
