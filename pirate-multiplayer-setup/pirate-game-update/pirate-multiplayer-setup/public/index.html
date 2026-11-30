@@ -10825,7 +10825,6 @@ window.__pgBoot = () => {
       }
     }
     PLAYER.hurtT += dt;
-    if (PLAYER.hurtT > 6 && PLAYER.hp > 0) PLAYER.hp = Math.min(PLAYER.max, PLAYER.hp + 5 * dt);
     for (const e of [ship, ...raiders]) if (e && e.reload) for (const k in e.reload) e.reload[k] = Math.max(0, e.reload[k] - dt);
     updateBandits(dt); updateRaiders(dt, t); try { updateBoarding(dt, t); } catch (e) { console.error(e); }
     try { updateAdmiral(dt); updateBounties(dt); updatePosts(); } catch (e) { console.error(e); }
