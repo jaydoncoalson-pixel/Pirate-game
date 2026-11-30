@@ -5452,6 +5452,150 @@ window.__pgBoot = () => {
     g.lineWidth = 4; g.beginPath(); g.moveTo(192, 132); g.lineTo(208, 148); g.moveTo(208, 132); g.lineTo(192, 148); g.stroke();
     g.fillStyle = '#5a4020'; g.font = '16px Georgia'; g.fillText('N', 228, 30);
   }));
+  // ---------- Life below deck: the galley, the mess, a sleeper, the magazine, rats, the ship's cat, light through the ports ----------
+  const zTex = () => cached('zzz', () => canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#f4ead2'; g.font = 'bold 46px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('z', w / 2, h / 2); }));
+  function dressInterior(I, C, big, add, cols, hams) {
+    const { W, Lr, H } = C, root = I.root, dark = new THREE.MeshLambertMaterial({ map: woodTex(0x4e321e) });
+    const L = c => new THREE.MeshLambertMaterial({ color: c }), B = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const gunZ = []; for (let i = 0; i < C.guns; i++) gunZ.push(C.cabinZ + 3.5 + i * (C.ladderZ - 4 - C.cabinZ - 3.5) / Math.max(1, C.guns - 1));
+    const T = { swing: [], steam: [], rats: [], zs: [], fire: null, shafts: [], dust: null, creakT: 5, cat: null, cloth: [] };
+    // the hull's ribs and knees along both sides, and stanchions under the beams
+    for (let z = -Lr + 1.2; z < Lr - 0.5; z += 2.4) { if (gunZ.some(g => Math.abs(g - z) < 0.75)) continue;
+      [-1, 1].forEach(s => { add(new THREE.BoxGeometry(0.24, H, 0.32), dark, s * (W - 0.12), H / 2, z); add(new THREE.BoxGeometry(0.7, 0.24, 0.3), dark, s * (W - 0.4), H - 0.62, z, 0, 0, s * 0.6); }); }
+    // ---- the galley at the bow: a brick stove, a fire, a steaming pot, pots and pans, food hung from the beams
+    const gz = Lr - 3.6, gx = -W + 1.0, brick = L(0x8a4a32), brickD = L(0x5a2e20), iron = L(0x1e1e1e), copper = L(0xb8673a);
+    add(new THREE.BoxGeometry(1.6, 1.0, 1.8), brick, gx, 0.5, gz); add(new THREE.BoxGeometry(1.7, 0.1, 1.9), brickD, gx, 1.02, gz);
+    add(new THREE.BoxGeometry(0.7, 1.4, 0.7), brick, gx - 0.35, 1.7 + 0.0, gz - 0.4); add(new THREE.CylinderGeometry(0.16, 0.16, H - 2.4, 8), iron, gx - 0.35, 2.4 + (H - 2.4) / 2, gz - 0.4);   // flue up through the deck
+    const fireM = new THREE.MeshBasicMaterial({ color: 0xff7a22 }); add(new THREE.PlaneGeometry(0.9, 0.5), fireM, gx + 0.81, 0.45, gz, 0, Math.PI / 2);
+    add(new THREE.BoxGeometry(0.05, 0.7, 1.1), iron, gx + 0.82, 0.5, gz).material = iron;
+    for (let k = -2; k <= 2; k++) add(new THREE.BoxGeometry(0.06, 0.55, 0.05), iron, gx + 0.84, 0.45, gz + k * 0.2);   // the grate
+    const fl = new THREE.PointLight(0xff8a3a, 1.3, 9, 2); fl.position.set(gx + 1.4, 0.7, gz); root.add(fl); T.fire = { l: fl, m: fireM };
+    add(new THREE.CylinderGeometry(0.42, 0.36, 0.55, 14), copper, gx + 0.2, 1.35, gz + 0.35);
+    add(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 14), L(0x7a5a2a), gx + 0.2, 1.6, gz + 0.35);   // stew
+    add(new THREE.TorusGeometry(0.42, 0.03, 6, 16), copper, gx + 0.2, 1.62, gz + 0.35, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 5), L(0x8a6a44), gx + 0.35, 1.85, gz + 0.3, 0.4, 0, -0.5);   // ladle
+    add(new THREE.CylinderGeometry(0.28, 0.24, 0.3, 12), iron, gx + 0.15, 1.22, gz - 0.55);   // kettle
+    const steamM = () => new THREE.SpriteMaterial({ map: cloudTex, color: 0xe8e4dc, transparent: true, opacity: 0, depthWrite: false });
+    for (let k = 0; k < 7; k++) { const sp = new THREE.Sprite(steamM()); sp.userData.t = k / 7; root.add(sp); T.steam.push(sp); }
+    T.steamAt = new THREE.Vector3(gx + 0.2, 1.65, gz + 0.35);
+    // pans on hooks along the wall, a shelf of plates and jars
+    for (let k = 0; k < 4; k++) { const z = gz + 1.3 + k * 0.45, r = 0.16 + (k % 2) * 0.06; add(new THREE.CylinderGeometry(r, r * 0.85, 0.1, 12), k % 2 ? copper : iron, -W + 0.2, 2.1 - r, z, 0, 0, Math.PI / 2); add(new THREE.BoxGeometry(0.04, 0.4, 0.04), iron, -W + 0.18, 2.1 - r * 2 - 0.15, z); }
+    add(new THREE.BoxGeometry(0.4, 0.06, 2.0), dark, -W + 0.22, 2.55, gz - 1.9);
+    for (let k = 0; k < 6; k++) { const z = gz - 2.7 + k * 0.32; if (k % 3 === 0) add(new THREE.CylinderGeometry(0.11, 0.11, 0.3, 8), L([0x3a6a4a, 0x8a5a2a, 0x6a2a2a][k % 3 ? 1 : 0]), -W + 0.25, 2.73, z); else add(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 12), L(0xe8e0d0), -W + 0.18, 2.74, z, 0, 0, Math.PI / 2 - 0.3); }
+    cols.push({ box: true, x: gx, z: gz, hw: 0.9, hd: 1.0, rot: 0 });
+    // sacks of flour and a barrel of apples
+    [[gx + 0.2, gz - 1.6, 0], [gx + 0.75, gz - 1.9, 0.5], [gx + 0.35, gz - 2.3, -0.3]].forEach(([x, z, r]) => { const sk = add(new THREE.SphereGeometry(0.42, 10, 8), L(0xd8c8a0), x, 0.36, z, 0, r); sk.scale.set(1, 0.85, 0.8); add(new THREE.ConeGeometry(0.16, 0.25, 8), L(0xc8b890), x, 0.78, z); });
+    cols.push({ x: gx + 0.45, z: gz - 1.95, r: 0.75 });
+    { const ax = -W + 1.0, az = gz - 3.2; add(new THREE.CylinderGeometry(0.42, 0.4, 0.8, 12), L(0x7a4b2a), ax, 0.4, az); for (let k = 0; k < 9; k++) { const a = k * 2.4, r = k ? 0.22 : 0; add(new THREE.SphereGeometry(0.11, 8, 6), L(k % 3 ? 0xc8301e : 0x8ab030), ax + Math.cos(a) * r, 0.84, az + Math.sin(a) * r); } cols.push({ x: ax, z: az, r: 0.5 }); }
+    // hams, sausages and onions hung from the beams, swinging with the ship
+    const hang = (x, z, build) => { const g = new THREE.Group(); g.position.set(x, H - 0.32, z); root.add(g); const rp = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.4, 4), L(0x8a7a5a)); rp.position.y = -0.2; g.add(rp); build(g); g.userData.ph = Math.random() * 6; T.swing.push(g); };
+    hang(-W + 2.2, gz - 0.6, g => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), L(0x8a3a2a)); h.scale.set(1, 1.5, 1); h.position.y = -0.7; g.add(h); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.2, 6), L(0xe8dcc0)); b.position.y = -0.32; g.add(b); });
+    hang(-W + 2.9, gz + 0.4, g => { for (let k = 0; k < 5; k++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), L(0x7a2a1a)); s.scale.set(1, 2.2, 1); s.position.set(Math.sin(k * 1.3) * 0.06, -0.48 - k * 0.2, 0); g.add(s); } });
+    hang(-W + 1.8, gz + 1.0, g => { for (let k = 0; k < 6; k++) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), L(k % 2 ? 0xc89a5a : 0xb8803a)); o.position.set((k % 2 ? 0.07 : -0.07), -0.48 - k * 0.12, 0); g.add(o); } });
+    // ---- the mess: a long table with benches, plates and tankards, a game of cards
+    const mz = big ? 5 : 1, mL = big ? 4.6 : 3.2, tw = L(0x6a4428);
+    add(new THREE.BoxGeometry(1.3, 0.1, mL), tw, 0, 0.92, mz); [[-0.5, -1], [0.5, -1], [-0.5, 1], [0.5, 1]].forEach(([x, k]) => add(new THREE.BoxGeometry(0.1, 0.9, 0.1), tw, x, 0.45, mz + k * (mL / 2 - 0.3)));
+    [-1, 1].forEach(s => { add(new THREE.BoxGeometry(0.4, 0.08, mL - 0.2), tw, s * 1.15, 0.52, mz); [-1, 1].forEach(k => add(new THREE.BoxGeometry(0.3, 0.5, 0.08), tw, s * 1.15, 0.25, mz + k * (mL / 2 - 0.5))); });
+    cols.push({ box: true, x: 0, z: mz, hw: 1.4, hd: mL / 2 + 0.05, rot: 0 });
+    const pewter = L(0x9a9a98), wood2 = L(0x8a5a33);
+    for (let k = 0; k < (big ? 6 : 4); k++) { const z = mz - mL / 2 + 0.55 + k * (mL - 1.1) / ((big ? 6 : 4) - 1), s = k % 2 ? 1 : -1;
+      add(new THREE.CylinderGeometry(0.17, 0.15, 0.03, 12), pewter, s * 0.38, 0.99, z);
+      if (k % 2 === 0) { add(new THREE.CylinderGeometry(0.08, 0.08, 0.2, 10), wood2, s * 0.38 + 0.25 * -s, 1.07, z + 0.15); add(new THREE.TorusGeometry(0.06, 0.015, 5, 8, Math.PI), wood2, s * 0.38 + 0.25 * -s + 0.09 * -s, 1.07, z + 0.15, 0, Math.PI / 2, 0); } }
+    { // the card game: a spread of cards, a pile of coins, dice and a candle in a bottle
+      const cardM = L(0xf2ead8), redM = L(0xa8322a);
+      for (let k = 0; k < 5; k++) add(new THREE.BoxGeometry(0.12, 0.005, 0.17), k === 2 ? redM : cardM, -0.15 + k * 0.08, 0.98, mz + 0.1 + Math.sin(k) * 0.05, 0, k * 0.25 - 0.5);
+      for (let k = 0; k < 6; k++) add(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 10), L(0xe0b030), 0.25 + (k % 2) * 0.03, 0.98 + k * 0.013, mz - 0.25);
+      add(new THREE.BoxGeometry(0.05, 0.05, 0.05), cardM, -0.3, 1.0, mz - 0.3, 0, 0.4); add(new THREE.BoxGeometry(0.05, 0.05, 0.05), cardM, -0.22, 1.0, mz - 0.37, 0, 1.1);
+      add(new THREE.CylinderGeometry(0.06, 0.07, 0.2, 8), L(0x2a4a2a), 0, 1.07, mz - mL / 2 + 0.4); add(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), L(0xf2ead8), 0, 1.24, mz - mL / 2 + 0.4);
+      add(new THREE.SphereGeometry(0.03, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffc04d }), 0, 1.34, mz - mL / 2 + 0.4);
+      const cl = new THREE.PointLight(0xffb15c, 0.55, 5, 2); cl.position.set(0, 1.5, mz - mL / 2 + 0.4); root.add(cl); T.candle = cl;
+    }
+    // ---- a sailor asleep in a hammock, snoring
+    if (hams.length > 2) { const hm = hams[2], ch = makeCharacter(Object.assign(crewLook('sailor'), { hat: null }));
+      const g = new THREE.Group(); g.position.copy(hm.position); root.add(g); root.remove(hm); hm.position.set(0, 0, 0); g.add(hm);
+      ch.root.position.set(0, -0.36, 0.85); ch.root.rotation.x = -Math.PI / 2 + 0.08; hm.scale.z = 0.9; ch.root.scale.multiplyScalar(0.95); g.add(ch.root); T.sleeper = g;
+      for (let k = 0; k < 3; k++) { const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex(), transparent: true, opacity: 0, depthWrite: false })); z.userData.t = k / 3; root.add(z); T.zs.push(z); }
+      T.zAt = new THREE.Vector3(g.position.x * 0.9, g.position.y + 0.25, g.position.z - 0.75); }
+    hams.forEach(h => { if (h.parent === root) { const g = new THREE.Group(); g.position.copy(h.position); root.add(g); root.remove(h); h.position.set(0, 0, 0); g.add(h); g.userData.ph = Math.random() * 6; T.swing.push(g); } });
+    if (T.sleeper) { T.sleeper.userData.ph = 1; T.swing.push(T.sleeper); }
+    // washing hung out to dry on a line between the beams
+    { const wz = big ? -5 : -3, wx = W * 0.45; const line = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 4.2, 4), L(0xb8a888)); line.rotation.x = Math.PI / 2; line.position.set(wx, H - 0.45, wz); root.add(line);
+      [0xb03a2e, 0xf2ead8, 0x2c5f8a, 0xd9c7a0].forEach((c, k) => { const g = new THREE.Group(); g.position.set(wx, H - 0.45, wz - 1.5 + k * 1.0); root.add(g); const m = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.85), L(c)); m.material.side = THREE.DoubleSide; m.position.y = -0.43; m.rotation.y = Math.PI / 2; g.add(m); g.userData.ph = k * 1.7; T.cloth.push(g); }); }
+    // ---- the magazine aft: powder kegs, shot racks, rammers and sponges, fire buckets by the guns
+    const mzA = C.cabinZ + 1.4, keg = L(0x3a2a1c), red = L(0x8a1f1a);
+    [[-W + 0.9, mzA - 0.4], [-W + 0.9, mzA + 0.6], [-W + 1.85, mzA + 0.1]].forEach(([x, z]) => { add(new THREE.CylinderGeometry(0.4, 0.4, 0.9, 12), keg, x, 0.45, z); add(new THREE.CylinderGeometry(0.41, 0.41, 0.14, 12), red, x, 0.6, z); cols.push({ x, z, r: 0.5 }); });
+    add(new THREE.CylinderGeometry(0.4, 0.4, 0.9, 12), keg, -W + 0.9, 1.35, mzA + 0.1).rotation.x = Math.PI / 2;
+    { const rx = W - 0.45; add(new THREE.BoxGeometry(0.5, 0.25, 2.2), dark, rx, 0.6, mzA); for (let k = 0; k < 7; k++) add(new THREE.SphereGeometry(0.15, 8, 6), iron, rx, 0.86, mzA - 0.9 + k * 0.3); cols.push({ box: true, x: rx, z: mzA, hw: 0.3, hd: 1.15, rot: 0 });
+      for (let k = 0; k < 3; k++) { add(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 5), L(0x8a6a44), W - 0.2, 1.55, mzA - 0.6 + k * 0.6, 0.12); add(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 8), k === 1 ? L(0x6a5a4a) : L(0x3a3a3a), W - 0.2, 2.85, mzA - 0.6 + k * 0.6 + 0.16); } }
+    gunZ.forEach((z, i) => { if (i % 2) return; [-1, 1].forEach(s => { add(new THREE.CylinderGeometry(0.2, 0.16, 0.35, 10), L(0x6a4428), s * (W - 2.5), 0.18, z - 0.85); add(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 10), new THREE.MeshBasicMaterial({ color: 0x2a3a44 }), s * (W - 2.5), 0.34, z - 0.85); }); });
+    // coils of rope at the masts
+    C.masts.forEach(z => { for (let k = 0; k < 3; k++) add(new THREE.TorusGeometry(0.42 - k * 0.04, 0.07, 6, 16), L(0xb89a6a), 0.95, 0.07 + k * 0.12, z + 0.2, Math.PI / 2); });
+    // a grating over the bilge, dark water sloshing beneath
+    { const bz = big ? -6 : -2.5, bw = 0.9; add(new THREE.PlaneGeometry(bw * 2, bw * 2), new THREE.MeshBasicMaterial({ color: 0x050403 }), -2.4, 0.005, bz, -Math.PI / 2);
+      const wm = new THREE.MeshLambertMaterial({ color: 0x1a2a2a, emissive: 0x08130f }); const wtr = add(new THREE.PlaneGeometry(bw * 1.9, bw * 1.9), wm, -2.4, 0.02, bz, -Math.PI / 2); T.bilge = wtr;
+      for (let k = -3; k <= 3; k++) { add(new THREE.BoxGeometry(bw * 2, 0.06, 0.08), dark, -2.4, 0.05, bz + k * bw * 0.28); add(new THREE.BoxGeometry(0.08, 0.06, bw * 2), dark, -2.4 + k * bw * 0.28, 0.07, bz); } }
+    // ---- light: sunbeams slanting in through the gun ports and down the hatch, dust drifting in them
+    const shaftM = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    gunZ.forEach(z => [-1, 1].forEach(s => { const g = new THREE.Group(); g.position.set(s * (W - 0.05), 1.0, z + 0.25); root.add(g);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 2.6, 4, 1, true).translate(0, -1.3, 0), shaftM); m.rotation.set(0, Math.PI / 4, 0); const p = new THREE.Group(); p.add(m); p.rotation.z = s * -1.05; p.rotation.x = 0.25; g.add(p); }));
+    { const g = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.25, H, 4, 1, true), shaftM); g.rotation.y = Math.PI / 4; g.position.set(0, H / 2, C.ladderZ - 0.6); root.add(g); }
+    T.shaftM = shaftM;
+    { const N = 140, pos = new Float32Array(N * 3); for (let k = 0; k < N; k++) { pos[k * 3] = (Math.random() - 0.5) * 2; pos[k * 3 + 1] = Math.random() * H; pos[k * 3 + 2] = C.ladderZ - 0.6 + (Math.random() - 0.5) * 2; }
+      const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const dot = cached('dustDot', () => canvasTex(32, 32, (g, w, h) => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }));
+      T.dust = new THREE.Points(gm, new THREE.PointsMaterial({ color: 0xfff4d8, size: 0.02, map: dot, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending })); root.add(T.dust); }
+    // ---- rats along the walls
+    const ratM = L(0x5a4a40), pink = L(0xc89a90);
+    for (let k = 0; k < (big ? 3 : 2); k++) { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), ratM); b.scale.set(0.8, 0.7, 1.4); b.position.y = 0.09; g.add(b);
+      const hd = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.17, 7), ratM); hd.rotation.x = Math.PI / 2; hd.position.set(0, 0.1, 0.22); g.add(hd);
+      [-1, 1].forEach(e => { const ear = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), pink); ear.position.set(e * 0.045, 0.16, 0.16); g.add(ear); });
+      const tl = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.016, 0.35, 4), pink); tl.rotation.x = Math.PI / 2 - 0.2; tl.position.set(0, 0.06, -0.3); g.add(tl);
+      const s = k % 2 ? 1 : -1; g.position.set(s * (W - 0.32), 0, -Lr * 0.6 + k * Lr * 0.5); root.add(g); T.rats.push({ g, s, tz: g.position.z, wait: 1 + Math.random() * 3, tail: tl }); }
+    // ---- the ship's cat, curled up asleep on the crates
+    { const g = new THREE.Group(), fur = L(0xd08a3a), furD = L(0xa86020); g.position.set(W - 1.0, 2.0, Lr - 1.0); g.rotation.y = Math.PI * 0.85; g.scale.setScalar(1.35); root.add(g);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), fur); body.scale.set(1.2, 0.6, 1); body.position.y = 0.12; g.add(body);
+      const head = new THREE.Group(); head.position.set(0.12, 0.15, 0.2); g.add(head);
+      const hm = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), fur); hm.scale.set(1, 0.85, 1); head.add(hm);
+      const muz = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), L(0xf0d8b0)); muz.position.set(0, -0.03, 0.1); head.add(muz); const nose = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 4), L(0xd07a7a)); nose.position.set(0, -0.0, 0.15); head.add(nose);
+      [-1, 1].forEach(e => { const ey = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.01), L(0x2a1a0a)); ey.position.set(e * 0.045, 0.02, 0.11); head.add(ey); });
+      [-1, 1].forEach(e => { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 4), furD); ear.position.set(e * 0.065, 0.1, -0.01); ear.rotation.z = -e * 0.3; head.add(ear); });
+      for (let k = 0; k < 3; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.3), furD); st.position.set(-0.1 + k * 0.1, 0.24, 0); body.add(st); }
+      const tail = new THREE.Group(); tail.position.set(-0.24, 0.07, 0); g.add(tail);
+      const tm = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 12, Math.PI * 1.1), fur); tm.rotation.x = Math.PI / 2; tm.position.set(0.18, 0, 0.02); tail.add(tm);
+      T.cat = { g, body, head, tail, pet: 0 }; }
+    // ---- each frame
+    I.tick = (dt, t) => {
+      const roll = ship ? ship.roll * 0.7 : 0, pitchS = ship ? ship.pitch * 0.7 : 0;
+      for (const g of T.swing) { g.rotation.z = Math.sin(t * 1.2 + g.userData.ph) * 0.06 - roll; g.rotation.x = Math.cos(t * 0.9 + g.userData.ph) * 0.04 - pitchS; }
+      for (const g of T.cloth) { g.rotation.z = Math.sin(t * 1.6 + g.userData.ph) * 0.1 - roll; g.rotation.x = Math.sin(t * 2.3 + g.userData.ph) * 0.05 - pitchS; }
+      T.fire.l.intensity = 1.3 * (0.8 + 0.12 * Math.sin(t * 13) + 0.08 * Math.sin(t * 7.3 + 1)); T.fire.m.color.setHSL(0.06 + 0.02 * Math.sin(t * 9), 1, 0.5 + 0.06 * Math.sin(t * 15));
+      T.candle.intensity = 0.55 * (0.85 + 0.15 * Math.sin(t * 17));
+      for (const sp of T.steam) { const u = (sp.userData.t = (sp.userData.t + dt * 0.35) % 1); sp.position.set(T.steamAt.x + Math.sin(u * 5 + sp.id) * 0.12, T.steamAt.y + u * 1.4, T.steamAt.z + Math.cos(u * 4 + sp.id) * 0.1); sp.scale.setScalar(0.25 + u * 0.7); sp.material.opacity = 0.35 * Math.sin(u * Math.PI); }
+      for (const z of T.zs) { const u = (z.userData.t = (z.userData.t + dt * 0.28) % 1); z.position.set(T.zAt.x + Math.sin(u * 4) * 0.15, T.zAt.y + u * 0.9, T.zAt.z); z.scale.setScalar(0.12 + u * 0.18); z.material.opacity = Math.sin(u * Math.PI) * 0.9; }
+      if (T.sleeper) T.sleeper.children[1] && (T.sleeper.children[1].scale.y = 0.95 * (1 + 0.02 * Math.sin(t * 1.4)));
+      // daylight through the ports
+      const day = Math.max(0, Math.min(1, SUN_DIR.y * 3 + 0.2)) * (1 - 0.7 * (Wx.cloud || 0)); T.shaftM.opacity = 0.1 * day;
+      { const a = T.dust.geometry.attributes.position; for (let k = 0; k < a.count; k++) { let y = a.getY(k) + dt * 0.05 * Math.sin(t * 0.3 + k); if (y > H) y = 0; if (y < 0) y = H; a.setXYZ(k, a.getX(k) + Math.sin(t * 0.5 + k * 1.7) * dt * 0.04, y, a.getZ(k) + Math.cos(t * 0.4 + k) * dt * 0.04); } a.needsUpdate = true; T.dust.material.opacity = 0.25 + 0.5 * day; }
+      T.bilge.material.emissive.setRGB(0.03 + 0.02 * Math.sin(t * 2), 0.07 + 0.03 * Math.sin(t * 2.6 + 1), 0.06); T.bilge.position.y = 0.02 + Math.sin(t * 1.3) * 0.004;
+      // rats scurry along the walls, stop to sniff, and bolt when ye come close
+      for (const r of T.rats) { const g = r.g, near = Math.hypot(IP.x - g.position.x, IP.z - g.position.z) < 2.6;
+        if (near && r.wait > 0) { r.wait = 0; r.tz = Math.max(-Lr + 1, Math.min(Lr - 1, g.position.z + (g.position.z > IP.z ? 1 : -1) * (5 + Math.random() * 4))); r.fast = 1; }
+        const dz = r.tz - g.position.z;
+        if (r.wait > 0) { r.wait -= dt; g.children[1].rotation.y = Math.sin(t * 9) * 0.25; if (r.wait <= 0) { r.tz = Math.max(-Lr + 1, Math.min(Lr - 1, g.position.z + (Math.random() - 0.5) * 12)); r.fast = 0; } }
+        else if (Math.abs(dz) < 0.1) { r.wait = 1 + Math.random() * 4; }
+        else { const sp = r.fast ? 5 : 2.2; g.position.z += Math.sign(dz) * Math.min(Math.abs(dz), sp * dt); g.rotation.y = dz > 0 ? 0 : Math.PI; g.position.y = Math.abs(Math.sin(t * 30)) * 0.02; }
+        r.tail.rotation.y = Math.sin(t * 6 + r.s) * 0.4; }
+      // the cat breathes, flicks her tail, lifts her head when ye're close, and purrs when petted
+      { const c = T.cat, d = Math.hypot(IP.x - c.g.position.x, IP.z - c.g.position.z); c.pet = Math.max(0, c.pet - dt);
+        c.body.scale.y = 0.6 * (1 + 0.04 * Math.sin(t * (c.pet ? 6 : 2.2))); c.tail.rotation.y = Math.sin(t * 0.8) * 0.15 + (Math.sin(t * 0.37) > 0.9 ? Math.sin(t * 14) * 0.3 : 0);
+        const up = d < 3.5 || c.pet > 0 ? 1 : 0; c.head.position.y += ((up ? 0.24 : 0.15) - c.head.position.y) * Math.min(1, dt * 4); c.head.rotation.x = up ? -0.2 : 0.35;
+        if (up) { let a = Math.atan2(IP.x - c.g.position.x, IP.z - c.g.position.z) - c.g.rotation.y; a -= 6.2832 * Math.round(a / 6.2832); c.head.rotation.y += (Math.max(-0.9, Math.min(0.9, a)) - c.head.rotation.y) * Math.min(1, dt * 3); } }
+      // the timbers creak
+      if ((T.creakT -= dt) <= 0) { T.creakT = 4 + Math.random() * 7; try { SFX.creak(); } catch (e) {} }
+    };
+    I.nearCat = () => Math.hypot(IP.x - T.cat.g.position.x, IP.z - T.cat.g.position.z) < 2.2;
+    I.petCat = () => { T.cat.pet = 3; toast(['Ye scratch the ship\'s cat behind the ears. She purrs like a little thunderstorm.', 'The cat stretches, yawns, and pretends she didn\'t enjoy that.', 'Ye stroke the cat. She kneads the crate and purrs.'][Math.floor(Math.random() * 3)]); };
+  }
   function buildInterior(key) {
     const big = key === 'galleon' || key === 'titan' || key === 'revenant';
     const C = big ? { W: 8, Lr: 26, H: 3.6, guns: 6, masts: [11, -1], ladderZ: 16, cabinZ: -13 } : { W: 5.5, Lr: 15, H: 3.3, guns: 4, masts: [6], ladderZ: 9, cabinZ: -8 };
@@ -5491,12 +5635,12 @@ window.__pgBoot = () => {
       });
     }
     // hammocks slung above the guns
-    const canvasMat = lam(0xd8ccae); canvasMat.side = THREE.DoubleSide;
+    const canvasMat = lam(0xd8ccae); canvasMat.side = THREE.DoubleSide; const hams = [];
     for (let i = 0; i < C.guns - 1; i++) {
       const z = C.cabinZ + 4.6 + i * (C.ladderZ - 4 - C.cabinZ - 3.5) / Math.max(1, C.guns - 1);
       [-1, 1].forEach(s => {
         const hm = add(new THREE.CylinderGeometry(0.42, 0.42, 2.3, 10, 1, true, Math.PI * 1.5, Math.PI), canvasMat, s * (W - 1.9), H - 0.85, z, Math.PI / 2, 0, 0);
-        hm.scale.z = 0.55;
+        hm.scale.z = 0.55; hams.push(hm);
       });
     }
     // barrels and crates
@@ -5568,12 +5712,15 @@ window.__pgBoot = () => {
     }
     const crew = [], usedNames = [];
     const crewPlan = big
-      ? [{ role: 'cook', name: 'Cookie', at: [-W + 2.6, Lr - 3.6], face: 0.6, job: 'stir' }, { role: 'gunner', name: 'Powder Monkey Pip', at: [W - 2.9, C.cabinZ + 5.2], face: Math.PI / 2, job: 'ram' },
+      ? [{ role: 'cook', name: 'Cookie', at: [-W + 2.6, Lr - 3.25], face: -Math.PI / 2, job: 'stir' }, { role: 'gunner', name: 'Powder Monkey Pip', at: [W - 2.9, C.cabinZ + 5.2], face: Math.PI / 2, job: 'ram' },
          { role: 'navigator', name: 'Navigator Hale', at: [1.4, cz - 1.6], face: 0, job: 'write' }, { role: 'sailor', at: [-W + 3.2, -2], face: -Math.PI / 2, job: 'coil' }]
-      : [{ role: 'cook', name: 'Cookie', at: [-W + 2.4, Lr - 3.4], face: 0.6, job: 'stir' }, { role: 'sailor', at: [W - 2.8, C.cabinZ + 4.6], face: Math.PI / 2, job: 'ram' },
+      : [{ role: 'cook', name: 'Cookie', at: [-W + 2.6, Lr - 3.25], face: -Math.PI / 2, job: 'stir' }, { role: 'sailor', at: [W - 2.8, C.cabinZ + 4.6], face: Math.PI / 2, job: 'ram' },
          { role: 'navigator', name: 'Navigator Hale', at: [1.2, cz - 1.6], face: 0, job: 'write' }];
+    { const mz = big ? 5 : 1; crewPlan.push({ role: 'sailor', lines: 'cards', at: [-1.75, mz - 0.4], face: Math.PI / 2, job: 'write' }, { role: 'sailor', lines: 'cards2', at: [1.75, mz + 0.5], face: -Math.PI / 2, job: 'write' }); }   // a game of cards at the mess table
     crewPlan.forEach(p => { crew.push(makeCrewMember(p, usedNames, root, 1)); cols.push({ x: p.at[0], z: p.at[1], r: 0.45 }); });
-    return { scene: sc, root, C, cols, lanterns, crew, spawn: { x: 0, z: lz - 2.4, facing: Math.PI }, exit: { x: 0, z: lz }, title: 'Below deck', exitLabel: 'Climb up to the deck' };
+    const I = { scene: sc, root, C, cols, lanterns, crew, spawn: { x: 0, z: lz - 2.4, facing: Math.PI }, exit: { x: 0, z: lz }, title: 'Below deck', exitLabel: 'Climb up to the deck' };
+    try { dressInterior(I, C, big, add, cols, hams); } catch (e) { console.error('below deck', e); }
+    return I;
   }
 
   // ---------- The captain's quarters ----------
@@ -5975,6 +6122,7 @@ window.__pgBoot = () => {
     if (P.grounded) stepSound(false, true);
     interior.root.rotation.x = ship.pitch * 0.7; interior.root.rotation.z = ship.roll * 0.7;
     for (const l of interior.lanterns) { l.rotation.z = Math.sin(t * 1.4 + l.userData.ph) * 0.12 - ship.roll * 0.7; l.rotation.x = Math.cos(t * 1.1 + l.userData.ph) * 0.06 - ship.pitch * 0.7; }
+    if (interior.tick) try { interior.tick(dt, t); } catch (e) {}
     interior.root.updateMatrixWorld(); player.root.getWorldPosition(P.pos);
     for (const c of interior.crew) { animateCrewMember(c, dt, 1, IP.x, IP.z, null); placeTag(c, 2.9 * (c.def.look.scale || 1), true); }
     quartersLights(t);
@@ -5997,6 +6145,8 @@ window.__pgBoot = () => {
     qm: ["The charts say Skull Isle lies north-east o' Gull Island, and Smoke Peak's the volcano to the north.", "Jungle Isle's off to the west. Palm Key's to the east. There's an old wreck on its beach."],
     gunner: ["Guns are loaded and ready, captain. Just say the word.", "There's a whole row more of 'em below deck. Mind yer toes."],
     cook: ["Stew's on! Don't ask what's in it.", "We're runnin' low on limes. Keep an eye out for that orange seller in town."],
+    cards: ["Care for a hand, captain? Penny a point.", "Don't look at me cards! ...Ye looked, didn't ye."],
+    cards2: ["He's cheatin', captain. I can't prove it, but he's cheatin'.", "Third time he's drawn the queen o' hearts. THIRD TIME."],
     mate: ["First Mate Hargreave, reportin'. The ship's in fine shape, captain.", "Yer quarters are through the doors under the helm, between the two staircases. Steward Wilkes keeps 'em spotless."],
     steward: ["Welcome to yer quarters, captain. I've polished the silverware and fluffed the cushions.", "The stern windows have the finest view on the seven seas. And mind the parrot. He bites."],
     navigator: ["I've marked an X on this chart. Haven't worked out where it is yet.", "The stars say we're... somewhere. Definitely somewhere."],
@@ -7581,7 +7731,7 @@ window.__pgBoot = () => {
     if (sailing) { const rb = nearRaiderToBoard(); if (rb) { raiderBoard(rb); return; } leaveWheel(); return; }
     if (inInterior) { if (deskSeated) { if (uiOpen === 'map') closeUI(); else openCaptainChart(); return; }
       if (Math.hypot(IP.x, IP.z + 4.7) < 1.7) { openCaptainChart(); return; }
-      if (nearLadder()) goUp(); else if (nearBed()) sleep(); else if (nearWardrobe()) openUI('custom', 'pirate'); else if (nearTrophies()) showTrophies(); else { const n = nearestNpc(); if (n) { talk = { npc: n, line: 0 }; showLine(); } } return; }
+      if (nearLadder()) goUp(); else if (interior.nearCat && interior.nearCat()) interior.petCat(); else if (nearBed()) sleep(); else if (nearWardrobe()) openUI('custom', 'pirate'); else if (nearTrophies()) showTrophies(); else { const n = nearestNpc(); if (n && n.def.name === 'Cookie' && interior.tick) openCookChat(n, true); else if (n) { talk = { npc: n, line: 0 }; showLine(); } } return; }
     if (nearHatch()) { goBelow(); return; }
     if (nearDoor()) { goInside('quarters'); return; }
     { const fc = nearFortChest(); if (fc) { openFortChest(fc); return; } }
@@ -7809,10 +7959,10 @@ window.__pgBoot = () => {
   function buyFood(id, n) { const I = ITEMS[id], cost = I.price * n; if (STATE.gold < cost) { toast(`Ye need ${cost} gold for that.`); return false; }
     const left = addItem(id, n, true); if (left === n) { toast('Yer hold is full.'); return false; }
     addGold(-I.price * (n - left), `Bought ${n - left} ${I.name.toLowerCase()}`); try { SFX.pickup(); } catch (e) {} return true; }
-  function openCookChat(n) {
-    const menu = ['apple', 'hardtack', 'rum', 'fish', 'chicken', 'stew'];
-    openChoice(n, `Hungry, captain? Nothin' mends a body like a hot meal. What'll it be? (You have ${STATE.gold.toLocaleString()} gold.)`,
-      [...menu.map(id => ({ label: `${ITEMS[id].name} <span>· ${ITEMS[id].price} gold · +${ITEMS[id].heal} health</span>`, fn: () => { buyFood(id, 1); setTimeout(() => openCookChat(n), 60); } })), { label: "Just passin' by" }]);
+  function openCookChat(n, galley) {
+    const menu = galley ? ['hardtack', 'rum', 'fish', 'stew'] : ['apple', 'hardtack', 'rum', 'fish', 'chicken', 'stew'];
+    openChoice(n, galley ? `Stew's on, captain! Ship's rations, ship's prices. What'll it be? (You have ${STATE.gold.toLocaleString()} gold.)` : `Hungry, captain? Nothin' mends a body like a hot meal. What'll it be? (You have ${STATE.gold.toLocaleString()} gold.)`,
+      [...menu.map(id => ({ label: `${ITEMS[id].name} <span>· ${ITEMS[id].price} gold · +${ITEMS[id].heal} health</span>`, fn: () => { buyFood(id, 1); setTimeout(() => openCookChat(n, galley), 60); } })), { label: galley ? 'Later, Cookie' : "Just passin' by" }]);
   }
   function invSlots() { if (!Array.isArray(STATE.inv)) STATE.inv = []; while (STATE.inv.length < INV_SLOTS) STATE.inv.push(null); STATE.inv = STATE.inv.map(s => s && ITEMS[s.id] && s.n > 0 ? s : null); return STATE.inv; }
   function itemCount(id) { return invSlots().reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0); }
@@ -18466,7 +18616,7 @@ window.__pgBoot = () => {
     else if (RIDE.on) promptHtml = `<b>W</b>/<b>S</b> Pace (${Math.round(ELD.speed)} m/s) · <b>A</b>/<b>D</b> Turn · <b>F</b> Bite${ELD.K.elder ? ` · <b>V</b> Devour${(ELD.devourCd || 0) > 0 ? ' (' + Math.ceil(ELD.devourCd) + 's)' : ''}` : ''}${ELD.K.elder ? ` · <b>H</b> Call the brood${BROOD.cd > 0 ? ' (' + Math.ceil(BROOD.cd) + 's)' : ''}` : ''} · <b>E</b> Climb down`;
     else if (canMount()) promptHtml = ELD.K.elder ? '<b>E</b> Climb onto the Elder Serpent' : '<b>E</b> Climb onto yer sea serpent';
     else if (sailing) promptHtml = ship && ship.submerged ? '<b>C</b> Rise · <b>V</b> Dive · <b>E</b> Leave wheel' : '<b>E</b> Step away from the wheel';
-    else if (inInterior) { const n = nearestNpc(); promptHtml = nearLadder() ? '<b>E</b> ' + interior.exitLabel : nearBed() ? '<b>E</b> Sleep until morning' : nearWardrobe() ? '<b>E</b> Change yer outfit at the looking-glass' : nearTrophies() ? '<b>E</b> Look at yer trophies' : n ? `<b>E</b> Talk to ${n.def.name}` : null; }
+    else if (inInterior) { const n = nearestNpc(); promptHtml = nearLadder() ? '<b>E</b> ' + interior.exitLabel : interior.nearCat && interior.nearCat() ? '<b>E</b> Pet the ship\'s cat' : nearBed() ? '<b>E</b> Sleep until morning' : nearWardrobe() ? '<b>E</b> Change yer outfit at the looking-glass' : nearTrophies() ? '<b>E</b> Look at yer trophies' : n ? `<b>E</b> Talk to ${n.def.name}` : null; }
     else if (nearHatch()) promptHtml = '<b>E</b> Go below deck';
     else if (nearDoor()) promptHtml = "<b>E</b> Enter the captain's quarters";
     else if (nearWheel()) promptHtml = '<b>E</b> Take the wheel';
