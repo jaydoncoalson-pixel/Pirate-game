@@ -2454,7 +2454,9 @@ window.__pgBoot = () => {
       const armL = limb(0.4, 0.055, fur); armL.position.set(-0.21, 0.7, 0); body.add(armL); MK.armL = armL;
       MK.bullet = ball(0.03, lam(0x8a8a90), 0, -0.44, 0.03, armL); MK.bullet.visible = false;   // a caught pistol ball
       const armR = limb(0.4, 0.055, fur); armR.position.set(0.21, 0.7, 0); body.add(armR); MK.armR = armR;
-      [-1, 1].forEach(s => { const lg = limb(0.3, 0.065, fur); lg.position.set(s * 0.11, 0.3, 0); m.add(lg); });
+      MK.legs = []; [-1, 1].forEach(s => { const lg = limb(0.3, 0.065, fur); lg.position.set(s * 0.11, 0.3, 0); m.add(lg); MK.legs.push(lg); });
+      { const bn = new THREE.Group(); bn.position.set(0, -0.42, 0.04); armL.add(bn); const bm = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.028, 6, 10, 1.6), lam(0xf2d43a)); bm.rotation.set(0, Math.PI / 2, 0.6); bn.add(bm); bn.visible = false; MK.banana = bn; }   // a snack, for the disrespectful parries
+      MK.toothBall = ball(0.035, lam(0x8a8a90), 0, -0.08, 0.2, head); MK.toothBall.visible = false;
       // the twig: a crooked stick with a little cross-twig and a leaf on the end
       { const tw = new THREE.Group(); tw.position.set(0, -0.4, 0); armR.add(tw); MK.twig = tw; const st = lam(0x7a5530);
         const s1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.6, 5), st); s1.position.set(0, 0, 0.3); s1.rotation.x = Math.PI / 2; tw.add(s1);
@@ -2474,20 +2476,38 @@ window.__pgBoot = () => {
   const mkWorld = () => new THREE.Vector3(MONKE.x + MK.mon.position.x, MK.mon.parent.position.y + MK.mon.position.y + 0.8, MONKE.z + MK.mon.position.z);
   const mkAct = (k, dur) => { MK.act = k; MK.actT = 0; MK.actDur = dur; };
   const mkSay = (txt, pos) => { try { dmgNum(pos || mkWorld(), txt, 'heavy'); } catch (e) {} };
+  // after he's made a fool of ye, he sometimes rubs it in
+  const MK_TAUNTS = [['wiggle', 1.2, '*wiggles his bottom at ye*'], ['laugh', 1.1, 'HOO HOO HA HA'], ['beckon', 1.0, '*beckons* come on then'], ['yawnT', 1.2, '*yaaawn*'], ['scratch', 1.1, '*scratches his armpit*']];
+  const mkTaunt = (chance = 0.45) => { if (Math.random() < chance) { const T = MK_TAUNTS[Math.floor(Math.random() * MK_TAUNTS.length)]; MK.next = T; } };
   function monkeParry() {
-    const w = mkWorld(); mkAct('parry', 0.4); try { SFX.parry(w); } catch (e) {}
+    const w = mkWorld(); try { SFX.parry(w); } catch (e) {}
     for (let k = 0; k < 8; k++) puff(w.x + (Math.random() - 0.5) * 0.4, w.y + 0.3, w.z + (Math.random() - 0.5) * 0.4, { color: 0xffe08a, size: 0.15, life: 0.3, grow: 0.2, vx: (Math.random() - 0.5) * 6, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 6, op: 1 });
-    mkSay(['PARRY', 'OOK!', 'PARRIED', 'NOPE'][Math.floor(Math.random() * 4)], w);
+    const kinds = [['parry', 0.4, ['PARRY', 'NOPE', 'OOK!']], ['parryYawn', 0.8, ['*yawn*', '*not even looking*']], ['parryBanana', 1.1, ['*munch*', '*still eating*']], ['parryTail', 0.6, ['TAIL BLOCK', 'with my TAIL']], ['bonk', 0.7, ['BONK', 'BONK!']], ['parryFinger', 0.7, ['ONE FINGER', '*blocks it with one finger*']]];
+    let k = kinds[Math.floor(Math.random() * kinds.length)]; if (k[0] === MK.lastParry) k = kinds[(kinds.indexOf(k) + 1) % kinds.length]; MK.lastParry = k[0];
+    mkAct(k[0], k[1]); mkSay(k[2][Math.floor(Math.random() * k[2].length)], w);
     P.vy = Math.max(P.vy || 0, 3); const dx = P.pos.x - w.x, dz = P.pos.z - w.z, d = Math.hypot(dx, dz) || 1; CMB.lungeT = 0; P.pos.x += dx / d * 0.5; P.pos.z += dz / d * 0.5;   // and nudges ye back a step
+    if (k[0] === 'bonk') setTimeout(() => { try { SFX.clang(P.pos); dmgNum({ x: P.pos.x, y: P.pos.y + 0.6, z: P.pos.z }, 'BONK', 'heavy'); CMB.shake = Math.max(CMB.shake, 0.3); P.vy = Math.max(P.vy || 0, 4); } catch (e) {} if (!MK.toldBonk) { MK.toldBonk = true; toast('Monke parries, then bonks ye on the head with his twig.'); } }, 300);
+    const tell = { parryYawn: 'Monke parries without even looking at ye. He yawns.', parryBanana: 'Monke parries one-handed, still eating a banana.', parryTail: 'Monke turns his back and blocks yer blade with his TAIL.', parryFinger: 'Monke stops yer blade with one finger.' }[k[0]];
+    if (tell && !MK['told' + k[0]]) { MK['told' + k[0]] = true; toast(tell); }
     if (!MK.toldParry) { MK.toldParry = true; toast('Monke parries yer blade with his twig. He does not seem impressed.'); }
+    mkTaunt();
   }
   // a pistol shot: returns true if Monke was in the line of fire (he takes the shot, one way or another)
   function monkeShot(mz, fx, fz, G) {
     if (!MK.mon || !MK.g.visible) return false; const w = mkWorld(), dx = w.x - mz.x, dz = w.z - mz.z, d = Math.hypot(dx, dz);
     if (d > Math.max(30, G.range || 30) || (dx * fx + dz * fz) / Math.max(d, 0.01) < 0.94) return false;
     try { tracer(mz, w, 0xd8e8ff, 1); } catch (e) {}
-    if (Math.random() < 0.5) { mkAct('catch', 2.2); mkSay('CAUGHT IT', w); try { SFX.clang(w); } catch (e) {} if (!MK.toldCatch) { MK.toldCatch = true; toast('Monke snatches yer pistol ball out of the air and looks at it.'); } }
-    else { mkAct('dodge', 0.55); MK.dodgeSide = Math.random() < 0.5 ? -1 : 1; mkSay('MISSED', w); if (!MK.toldDodge) { MK.toldDodge = true; toast('Monke sways out of the way. Too slow, captain.'); } }
+    const kinds = ['catch', 'dodge', 'teeth', 'lean', 'tink', 'catchBack'];
+    let k = kinds[Math.floor(Math.random() * kinds.length)]; if (k === MK.lastShot) k = kinds[(kinds.indexOf(k) + 1) % kinds.length]; MK.lastShot = k;
+    if (k === 'catch') { mkAct('catch', 2.2); mkSay('CAUGHT IT', w); try { SFX.clang(w); } catch (e) {} }
+    else if (k === 'dodge') { mkAct('dodge', 0.55); MK.dodgeSide = Math.random() < 0.5 ? -1 : 1; mkSay('MISSED', w); }
+    else if (k === 'teeth') { mkAct('teeth', 1.6); mkSay('CHOMP', w); try { SFX.clang(w); } catch (e) {} }
+    else if (k === 'lean') { mkAct('lean', 1.3); mkSay('*leans back, very slowly*', w); }
+    else if (k === 'tink') { mkAct('tink', 0.4); mkSay('TINK', w); try { SFX.clang(w); tracer(w, new THREE.Vector3(mz.x + (Math.random() - 0.5) * 3, mz.y + 1.5, mz.z + (Math.random() - 0.5) * 3), 0xffe6a0, 1); } catch (e) {} }
+    else { mkAct('catchBack', 1.2); mkSay('CAUGHT IT', w); setTimeout(() => { try { const w2 = mkWorld(); tracer(w2, new THREE.Vector3(P.pos.x, P.pos.y + 1.9, P.pos.z), 0xd8e8ff, 1); SFX.clang(P.pos); dmgNum({ x: P.pos.x, y: P.pos.y + 0.8, z: P.pos.z }, 'PLINK', 'heavy'); CMB.shake = Math.max(CMB.shake, 0.15); } catch (e) {} }, 700); }
+    const tell = { catch: 'Monke snatches yer pistol ball out of the air and looks at it.', dodge: 'Monke sways out of the way. Too slow, captain.', teeth: 'Monke catches yer pistol ball in his TEETH and spits it out.', lean: 'Monke leans back so slowly it\'s insulting, and the ball sails over him.', tink: 'Monke flicks yer pistol ball away with his twig.', catchBack: 'Monke catches yer pistol ball and flicks it back off yer hat.' }[k];
+    if (!MK['toldS' + k]) { MK['toldS' + k] = true; toast(tell); }
+    mkTaunt(0.35);
     return true;
   }
   // a broadside: any ball fired roughly his way locks on to him
@@ -2500,11 +2520,14 @@ window.__pgBoot = () => {
     const m = b.m, w = mkWorld(), dx = w.x - m.position.x, dy = w.y - m.position.y, dz = w.z - m.position.z, d = Math.hypot(dx, dy, dz), sp = Math.max(60, Math.hypot(b.vx, b.vy, b.vz));
     const k = Math.min(1, dt * 4); b.vx += (dx / d * sp - b.vx) * k; b.vy += (dy / d * sp - b.vy) * k + 20 * dt; b.vz += (dz / d * sp - b.vz) * k;   // locked on (and gravity cancelled)
     if (d > 5) return;
-    if (!(MK.volleyT > 0)) { MK.volley = Math.random() < 0.5 ? 'flip' : 'bat'; MK.volleyT = 1.6; if (MK.volley === 'flip') { mkAct('flip', 0.9); mkSay('OOK!', w); if (!MK.toldFlip) { MK.toldFlip = true; toast('Monke backflips clean over yer cannonballs.'); } } }
+    if (!(MK.volleyT > 0)) { const V = ['flip', 'bat', 'kick', 'nap']; let v = V[Math.floor(Math.random() * V.length)]; if (v === MK.volley) v = V[(V.indexOf(v) + 1) % V.length]; MK.volley = v; MK.volleyT = 1.6;
+      if (v === 'flip') { mkAct('flip', 0.9); mkSay('OOK!', w); if (!MK.toldFlip) { MK.toldFlip = true; toast('Monke backflips clean over yer cannonballs.'); } }
+      if (v === 'nap') { mkAct('nap', 2.6); mkSay('*lies down for a nap*', w); if (!MK.toldNap) { MK.toldNap = true; toast('Monke lies down for a nap. Yer broadside sails right over him.'); } } }
     b.monke = false;
-    if (MK.volley === 'flip') { b.vy = Math.min(b.vy, 2); b.life = 2.5; }   // he's already in the air: it sails on under him
+    if (MK.volley === 'flip' || MK.volley === 'nap') { b.vy = Math.min(b.vy, 2) + (MK.volley === 'nap' ? 3 : 0); b.life = 2.5; }   // he's in the air, or flat on the sand: it sails on over him
     else {   // batted straight back at the ship that fired it
-      mkAct('bat', 0.35); try { SFX.clang(w); } catch (e) {} mkSay('BONK', w);
+      const kick = MK.volley === 'kick'; mkAct(kick ? 'kick' : 'bat', kick ? 0.45 : 0.35); try { SFX.clang(w); } catch (e) {} mkSay(kick ? ['BOOT', 'GOAL'][Math.floor(Math.random() * 2)] : 'BONK', w);
+      if (kick && !MK.toldKick) { MK.toldKick = true; toast('Monke kicks yer cannonball back at ye like a football.'); }
       const tg = b.from && !b.from.sinking ? b.from : null;
       if (tg) { const tx = tg.x, tz = tg.z, ty = (tg.group ? tg.group.position.y : 0) + 2; let tt = Math.hypot(tx - w.x, tz - w.z) / 140; tt = Math.max(0.3, Math.min(3, tt));
         m.position.copy(w); b.vx = (tx - w.x) / tt; b.vz = (tz - w.z) / tt; b.vy = (ty - w.y) / tt + 10 * tt; b.life = tt + 1.5; b.enemy = true; b.monkeBack = true; }
@@ -2525,9 +2548,9 @@ window.__pgBoot = () => {
     MK.body.position.y = Math.abs(Math.sin(t * 2.2)) * 0.015; MK.body.scale.y = 1 + Math.sin(t * 3) * 0.015; MK.body.rotation.set(0, 0, 0);
     MK.tail.rotation.z = Math.sin(t * 1.6) * 0.18;
     const want = dP < 30 ? Math.atan2(P.pos.x - wx, P.pos.z - wz) : Math.PI / 2;
-    let d = want - m.rotation.y; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); m.rotation.y += d * Math.min(1, dt * 3);
+    if (MK.yaw === undefined) MK.yaw = m.rotation.y; let d = want - MK.yaw; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); MK.yaw += d * Math.min(1, dt * 3); m.rotation.y = MK.yaw;
     MK.head.rotation.y = Math.sin(t * 0.7) * (dP < 30 ? 0.1 : 0.4); MK.head.rotation.z = Math.sin(t * 1.1) * 0.06;
-    m.position.set(MK.baseX, MK.baseY, MK.baseZ); m.rotation.x = 0; m.rotation.z = 0; MK.bullet.visible = false;
+    m.position.set(MK.baseX, MK.baseY, MK.baseZ); m.rotation.x = 0; m.rotation.z = 0; MK.bullet.visible = false; MK.banana.visible = false; MK.toothBall.visible = false; MK.tail.rotation.x = 0; MK.body.rotation.x = 0; MK.head.rotation.x = 0; MK.legs.forEach(l => l.rotation.set(0, 0, 0));
     if (!MK.act && dP < 14) { MK.swishT -= dt; if (MK.swishT <= 0) { MK.swish = 0.01; MK.swishT = 2.2 + Math.random() * 2.5; } }
     if (!MK.act && MK.swish > 0) { MK.swish += dt; const u = MK.swish / 0.7; MK.armR.rotation.set(-1.3 - Math.sin(u * Math.PI * 2) * 0.6, 0, 0.25 + Math.sin(u * Math.PI) * 0.4); if (u >= 1) MK.swish = 0; }
     else MK.armR.rotation.set(-0.9 + Math.sin(t * 2) * 0.05, 0, 0.2);   // twig held out en garde
@@ -2537,10 +2560,26 @@ window.__pgBoot = () => {
       if (MK.act === 'parry') { MK.armR.rotation.set(-1.6 + e * 0.3, 0.9 * e, 0.2 - 1.3 * e); MK.body.rotation.y = -0.4 * e; m.position.y += 0.08 * e; }   // twig whipped across to meet the blade
       else if (MK.act === 'bat') { MK.armR.rotation.set(-1.2 - 1.6 * e, 0, 0.3 + 0.8 * e); MK.body.rotation.y = 0.7 * e; }   // a big swing, like a bat
       else if (MK.act === 'flip') { m.position.y += 2.2 * Math.sin(u * Math.PI); m.rotation.x = -u * Math.PI * 2; MK.armL.rotation.z = -1.6; }   // a backflip, high and clean
+      else if (MK.act === 'parryYawn') { MK.armR.rotation.set(-1.5, 0.8 * e, -1.0 * e); MK.head.rotation.y = 1.3; MK.armL.rotation.set(-2.5, 0, -0.3); MK.head.rotation.x = -0.25; }   // looking the other way, paw over a yawn
+      else if (MK.act === 'parryBanana') { MK.banana.visible = true; MK.armR.rotation.set(-1.6 + e * 0.3, 0.9 * e, 0.2 - 1.3 * e); MK.armL.rotation.set(-2.3 + Math.sin(MK.actT * 12) * 0.15, 0, -0.5); MK.head.rotation.y = -0.3; }   // munching away
+      else if (MK.act === 'parryTail') { m.rotation.y += Math.PI * Math.min(1, u * 3); MK.tail.rotation.x = -1.2 * e; MK.head.rotation.y = 1.1; MK.armR.rotation.set(-0.3, 0, 0.3); }   // back turned, tail up, glancing over his shoulder
+      else if (MK.act === 'bonk') { const q = Math.min(1, u * 2); MK.armR.rotation.set(u < 0.5 ? -1.6 + 0.3 * Math.sin(q * Math.PI) : -2.8 + 2.6 * (u - 0.5) * 2, 0, 0.2); m.position.y += 0.2 * Math.max(0, Math.sin((u - 0.4) * Math.PI / 0.6)); }   // parry, then a hop and a chop to the head
+      else if (MK.act === 'parryFinger') { MK.armL.rotation.set(-1.5, 0, 0.1); MK.armR.rotation.set(0.3, 0, 0.3); MK.head.rotation.x = 0.15; }   // the twig lowered; one paw held up
+      else if (MK.act === 'teeth') { MK.head.rotation.x = MK.actT < 0.15 ? -0.3 : 0.1; MK.toothBall.visible = MK.actT < 1.2; if (MK.actT > 1.2 && !MK.spat) { MK.spat = true; const w2 = mkWorld(); puff(w2.x, w2.y + 0.2, w2.z, { color: 0x8a8a90, size: 0.06, life: 0.6, grow: 0, vy: 1, vx: Math.sin(m.rotation.y) * 4, vz: Math.cos(m.rotation.y) * 4, op: 1 }); } if (MK.actT < 0.1) MK.spat = false; }
+      else if (MK.act === 'lean') { const q = Math.min(1, u * 1.6); MK.body.rotation.x = -1.15 * Math.sin(q * Math.PI * 0.5) * (u > 0.75 ? (1 - u) / 0.25 : 1); MK.armL.rotation.set(0, 0, -1.4 + Math.sin(MK.actT * 9) * 0.3); MK.armR.rotation.set(0, 0, 1.4 - Math.sin(MK.actT * 9) * 0.3); }   // the slow-motion lean, arms windmilling
+      else if (MK.act === 'tink') { MK.armR.rotation.set(-1.2 - 1.0 * e, -0.5 * e, 0.2); MK.head.rotation.y = 0.4; }
+      else if (MK.act === 'catchBack') { MK.armL.rotation.set(-1.5, 0, -0.2); MK.bullet.visible = MK.actT < 0.7; if (MK.actT > 0.6) MK.armL.rotation.set(-1.5 - Math.min(1, (MK.actT - 0.6) * 8) * 0.8, 0, -0.2); }
+      else if (MK.act === 'kick') { MK.legs[1].rotation.x = -1.6 * e; MK.body.rotation.x = 0.25 * e; MK.armL.rotation.z = -1.2; MK.armR.rotation.set(-0.5, 0, 1.0); }   // a big football boot
+      else if (MK.act === 'nap') { const q = Math.min(1, MK.actT * 4), o = u > 0.85 ? (1 - u) / 0.15 : 1; m.rotation.x = -Math.PI / 2 * q * o; m.position.y += 0.18 * q * o; MK.armL.rotation.set(-2.9 * q * o, 0, -0.4); MK.armR.rotation.set(-2.9 * q * o, 0, 0.4); MK.legs[0].rotation.x = -0.4 * q * o; }   // flat on his back, paws behind his head
+      else if (MK.act === 'wiggle') { m.rotation.y += Math.PI * Math.min(1, u * 4) * Math.min(1, (1 - u) * 4); MK.body.rotation.z = Math.sin(MK.actT * 18) * 0.3; MK.tail.rotation.z = Math.sin(MK.actT * 18) * 0.6; MK.head.rotation.y = 1.2; }   // back turned, wiggling
+      else if (MK.act === 'laugh') { m.position.y += Math.abs(Math.sin(MK.actT * 14)) * 0.1; MK.head.rotation.x = -0.4; MK.armL.rotation.set(-0.4, 0, -0.1); MK.armR.rotation.set(-0.4, 0, 0.1); MK.body.rotation.x = Math.sin(MK.actT * 14) * 0.08; }   // holding his belly, howling
+      else if (MK.act === 'beckon') { MK.armL.rotation.set(-1.4 + Math.sin(MK.actT * 10) * 0.5, 0, -0.2); MK.head.rotation.z = 0.25; }   // come on, then
+      else if (MK.act === 'yawnT') { MK.armL.rotation.set(-2.6, 0, -0.3); MK.armR.rotation.set(-0.2, 0, 1.2 + e * 0.6); MK.head.rotation.x = -0.35 * e; MK.body.scale.y = 1 + 0.05 * e; }   // a big stretch and yawn
+      else if (MK.act === 'scratch') { MK.armL.rotation.set(-0.3, 0, -2.4 + Math.sin(MK.actT * 20) * 0.2); MK.head.rotation.z = 0.3; MK.head.rotation.y = -0.4; }   // scratching his armpit
       else if (MK.act === 'dodge') { const sd = MK.dodgeSide || 1, c2 = Math.cos(m.rotation.y), s2 = Math.sin(m.rotation.y); m.position.x += c2 * sd * 0.7 * e; m.position.z += -s2 * sd * 0.7 * e; m.rotation.z = -sd * 0.5 * e; }   // a quick sway to the side
       else if (MK.act === 'catch') { const up = Math.min(1, MK.actT / 0.12); MK.armL.rotation.set(-1.5 * up, 0, -0.2); MK.bullet.visible = true;
         if (MK.actT > 0.6) { MK.head.rotation.x = 0.35; MK.head.rotation.y = 0.5; MK.armL.rotation.set(-1.1, 0.4, -0.1); } }   // and then he inspects it
-      if (u >= 1) { if (MK.act === 'catch') { const w = mkWorld(); puff(w.x, w.y - 0.5, w.z, { color: 0x8a8a90, size: 0.06, life: 0.4, grow: 0, vy: -3, op: 1 }); } MK.act = null; MK.head.rotation.x = 0; } }
+      if (u >= 1) { if (MK.act === 'catch') { const w = mkWorld(); puff(w.x, w.y - 0.5, w.z, { color: 0x8a8a90, size: 0.06, life: 0.4, grow: 0, vy: -3, op: 1 }); } MK.act = null; MK.head.rotation.x = 0; if (MK.next) { const T = MK.next; MK.next = null; mkAct(T[0], T[1]); try { mkSay(T[2]); } catch (e) {} } } }
     if (dP < 22 && !inInterior) { tmp2.set(wx, MK.mon.parent.position.y + m.position.y + 1.7, wz).project(camera); if (tmp2.z < 1) { MK.tag.style.display = 'block'; MK.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; } else MK.tag.style.display = 'none'; } else MK.tag.style.display = 'none';
   }
 
