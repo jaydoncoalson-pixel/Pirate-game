@@ -13968,7 +13968,7 @@ window.__pgBoot = () => {
     const blob = (rx, ry, rz, x, y, z, cut, par = G) => { const g = new THREE.SphereGeometry(1, 26, 16); g.scale(rx, ry, rz); g.translate(x, y, z); const m = new THREE.Mesh(paint(g, cut), skin); par.add(m); return m; };
     const finShape = (pts, depth) => { const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) { const q = pts[i]; if (q.length === 4) sh.quadraticCurveTo(q[0], q[1], q[2], q[3]); else sh.lineTo(q[0], q[1]); }
       const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: depth * 0.4, bevelSize: depth * 0.5, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -depth / 2); return g; };
-    const body = new THREE.Group(); G.add(body);
+    const body = new THREE.Group(); G.add(body); let pecs = null;
     // half an egg (the top or bottom half), for the head and the lower jaw: the cut face is the inside of the mouth
     const half = (rx, ry, rz, x, y, z, cut, par, upper) => { const g = new THREE.SphereGeometry(1, 26, 12, 0, Math.PI * 2, upper ? 0 : Math.PI / 2, Math.PI / 2); g.scale(rx, ry, rz); g.translate(x, y, z); const m = new THREE.Mesh(paint(g, cut), skin); par.add(m); return m; };
     const plate = (rx, rz, x, y, z, mat, par, up) => { const g = new THREE.CircleGeometry(1, 28); g.scale(rx, rz, 1); const m = new THREE.Mesh(g, mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(x, y, z); par.add(m); return m; };
@@ -13998,7 +13998,17 @@ window.__pgBoot = () => {
     for (const sd of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), dark); eye.position.set(sd * 4.3, 0.2, 15.4); body.add(eye);   // small, dead, entirely black eyes
       for (let k = 0; k < 5; k++) { const z = 8.4 - k * 1.25, gl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.6 - k * 0.3, 0.4), dark); gl.position.set(sd * (onBarrel(z) - 0.05), -0.4, z); gl.rotation.set(0, sd * 0.25, sd * 0.1); body.add(gl); }   // gill slits, on the skin
-      const pec = new THREE.Mesh(finShape([[0, 0], [5, 0, 9, -7.5], [3.5, -4, 0, 0]], 0.7), finM); pec.rotation.set(0, sd > 0 ? -Math.PI / 2 : Math.PI / 2, 0); pec.position.set(sd * 5.8, -3.4, 7.5); pec.rotation.z = sd * 0.5; pec.scale.setScalar(1.3); body.add(pec);   // pectoral fins, swept back
+      // pectoral fins: long, sickle-shaped, swept back; thick at the root and thinning to a sharp tip, dark above and
+      // pale beneath, spread out and down from the flanks like a pair of wings
+      { const sh = new THREE.Shape(); sh.moveTo(0, 3.4); sh.bezierCurveTo(4, 3.2, 9, 0, 12.5, -6.5); sh.bezierCurveTo(9.5, -4.6, 6, -3.2, 3.5, -3.6); sh.quadraticCurveTo(1.2, -3.9, 0, -3.2); sh.lineTo(0, 3.4);
+        const g = new THREE.ExtrudeGeometry(sh, { depth: 1.3, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.35, bevelSegments: 3, curveSegments: 16 });
+        g.translate(0, 0, -0.65); g.rotateX(Math.PI / 2);   // span along x, chord along z (forward), thickness along y
+        const q = g.attributes.position, col = new Float32Array(q.count * 3), up = new THREE.Color(0x262c31), dn = new THREE.Color(0x9a958c);
+        for (let k = 0; k < q.count; k++) { const x = q.getX(k), taper = 1 - 0.85 * Math.min(1, x / 12.5); q.setY(k, q.getY(k) * taper); q.setX(k, x * sd);   // thinner toward the tip; mirrored for the left fin
+          const c = q.getY(k) >= 0 ? up : dn; col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b; }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+        const pec = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+        pec.position.set(sd * 4.3, -3.3, 7.6); pec.rotation.set(0, sd * -0.32, sd * -0.5); body.add(pec); (pecs = pecs || []).push(pec); }
     }
     // the record of every fight it has won: pale scars raked along its flanks, a crescent of old bite marks, and
     // harpoons from ships that are no longer afloat, still stuck in its back with their ropes trailing
@@ -14036,7 +14046,7 @@ window.__pgBoot = () => {
     const fin2 = new THREE.Mesh(finShape([[1.5, 0], [-1.5, 0], [-1.6, 2.2], [1.5, 0]], 0.5), finM); fin2.rotation.y = -Math.PI / 2; fin2.position.set(0, 3.9, -6.5); fin2.scale.setScalar(1.3); tail.add(fin2);
     const caudal = new THREE.Mesh(finShape([[1.5, 0], [-2, 2, -6.5, 11], [-3.5, 4, -1, 0], [-3.5, -3, -5.5, -7.5], [-0.5, -3, 1.5, 0]], 0.6), finM); caudal.rotation.y = -Math.PI / 2; caudal.position.set(0, 0, -6); caudal.scale.setScalar(1.2); tail2.add(caudal);   // the great crescent tail
     G.scale.setScalar(MEG_S); G.visible = false; scene.add(G);
-    return { G, body, jaw, tail, tail2 };
+    return { G, body, jaw, tail, tail2, pecs };
   }
   function megTarget() {   // what it's hunting: yer ship, or ye, if ye're daft enough to swim out here
     if (ship && (sailing || onShip) && !ship.sinking && !ship.tutWreck) return { x: ship.x, z: ship.z, ship: true, r: ship.T.B / 2 };
@@ -14147,6 +14157,7 @@ window.__pgBoot = () => {
     const G = C.G; G.position.set(MEG.x, MEG.y + (MEG.st === 'breach' ? 0 : waveHeight(MEG.x, MEG.z, t) * 0.4), MEG.z);
     G.rotation.set(0, 0, 0); G.rotateY(MEG.h); G.rotateX(MEG.pitch); G.rotateZ(MEG.roll);
     MEG.wt += dt * (2.2 + swim * 3.2);
+    if (C.pecs) C.pecs.forEach((f, i) => { const sd = i ? 1 : -1; f.rotation.z = sd * (-0.5 + Math.sin(MEG.wt * 0.5 + i) * 0.06 - (MEG.st === 'charge' ? 0.15 : 0)); });   // the fins flex as it swims, tucking in to charge
     C.tail.rotation.y = Math.sin(MEG.wt) * 0.22 * swim; C.tail2.rotation.y = Math.sin(MEG.wt - 1.1) * 0.38 * swim; C.body.rotation.y = -Math.sin(MEG.wt) * 0.05 * swim;
     C.jaw.rotation.x += (open * 0.8 - C.jaw.rotation.x) * Math.min(1, dt * (open > C.jaw.rotation.x ? 6 : 18));
     // the fin's wake as it cuts the surface
