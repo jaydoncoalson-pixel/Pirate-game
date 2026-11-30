@@ -4283,6 +4283,10 @@ window.__pgBoot = () => {
       bowsprit: { angle: 0.16, len: 6.5, jibs: [0.86, 0.6] },
       flags: [{ mast: 0, kind: 'jolly', w: 2.4, h: 1.5 }], helm: { z: -7.2 },
       speed: 22, turn: 0.95 },
+    raft: { name: "Monke's raft", raft: true, L: 9, B: 5.2, D: 0.8, draft: 0.5, sternRise: 0, bowRise: 0.05, tumble: 0, transom: 0.9, bulwark: 0.2,
+      hull: 0x8a6a40, bottom: 0x5a4028, wale: 0x8a6a40, portLid: 0x8a6a40, wales: [0.62, 0.86], gunRows: [], guns: 0, gunFrom: 0.3, gunTo: 0.7, sail: 0xe8dcb8, castleWindows: 0,
+      castles: [], masts: [{ z: 0.6, h: 7, square: 1, w: 4.4 }], bowsprit: { angle: 0.2, len: 0.5, jibs: [] }, flags: [], helm: { z: -3.4 },
+      speed: 500, turn: 1.6 },
     brig: { name: 'Brigantine', L: 27, B: 7.6, D: 2.4, draft: 2.9, sternRise: 1.1, bowRise: 1.4, tumble: 0.08, transom: 0.58, bulwark: 1.0,
       hull: 0x2a2421, bottom: 0x1e1814, wale: 0xd8b45a, portLid: 0x2a2421, gunBand: 0xd8b45a, wales: [0.62, 0.94], gunRows: [0.77], guns: 7, gunFrom: 0.22, gunTo: 0.72, sail: 0xece2c8,
       castles: [{ z0: -13.8, z1: -7.4, h: 1.5, wk: 0.97 }],
@@ -4317,7 +4321,7 @@ window.__pgBoot = () => {
   // Titan), near-black timbers and torn black sails, and faster than anything else on the water
   SHIP_TYPES.revenant = Object.assign({}, SHIP_TYPES.galleon, { name: 'The Revenant', hull: 0x090908, bottom: 0x030303, wale: 0x1a1713, portLid: 0x050505, sail: 0x121110, tattered: true, deckCol: 0x1e1b17,
     flags: SHIP_TYPES.galleon.flags.map(f => Object.assign({}, f, { kind: 'jolly' })), speed: 36, turn: 0.62, revenant: true });   // (115 before upgrades: the fastest anything else gets is a fully upgraded sloop on the Tidecaller's current, about 105)
-  const SHIP_SCALE = { sloop: 1.6, brig: 1.8, galleon: 2.0, titan: 2.86, revenant: 2.6 };   // (the Titan: 160 m long, 44 m in the beam)
+  const SHIP_SCALE = { raft: 1.6, sloop: 1.6, brig: 1.8, galleon: 2.0, titan: 2.86, revenant: 2.6 };   // (the Titan: 160 m long, 44 m in the beam)
   function hullFns(S) {
     const half = u => u >= 0 ? Math.pow(Math.max(0, 1 - Math.pow(u, 2.2)), 0.55) : 1 - (1 - S.transom) * Math.pow(-u, 3);
     const sheer = u => S.D + (u < 0 ? S.sternRise * Math.pow(Math.max(0, (-u - 0.3) / 0.7), 1.6) : S.bowRise * Math.pow(Math.max(0, (u - 0.35) / 0.65), 1.8));
@@ -4619,6 +4623,40 @@ window.__pgBoot = () => {
       const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.32, 6), glow); lamp.position.y = -0.2; lg.add(lamp);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 6), iron); cap.position.y = -0.0; lg.add(cap);
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, 0.04), iron); arm.position.set(-sd * 0.15, 0.06, 0); lg.add(arm); } });
+  }
+  // Monke's raft: the ship underneath (its deck, helm and sailing) is a little sloop-shaped hull; this hides it and lays logs, a mast, a patched sail and bananas on top
+  function raftify(m, S) {
+    const g = m.group, F = m.walk.F, L = m.walk.L, B = S.B, dy = F.deckY(0), lam2 = c => new THREE.MeshLambertMaterial({ color: c });
+    g.traverse(o => { if (o.isMesh || o.isSprite || o.isLine || o.isLineSegments || o.isPoints) o.visible = false; });   // (the sails stay as the ship's own, hidden: furling still works underneath)
+    const R = new THREE.Group(); g.add(R); m.raft = R;
+    const logM = [lam2(0x8a6238), lam2(0x7a5530), lam2(0x956c3e)], endM = lam2(0xc8a070), rope = lam2(0xc8b080);
+    const n = 8, r = B / n / 2;
+    for (let i = 0; i < n; i++) { const x = -B / 2 + r + i * r * 2, len = L * (0.86 + ((i * 37) % 7) / 60);
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r, len, 9), logM[i % 3]); log.rotation.x = Math.PI / 2; log.position.set(x, dy - r, ((i * 13) % 5 - 2) * 0.08); R.add(log);
+      [-1, 1].forEach(e => { const cap = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 9), endM); cap.position.set(x, dy - r, log.position.z + e * len / 2 + e * 0.01); cap.rotation.y = e > 0 ? 0 : Math.PI; R.add(cap); }); }
+    for (const z of [-L * 0.32, 0, L * 0.32]) { const bm = new THREE.Mesh(new THREE.BoxGeometry(B * 1.04, 0.14, 0.3), logM[1]); bm.position.set(0, dy + 0.05, z); R.add(bm);
+      for (let i = 0; i < n; i += 2) { const t = new THREE.Mesh(new THREE.TorusGeometry(r * 1.05, 0.035, 5, 12), rope); t.position.set(-B / 2 + r + i * r * 2, dy - r, z + 0.2); R.add(t); } }
+    // the mast, a yard, and a patched square sail
+    const mz = 0.6, mh = 6.6;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, mh, 8), logM[0]); mast.position.set(0, dy + mh / 2, mz); R.add(mast);
+    const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.2, 6), logM[1]); yard.rotation.z = Math.PI / 2; yard.position.set(0, dy + mh - 0.4, mz + 0.12); R.add(yard);
+    const sg = new THREE.PlaneGeometry(3.8, 3.9, 8, 8), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), y = sp.getY(i); sp.setZ(i, 0.45 * (1 - (x / 1.9) ** 2) * (1 - ((y + 0.2) / 2.2) ** 2)); } sg.computeVertexNormals();
+    const sail = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ color: 0xe8dcb8, side: THREE.DoubleSide })); sail.position.set(0, dy + mh - 2.4, mz + 0.18); R.add(sail); m.raftSail = sail;
+    [[-0.9, 0.6, 0xc8b890], [0.7, -0.9, 0xb8a878], [0.2, 1.1, 0xd0c090]].forEach(([x, y, c]) => { const pt = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.6), new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })); pt.position.set(x, y, 0.5 * (1 - (x / 1.9) ** 2) * (1 - ((y + 0.2) / 2.2) ** 2) + 0.02); sail.add(pt); });   // patches
+    { const ban = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.13, 8, 14, 1.7), lam2(0xf2d43a)); ban.position.set(0, -0.1, 0.62); ban.rotation.z = 1.5 - 0.85; sail.add(ban); }   // a banana painted on the sail
+    // a steering oar at the stern
+    const oar = new THREE.Group(); oar.position.set(0.4, dy + 0.5, -L / 2 + 0.3); oar.rotation.x = -0.55; R.add(oar);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 6), logM[2]); shaft.position.y = -1.0; oar.add(shaft);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.4), logM[2]); blade.position.y = -2.6; oar.add(blade);
+    // bananas: a big bunch lashed to the mast, a heap on deck, and a crate
+    const banGeo = new THREE.TorusGeometry(0.2, 0.05, 6, 10, 1.6), banM = lam2(0xf2d43a), banG = lam2(0x9ac040);
+    const bunch = new THREE.Group(); bunch.position.set(0.25, dy + 1.4, mz - 0.2); R.add(bunch);
+    for (let row = 0; row < 4; row++) for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + row * 0.5, b = new THREE.Mesh(banGeo, row < 1 ? banG : banM); b.position.set(Math.cos(a) * 0.15, -row * 0.17, Math.sin(a) * 0.15); b.rotation.set(0, -a, Math.PI / 2 + 0.6); bunch.add(b); }
+    for (let k = 0; k < 14; k++) { const b = new THREE.Mesh(banGeo, banM); b.position.set(-1.4 + (k % 4) * 0.25, dy + 0.06 + Math.floor(k / 5) * 0.09, 2.6 + (k % 3) * 0.22); b.rotation.set(Math.PI / 2, 0, k * 1.3); R.add(b); }
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), lam2(0x9a7040)); crate.position.set(1.4, dy + 0.35, -2.2); crate.rotation.y = 0.3; R.add(crate);
+    for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(banGeo, banM); b.position.set(1.4 + (k - 2) * 0.13, dy + 0.75, -2.2); b.rotation.set(Math.PI / 2, 0, 0.3 + k * 0.2); R.add(b); }
+    // a little banana-yellow pennant on top
+    const pen = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.1, 3), lam2(0xf2d43a)); pen.rotation.z = -Math.PI / 2; pen.scale.z = 0.1; pen.position.set(0.55, dy + mh + 0.1, mz); R.add(pen);
   }
   function makeShip(key, styleOverride) {
     const S = Object.assign({}, SHIP_TYPES[key]), st = S.revenant ? {} : styleOverride || STATE.shipStyle;   // (the Revenant keeps her own colours, whatever paint ye've chosen)
@@ -4998,7 +5036,9 @@ window.__pgBoot = () => {
     if (S.titan) titanDecor(g, F, S, L, obstacles);
     if (S.fig && S.fig !== 'none') shipFigurehead(g, F, S, L);   // (on the Titan it replaces her iron skull)
     if (S.lamps) shipLamps(g, F, S, L);
-    return { group: g, T, K, flags, furl, capstan, helm: V(0, hy + 0.09, hz), key, walk: { L, B, F, hatch: S.hatchZ !== undefined ? { z: S.hatchZ } : null, door, stairs: walkStairs, obstacles, castles: walkCastles, masts: mastInfo.map(m => ({ z: m.z, r: m.r, pTop: m.pTop })) } };
+    const OUT = { group: g, T, K, flags, furl, capstan, helm: V(0, hy + 0.09, hz), key, walk: { L, B, F, hatch: S.hatchZ !== undefined ? { z: S.hatchZ } : null, door, stairs: walkStairs, obstacles, castles: walkCastles, masts: mastInfo.map(m => ({ z: m.z, r: m.r, pTop: m.pTop })) } };
+    if (S.raft) raftify(OUT, S);
+    return OUT;
   }
 
   // the Sword of the Sea's ship: whatever ship ye sail, claimed by the sea and raised again, green with weed and crusted with barnacles,
@@ -5262,10 +5302,11 @@ window.__pgBoot = () => {
   const hullMul = key => (1 + 0.2 * upgL(key, 'hull')) * (figOf() === 'lion' ? 1.1 : 1), speedMul = key => (1 + 0.08 * upgL(key, 'sails')) * (figOf() === 'mermaid' ? 1.06 : 1), turnMul = key => (1 + 0.05 * upgL(key, 'sails')) * (figOf() === 'eagle' ? 1.1 : 1);
   const isTitan = () => ownKey() === 'titan';   // her guns hit two and a half times as hard, and her timbers shrug off most of what hits her
   const gunMul = () => (1 + 0.15 * upgL(ownKey(), 'cannons')) * (isTitan() ? 2.5 : 1) * gearGuns() * (figOf() === 'dragon' ? 1.08 : 1), reloadMul = () => 1 - 0.12 * upgL(ownKey(), 'crew'), armorMul = () => (1 - 0.1 * upgL(ownKey(), 'plating')) * (figOf() === 'skull' ? 0.92 : 1) * (isTitan() ? 0.4 : 1);
-  const shipMaxHp = (m, key) => Math.round(SHIP_HP[m.key] * hullMul(key) * (STATE.mods && STATE.mods[key] && STATE.mods[key].keel ? 1.3 : 1));
+  const shipMaxHp = (m, key) => Math.round(SHIP_HP[m.key === 'raft' ? key : m.key] * hullMul(key) * (STATE.mods && STATE.mods[key] && STATE.mods[key].keel ? 1.3 : 1));
   // build the player's ship: their chosen one, or the sea's wreck while they carry the Sword of the Sea
   { const baseMake = makeShip; makeShip = function (key, st) { const m = baseMake(key, st); if (key === 'revenant') addRevenantAura(m); return m; }; }
   function buildPlayerShip(key) {
+    if (STATE.sword === 'twig') { const m = makeShip('raft'); m.T.speed = 500; return m; }   // Monke sails a raft, whatever ship ye own: speed 500
     const fig = (STATE.shipStyle || {}).fig, wr = isWreck(), gh = !wr && isGhostShip(), m = makeShip(key, wr ? Object.assign({}, WRECK_STYLE, { fig: fig && fig !== 'none' ? fig : 'skull' }) : gh ? Object.assign({}, GHOST_STYLE, { fig }) : undefined);   // (the sea and the dead keep yer figurehead)   // the sea claims whichever ship ye sail: a sunken, weed-hung wreck of that very ship
     if (wr) { decorateWreck(m); m.T.speed = SHIP_TYPES.galleon.speed * 3.2 * 2; m.T.turn *= 1.3; }   // (the sea drives every wreck at the same fierce pace)
     if (gh) { decorateGhost(m); m.T.speed *= 1.2; }
@@ -5282,7 +5323,7 @@ window.__pgBoot = () => {
     if (old.crew) old.crew.forEach(c => c.tag.remove());
     scene.remove(old.group);
     const m = buildPlayerShip(STATE.shipKey || old.key), hp = shipMaxHp(m, STATE.shipKey || old.key);
-    ship = Object.assign(m, { x: old.x, z: old.z, heading: old.heading, speed: old.speed, steer: old.steer, pitch: old.pitch, roll: old.roll, sailSet: old.sailSet, sailTarget: old.sailTarget, hp: Math.min(hp, Math.max(1, old.hp / old.maxHp * hp)), maxHp: hp, reload: { 1: 0, '-1': 0 } });
+    ship = Object.assign(m, { x: old.x, z: old.z, heading: old.heading, speed: Math.min(old.speed, m.T.speed), steer: old.steer, pitch: old.pitch, roll: old.roll, sailSet: old.sailSet, sailTarget: old.sailTarget, hp: Math.min(hp, Math.max(1, old.hp / old.maxHp * hp)), maxHp: hp, reload: { 1: 0, '-1': 0 } });
     spawnCrew(); enableShadows(m.group); scene.add(m.group);
     if (aboard) { m.group.add(player.root); player.root.scale.setScalar(1 / m.K); PL.copy(ship.helm); PS.vy = 0; PS.grounded = true; player.root.position.copy(PL); }
     updateShip(0, clock.elapsedTime);
@@ -5293,7 +5334,7 @@ window.__pgBoot = () => {
   let wasSea = STATE.sword === 'seasword', wasGhost = STATE.sword === 'ghost';
   let wasTwig = STATE.sword === 'twig';
   function onSwordChanged() {
-    if ((STATE.sword === 'twig') !== wasTwig) { wasTwig = STATE.sword === 'twig'; rebuildPlayer(); if (wasTwig) { SFX.parry && SFX.parry(P.pos); } }
+    if ((STATE.sword === 'twig') !== wasTwig) { wasTwig = STATE.sword === 'twig'; rebuildPlayer(); try { swapPlayerShip(); } catch (e) {} if (wasTwig) { SFX.parry && SFX.parry(P.pos); } }
     const sea = STATE.sword === 'seasword', gh = STATE.sword === 'ghost';
     if (gh !== wasGhost) {   // Hollowell's Ghost Blade: ye and yer ship pass over to the other side (and back)
       wasGhost = gh; if (!sea) { wasSea = sea; rebuildPlayer(); swapPlayerShip(); SFX.wail && SFX.wail();
@@ -8104,7 +8145,7 @@ window.__pgBoot = () => {
     if (old.crew) old.crew.forEach(c => c.tag.remove());
     scene.remove(old.group);
     const m = buildPlayerShip(STATE.shipKey || old.key);
-    ship = Object.assign(m, { x: old.x, z: old.z, heading: old.heading, speed: old.speed, steer: old.steer, pitch: old.pitch, roll: old.roll, sailSet: old.sailSet, sailTarget: old.sailTarget, hp: old.hp, maxHp: old.maxHp, reload: old.reload || { 1: 0, '-1': 0 } });
+    ship = Object.assign(m, { x: old.x, z: old.z, heading: old.heading, speed: Math.min(old.speed, m.T.speed), steer: old.steer, pitch: old.pitch, roll: old.roll, sailSet: old.sailSet, sailTarget: old.sailTarget, hp: old.hp, maxHp: old.maxHp, reload: old.reload || { 1: 0, '-1': 0 } });
     spawnCrew(); enableShadows(m.group); scene.add(m.group);
     if (aboard) { m.group.add(player.root); player.root.scale.setScalar(1 / m.K); }
     updateShip(0, clock.elapsedTime);
@@ -13084,7 +13125,7 @@ window.__pgBoot = () => {
   function shipLifeBuild() {   // once per ship: the galley chimney and the gulls on the yards
     const L = SHIPLIFE; L.m = ship; L.scars = []; L.gulls.forEach(q => q.g.parent && q.g.parent.remove(q.g)); L.gulls = [];
     const W = ship.walk; if (!W || !W.F) return;
-    { const z = -W.L * 0.05, y = W.F.deckY(z), ch = new THREE.Group(); ch.position.set(W.F.pt(z / (W.L / 2), 1)[0] * 0.35, y, z); ship.group.add(ch); L.chim = ch;
+    { const z = -W.L * 0.05, y = W.F.deckY(z), ch = new THREE.Group(); ch.position.set(W.F.pt(z / (W.L / 2), 1)[0] * 0.35, y, z); ship.group.add(ch); L.chim = ch; if (ship.key === 'raft') ch.visible = false;   /* (no galley on a raft) */
       const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 1.8, 8), lam(0x2a2a2c)); pipe.position.y = 0.9; ch.add(pipe); const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.2, 0.22, 8), lam(0x1a1a1c)); cap.position.y = 1.85; ch.add(cap); }
     for (let i = 0; i < 4; i++) { const sd = i % 2 ? 1 : -1, u = -0.55 + i * 0.32 + Math.random() * 0.12, z = u * W.L / 2, rail = W.F.pt(u, 1); { const g = makeGull(); const home = new THREE.Vector3(sd * (rail[0] - 0.15), rail[1] + 0.05, z);   // perched along the rails
         g.position.copy(home); g.scale.setScalar(0.75 / (ship.K || 1)); g.rotation.y = Math.random() * 6.28; ship.group.add(g); L.gulls.push({ g, home, st: 'perch', t: Math.random() * 5, v: null }); } }
@@ -13115,7 +13156,7 @@ window.__pgBoot = () => {
       if (frac < 0.6 && Math.random() < dt * (frac < 0.35 ? 10 : 4)) { const p = at([-0.45, 0.05, 0.4][Math.floor(Math.random() * 3)]); puff(p.x, p.y, p.z, { color: 0x3a3a3a, size: 3, life: 3, grow: 3, vy: 5, op: 0.6 }); }   // smoke from her wounds
       if (frac < 0.35) { L.fireT -= dt; if (L.fireT <= 0) { L.fireT = 0.06; for (const u of [-0.4, 0.38]) { const p = at(u); puff(p.x + (Math.random() - 0.5) * 2, p.y, p.z + (Math.random() - 0.5) * 2, { color: Math.random() < 0.5 ? 0xff7a20 : 0xffc040, size: 1.6, life: 0.6, grow: 1.4, vy: 5, op: 0.95 }); } } }   // fires on deck
       if (frac < 0.3 && Math.random() < dt * 4) { const u = (Math.random() - 0.5) * 1.4, sd = Math.random() < 0.5 ? -1 : 1, z = u * W.L / 2, p = ship.group.localToWorld(new THREE.Vector3(sd * W.F.pt(u, 1)[0] * 0.95, 0.6, z)); puff(p.x, p.y, p.z, { color: 0xeaf6ff, size: 1.2, life: 0.8, grow: 1.2, vx: (Math.random() - 0.5) * 3, vy: 3, op: 0.8 }); }   // water spurting from the holes
-      if (L.chim && Math.random() < dt * 2.5) { const p = L.chim.localToWorld(new THREE.Vector3(0, 2.1, 0)); puff(p.x, p.y, p.z, { color: 0x8a8a8a, size: 1.2, life: 2.6, grow: 2.2, vy: 2.2, vx: -Math.sin(ship.heading) * 1.5, vz: -Math.cos(ship.heading) * 1.5, op: 0.45 }); }   // the galley stove
+      if (L.chim && L.chim.visible && Math.random() < dt * 2.5) { const p = L.chim.localToWorld(new THREE.Vector3(0, 2.1, 0)); puff(p.x, p.y, p.z, { color: 0x8a8a8a, size: 1.2, life: 2.6, grow: 2.2, vy: 2.2, vx: -Math.sin(ship.heading) * 1.5, vz: -Math.cos(ship.heading) * 1.5, op: 0.45 }); }   // the galley stove
       if (L.hammer > 0) { L.hammer -= dt; if (L.hammer <= 0 && Math.random() < 0.5) { const p = at((Math.random() - 0.5) * 1.2); puff(p.x, p.y, p.z, { color: 0xd8c090, size: 0.8, life: 0.7, grow: 1, vy: 2, op: 0.8 }); } }   // sawdust from the carpenters
     }
     // the gulls: perched and preening; the guns send them up; they come back when it's quiet
