@@ -13962,7 +13962,7 @@ window.__pgBoot = () => {
   const MEG = { on: false, st: '', t: 0, hp: 0, max: 0, x: 0, z: 0, y: -40, h: 0, vy: 0, pitch: 0, roll: 0, ang: 0, rad: 240, m: null, tag: null, bar: null, cool: 0, hitDone: false, wt: 0, told: {} };
   function makeMeg() {
     const G = new THREE.Group(), top = new THREE.Color(0x23292d), belly = new THREE.Color(0x8e887c), tmpc = new THREE.Color();
-    const skin = new THREE.MeshLambertMaterial({ vertexColors: true }), finM = lam(0x262c31), dark = new THREE.MeshBasicMaterial({ color: 0x0a0a0c }), mouthM = lam(0x5a1e22), toothM = lam(0xf2eee2), scarM = lam(0x8a949a);
+    const skin = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), finM = lam(0x262c31), dark = new THREE.MeshBasicMaterial({ color: 0x0a0a0c }), mouthM = lam(0x5a1e22), toothM = lam(0xf2eee2), scarM = lam(0x8a949a);
     // countershaded: dark grey on the back fading to a pale belly
     const paint = (geo, cut) => { const p = geo.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const k = sstep(cut - 0.9, cut + 0.9, p.getY(i)); tmpc.copy(belly).lerp(top, k); c[i * 3] = tmpc.r; c[i * 3 + 1] = tmpc.g; c[i * 3 + 2] = tmpc.b; } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo; };
     const blob = (rx, ry, rz, x, y, z, cut, par = G) => { const g = new THREE.SphereGeometry(1, 26, 16); g.scale(rx, ry, rz); g.translate(x, y, z); const m = new THREE.Mesh(paint(g, cut), skin); par.add(m); return m; };
@@ -13970,28 +13970,28 @@ window.__pgBoot = () => {
       const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: depth * 0.4, bevelSize: depth * 0.5, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -depth / 2); return g; };
     const body = new THREE.Group(); G.add(body); let pecs = null;
     // half an egg (the top or bottom half), for the head and the lower jaw: the cut face is the inside of the mouth
-    const half = (rx, ry, rz, x, y, z, cut, par, upper) => { const g = new THREE.SphereGeometry(1, 26, 12, 0, Math.PI * 2, upper ? 0 : Math.PI / 2, Math.PI / 2); g.scale(rx, ry, rz); g.translate(x, y, z); const m = new THREE.Mesh(paint(g, cut), skin); par.add(m); return m; };
-    const plate = (rx, rz, x, y, z, mat, par, up) => { const g = new THREE.CircleGeometry(1, 28); g.scale(rx, rz, 1); const m = new THREE.Mesh(g, mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(x, y, z); par.add(m); return m; };
+    const half = (rx, ry, rz, x, y, z, cut, par, upper) => { const g = new THREE.SphereGeometry(1, 64, 12, 0, Math.PI * 2, upper ? 0 : Math.PI / 2, Math.PI / 2); g.scale(rx, ry, rz); g.translate(x, y, z); const m = new THREE.Mesh(paint(g, cut), skin); par.add(m); return m; };
+    const plate = (rx, rz, x, y, z, mat, par, up) => { const g = new THREE.CircleGeometry(1, 64); g.scale(rx, rz, 1); const m = new THREE.Mesh(g, mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(x, y, z); par.add(m); return m; };
     const BX = 6.8, BZ = 14, BC = 0.5;   // the barrel of the body: half-width, half-length, centre
     const barrel = blob(BX, 6.2, BZ, 0, 0, BC, -2.2, body);                           // the great barrel of the body
     // the head: one long cone of a snout, flat underneath where the mouth is, tapering to a blunt point well ahead of
     // the jaws (a shark's mouth is slung underneath, behind the tip of its snout), and swelling back smoothly into the body
     const HC = 12.5, HR = 11, HX = 6.4, HY = 7.0, HB = -2.8;   // broad and flat-topped: a wedge, not a dome   // centre, half-length, half-width, height, the flat underside
     const taper = nz => nz > 0 ? 1 - 0.45 * Math.pow(nz, 1.5) : 1;   // narrowing toward the tip
-    { const g = new THREE.SphereGeometry(1, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2); const q = g.attributes.position;
+    { const g = new THREE.SphereGeometry(1, 64, 14, 0, Math.PI * 2, 0, Math.PI / 2); const q = g.attributes.position;
       for (let k = 0; k < q.count; k++) { const nz = q.getZ(k), t = taper(nz); q.setXYZ(k, q.getX(k) * HX * t, HB + q.getY(k) * HY * (nz > 0 ? 1 - 0.42 * Math.pow(nz, 1.3) : 1) - (nz > 0.6 ? (nz - 0.6) * 0.8 * q.getY(k) : 0), HC + nz * HR); }   // (the top drops toward the tip, and the very tip droops a little)
       g.computeVertexNormals(); body.add(new THREE.Mesh(paint(g, -2.4), skin)); }   // dark down to the jawline
     const headW = (z, y) => { const nz = (z - HC) / HR, ny = (y - HB) / (HY * (nz > 0 ? 1 - 0.42 * Math.pow(nz, 1.3) : 1)); return HX * taper(nz) * Math.sqrt(Math.max(0, 1 - nz * nz - ny * ny)); };   // half-width of the head at (z, y)
 
     const gulletM = new THREE.MeshBasicMaterial({ color: 0x14040a }), gumM = lam(0x5e1e24), tongueM = lam(0x6e2228);
-    { const g = new THREE.CircleGeometry(1, 48), q = g.attributes.position;   // the palate: the head's flat underside, the same outline
-      for (let k = 0; k < q.count; k++) { const nx = q.getX(k), nz = q.getY(k); q.setXYZ(k, nx * HX * taper(nz) * 0.98, HB - 0.02, HC + nz * HR * 0.98); }
+    { const g = new THREE.CircleGeometry(1, 64), q = g.attributes.position;   // the palate: the head's flat underside, the same outline
+      for (let k = 0; k < q.count; k++) { const nx = q.getX(k), nz = q.getY(k); q.setXYZ(k, nx * HX * taper(nz) * 1.003, HB - 0.01, HC + nz * HR * 1.003); }   // exactly the head's outline, so there's no gap at the lip
       g.computeVertexNormals(); body.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x2e0e10, side: THREE.DoubleSide }))); }
     for (const sd of [-1, 1]) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), dark); n.scale.set(1.3, 0.3, 0.6); n.position.set(sd * 1.5, HB - 0.03, 21.4); n.rotation.y = sd * 0.5; body.add(n); }   // nostrils under the snout
     { const gul = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), gulletM); gul.scale.set(3.4, 2.0, 1.2); gul.position.set(0, -3.6, 9.4); body.add(gul); }   // the black throat at the back
     const jaw = new THREE.Group(); jaw.position.set(0, -3.05, 9.2); body.add(jaw);   // hinged at the back of the mouth
     half(5.0, 2.6, 6.3, 0, 0.2, 5.2, 0.2, jaw, false);                 // the lower jaw, shorter than the snout and tucked under it, pale underneath
-    plate(4.7, 6.0, 0, 0.21, 5.2, tongueM, jaw, true);                 // the floor of the mouth
+    plate(5.01, 6.31, 0, 0.2, 5.2, tongueM, jaw, true);   // exactly the jaw's outline                 // the floor of the mouth
     // flat, triangular, slightly hooked teeth like a great white's, ragged and uneven, standing on red gums,
     // with a second smaller row behind
     let tr = 7; const rnd = () => (tr = (tr * 16807) % 2147483647) / 2147483647;
