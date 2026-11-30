@@ -3380,17 +3380,17 @@ window.__pgBoot = () => {
     const HIP = 0.95, fur = new THREE.MeshLambertMaterial({ color: 0x6b4423 }), skin = new THREE.MeshLambertMaterial({ color: 0xd8b08a }), black = new THREE.MeshLambertMaterial({ color: 0x141414 });
     const ball = (r, mat, x, y, z, par, sx = 1, sy = 1, sz = 1) => { const q = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), mat); q.position.set(x, y, z); q.scale.set(sx, sy, sz); par.add(q); return q; };
     const tube = (r0, r1, len, mat, y, par) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 8), mat); q.position.y = y; par.add(q); return q; };
-    ball(0.27, fur, 0, 0.95, 0, body, 1, 0.8, 0.85);                                   // hips
-    ball(0.34, fur, 0, 1.34 - HIP, 0, upper, 1, 1.15, 0.85); ball(0.25, skin, 0, 1.3 - HIP, 0.19, upper, 1, 1.25, 0.5);   // body and belly
-    ball(0.28, fur, 0, 0.04, 0, head); ball(0.21, skin, 0, -0.02, 0.15, head, 1.1, 0.9, 0.62);   // head and face
-    [-1, 1].forEach(s => { ball(0.042, black, s * 0.09, 0.03, 0.29, head); ball(0.1, fur, s * 0.28, 0.03, 0, head, 1, 1, 0.5); ball(0.065, skin, s * 0.3, 0.03, 0.03, head, 1, 1, 0.5); });
-    const hat = monkeTricorn(1.08); hat.position.y = 0.02; head.add(hat);
-    arms.forEach(g => tube(0.085, 0.08, 0.38, fur, -0.19, g)); forearms.forEach(fa => { ball(0.08, fur, 0, 0, 0, fa); tube(0.075, 0.07, 0.32, fur, -0.16, fa); ball(0.085, skin, 0, -0.37, 0, fa); });
-    legs.forEach(g => tube(0.11, 0.1, 0.47, fur, -0.225, g)); knees.forEach(kn => { ball(0.1, fur, 0, 0, 0, kn); tube(0.1, 0.09, 0.4, fur, -0.2, kn); ball(0.1, skin, 0, -0.42, 0.07, kn, 1, 0.5, 1.7); });
+    ball(0.34, fur, 0, 0.98, 0, body, 1, 0.8, 0.85);                                   // hips
+    ball(0.46, fur, 0, 1.36 - HIP, 0, upper, 1, 1.1, 0.88); ball(0.34, skin, 0, 1.32 - HIP, 0.24, upper, 1, 1.2, 0.5);   // a round body and belly
+    ball(0.38, fur, 0, 0.1, 0, head); ball(0.29, skin, 0, 0.03, 0.2, head, 1.1, 0.9, 0.62);   // a big head and face
+    [-1, 1].forEach(s => { ball(0.055, black, s * 0.12, 0.09, 0.39, head); ball(0.14, fur, s * 0.38, 0.1, 0, head, 1, 1, 0.5); ball(0.09, skin, s * 0.41, 0.1, 0.03, head, 1, 1, 0.5); });
+    const hat = monkeTricorn(1.5); hat.position.y = 0.12; head.add(hat);
+    arms.forEach(g => tube(0.12, 0.11, 0.38, fur, -0.19, g)); forearms.forEach(fa => { ball(0.11, fur, 0, 0, 0, fa); tube(0.11, 0.1, 0.32, fur, -0.16, fa); ball(0.12, skin, 0, -0.37, 0, fa); });
+    legs.forEach(g => tube(0.15, 0.13, 0.47, fur, -0.225, g)); knees.forEach(kn => { ball(0.13, fur, 0, 0, 0, kn); tube(0.13, 0.12, 0.4, fur, -0.2, kn); ball(0.13, skin, 0, -0.42, 0.07, kn, 1, 0.5, 1.7); });
     { const pts = []; for (let k = 0; k <= 10; k++) { const u = k / 10; pts.push(new THREE.Vector3(0, 0.9 + u * 0.75 + Math.sin(u * 3) * 0.05, -0.22 - u * 0.5 + (u > 0.7 ? (u - 0.7) * 1.2 : 0))); }
-      body.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.05, 6), fur));
+      body.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.065, 6), fur));
       const curl = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.045, 6, 12, Math.PI * 1.5), fur); curl.position.set(0, 1.72, -0.48); curl.rotation.y = Math.PI / 2; body.add(curl); }
-    body.scale.setScalar(0.86);   // a little shorter than a pirate
+    body.scale.setScalar(0.52);   // Monke-sized: as small as the one on his island
   }
   // his sword is a twig, whatever blade he really carries
   function twigBlade(g) {
@@ -3399,6 +3399,43 @@ window.__pgBoot = () => {
     const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.35, 5), st); s2.rotation.set(Math.PI / 2, 0, 0.5); s2.position.set(0.06, 0, 0.7); tw.add(s2);
     const gd = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 5), st); gd.rotation.z = Math.PI / 2; gd.position.z = 0.1; tw.add(gd);
     const lf = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshLambertMaterial({ color: 0x5aa040 })); lf.scale.set(0.5, 0.15, 1.3); lf.position.set(0.08, 0.02, 0.98); tw.add(lf);
+  }
+  // ---- Monke's moves, for the captain who wields the Twig ----
+  const MKP = { act: null, t: 0, dur: 0, side: 1, next: null, cd: 0, lastKind: null };
+  function monkeDefend(n) {
+    if (MKP.cd > 0) return; MKP.cd = 0.35;   // (a flurry of hits gets one show; he still takes none of them)
+    let foe = null, fd = 5; try { for (const t of pistolTargets()) { const d = Math.hypot(t.pos.x - P.pos.x, t.pos.z - P.pos.z); if (d < fd) { fd = d; foe = t; } } } catch (e) {}
+    const at = { x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, say = t => { try { dmgNum(at, t, 'heavy'); } catch (e) {} };
+    const melee = [['parry', 0.4, 'PARRY'], ['parryYawn', 0.8, '*yawn*'], ['parryBanana', 1.0, '*munch*'], ['parryFinger', 0.6, 'ONE FINGER'], ['bonk', 0.6, 'BONK'], ['parry', 0.4, 'NOPE']];
+    const ranged = [['flip', 0.9, 'OOK!'], ['dodge', 0.5, 'MISSED'], ['lean', 1.2, '*leans back, very slowly*'], ['catch', 1.4, 'CAUGHT IT'], ['teeth', 1.2, 'CHOMP'], ['tink', 0.4, 'TINK']];
+    const L = foe ? melee : ranged; let k = L[Math.floor(Math.random() * L.length)]; if (k[0] === MKP.lastKind) k = L[(L.indexOf(k) + 1) % L.length]; MKP.lastKind = k[0];
+    MKP.act = k[0]; MKP.t = 0; MKP.dur = k[1]; MKP.side = Math.random() < 0.5 ? -1 : 1; say(k[2]);
+    try { (foe ? SFX.parry : SFX.clang)(P.pos); } catch (e) {}
+    if (foe) for (let i = 0; i < 6; i++) puff(P.pos.x + (Math.random() - 0.5) * 0.4, P.pos.y + 1.0, P.pos.z + (Math.random() - 0.5) * 0.4, { color: 0xffe08a, size: 0.12, life: 0.3, grow: 0.2, vx: (Math.random() - 0.5) * 5, vy: Math.random() * 3, vz: (Math.random() - 0.5) * 5, op: 1 });
+    if (k[0] === 'bonk' && foe) setTimeout(() => { try { dmgNum({ x: foe.pos.x, y: foe.pos.y + 2, z: foe.pos.z }, 'BONK', 'heavy'); SFX.clang(foe.pos); } catch (e) {} }, 300);
+    if (Math.random() < 0.35) MKP.next = [['laugh', 1.0, 'HOO HOO HA HA'], ['beckon', 0.9, '*beckons* come on then'], ['scratch', 1.0, '*scratches his armpit*'], ['wiggle', 1.0, '*wiggles*']][Math.floor(Math.random() * 4)];
+  }
+  function monkePose(ch, dt) {   // laid over the normal animation, after it's posed the skeleton
+    MKP.cd = Math.max(0, MKP.cd - dt); ch.body.position.x = 0; ch.head.rotation.z = 0; if (!MKP.act) return;
+    MKP.t += dt; const u = Math.min(1, MKP.t / MKP.dur), e = Math.sin(u * Math.PI), A = ch.arms, F = ch.forearms;
+    switch (MKP.act) {
+      case 'parry': A[1].rotation.x = -1.7 + 0.3 * e; A[1].rotation.z = 0.7 * e; ch.upper.rotation.y -= 0.5 * e; break;
+      case 'parryYawn': A[1].rotation.x = -1.6; A[1].rotation.z = 0.6 * e; A[0].rotation.x = -2.7; F[0].rotation.x = -1.4; ch.head.rotation.y = 1.2; break;
+      case 'parryBanana': A[1].rotation.x = -1.6; A[1].rotation.z = 0.7 * e; A[0].rotation.x = -1.2; F[0].rotation.x = -1.6 + Math.sin(MKP.t * 12) * 0.2; break;
+      case 'parryFinger': A[0].rotation.x = -1.6; F[0].rotation.x = 0; A[1].rotation.x = 0.2; break;
+      case 'bonk': A[1].rotation.x = u < 0.5 ? -1.6 : -3.0 + 2.6 * (u - 0.5) * 2; ch.body.position.y += 0.25 * Math.max(0, Math.sin((u - 0.4) * Math.PI / 0.6)); break;
+      case 'flip': ch.body.rotation.x -= u * Math.PI * 2; ch.body.position.y += 1.4 * e; A[0].rotation.z = -1.4; A[1].rotation.z = 1.4; break;
+      case 'dodge': ch.body.position.x = MKP.side * 0.5 * e; ch.body.rotation.z += MKP.side * 0.45 * e; break;
+      case 'lean': ch.upper.rotation.x -= 1.15 * Math.min(1, u * 1.6) * (u > 0.75 ? (1 - u) / 0.25 : 1); A[0].rotation.z = -1.4 + Math.sin(MKP.t * 9) * 0.3; A[1].rotation.z = 1.4 - Math.sin(MKP.t * 9) * 0.3; break;
+      case 'catch': A[0].rotation.x = -1.6; F[0].rotation.x = u > 0.4 ? -1.2 : -0.1; ch.head.rotation.x = u > 0.4 ? 0.35 : 0; ch.head.rotation.y = u > 0.4 ? 0.4 : 0; break;
+      case 'teeth': ch.head.rotation.x = u < 0.15 ? -0.35 : 0.1; break;
+      case 'tink': A[1].rotation.x = -1.2 - 1.0 * e; A[1].rotation.z = -0.4 * e; break;
+      case 'laugh': ch.body.position.y += Math.abs(Math.sin(MKP.t * 14)) * 0.08; ch.head.rotation.x = -0.4; A[0].rotation.x = -0.4; A[1].rotation.x = -0.4; break;
+      case 'beckon': A[0].rotation.x = -1.4; F[0].rotation.x = -1.2 + Math.sin(MKP.t * 10) * 0.6; ch.head.rotation.z = 0.25; break;
+      case 'scratch': A[0].rotation.z = -2.4 + Math.sin(MKP.t * 20) * 0.2; F[0].rotation.x = -1.8; ch.head.rotation.z = 0.3; break;
+      case 'wiggle': ch.body.rotation.z += Math.sin(MKP.t * 18) * 0.25; ch.upper.rotation.y += 0.6; ch.head.rotation.y = 1.0; break;
+    }
+    if (u >= 1) { MKP.act = null; if (MKP.next) { const T = MKP.next; MKP.next = null; MKP.act = T[0]; MKP.t = 0; MKP.dur = T[1]; try { dmgNum({ x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, T[2], 'heavy'); } catch (e) {} } }
   }
   function makeCharacter(o) {
     const root = new THREE.Group(), body = new THREE.Group(), upper = new THREE.Group(), HIP = 0.95;
@@ -3833,7 +3870,7 @@ window.__pgBoot = () => {
       body.rotation.y = c.yaw;
       if (ch.props.blade) { ch.props.blade.rotation.x = c.wrX; ch.props.blade.rotation.y = c.wrY; }   // the wrist: cocked back on the wind-up, snapping through on the strike
     };
-    if (o.monke) { monkeBody(root, body, upper, legs, knees, arms, forearms, head, new Set([blob])); ch.monke = true; }
+    if (o.monke) { monkeBody(root, body, upper, legs, knees, arms, forearms, head, new Set([blob])); ch.monke = true; const up = ch.update; ch.update = (...a) => { up(...a); if (ch === player) monkePose(ch, a[0] || 0); }; }
     root.userData.rig = true; bakeRig(root, new Set([blob]));   // dozens of little meshes per pirate become a handful: far fewer draw calls with a crowd about
     return ch;
   }
@@ -3891,7 +3928,7 @@ window.__pgBoot = () => {
   };
   const gear = () => (STATE.armor && ARMORS[STATE.armor] && (STATE.armors || []).includes(STATE.armor)) ? ARMORS[STATE.armor] : null;
   const gearDR = () => (gear() && gear().dr) || 1, gearDmg = () => (gear() && gear().dmg) || 1, gearGuns = () => (gear() && gear().guns) || 1;
-  const gearLook = () => { const L = gear() ? Object.assign({}, STATE.look, gear().look) : STATE.look; return STATE.monke ? Object.assign({}, L, { monke: true }) : L; };
+  const gearLook = () => { const L = gear() ? Object.assign({}, STATE.look, gear().look) : STATE.look; return STATE.sword === 'twig' ? Object.assign({}, L, { monke: true }) : L; };
   const playerLook = () => { if (STATE.sword !== 'seasword') return lookToChar(gearLook()); const c = lookToChar(Object.assign({}, STATE.look, MARINE_LOOK)); c.marine = true; c.tyrant = true; return c; };
   let player = makeCharacter(playerLook()); if (STATE.sword === 'ghost') ghostify(player, 0.45);
   scene.add(player.root);
@@ -5223,7 +5260,9 @@ window.__pgBoot = () => {
   }
   // equipping or removing the Sword of the Sea changes outfit and ship
   let wasSea = STATE.sword === 'seasword', wasGhost = STATE.sword === 'ghost';
+  let wasTwig = STATE.sword === 'twig';
   function onSwordChanged() {
+    if ((STATE.sword === 'twig') !== wasTwig) { wasTwig = STATE.sword === 'twig'; rebuildPlayer(); if (wasTwig) { SFX.parry && SFX.parry(P.pos); } }
     const sea = STATE.sword === 'seasword', gh = STATE.sword === 'ghost';
     if (gh !== wasGhost) {   // Hollowell's Ghost Blade: ye and yer ship pass over to the other side (and back)
       wasGhost = gh; if (!sea) { wasSea = sea; rebuildPlayer(); swapPlayerShip(); SFX.wail && SFX.wail();
@@ -7599,6 +7638,7 @@ window.__pgBoot = () => {
 
   // ---------- Admin tools (the account named "bob3") ----------
   const isAdmin = accCur().name.trim().toLowerCase() === 'bob3';
+  if (!isAdmin && STATE.swords.includes('twig')) { STATE.swords = STATE.swords.filter(k => k !== 'twig'); if (STATE.sword === 'twig') { STATE.sword = STATE.swords[0] || 'rusty'; setTimeout(() => { try { refreshBlade(); onSwordChanged(); } catch (e) {} }, 0); } save(); }   // the Twig is for admins
   const adminEl = document.getElementById('admin');
   window.__god = false;
   if (isAdmin) { document.getElementById('adminBtn').style.display = ''; document.getElementById('adminWho').textContent = accCur().name; }
@@ -7640,9 +7680,7 @@ window.__pgBoot = () => {
     const body = document.getElementById('adminBody'); body.innerHTML = '';
     const sec = t => { const h = document.createElement('div'); h.className = 'lab'; h.style.cssText = 'width:auto;margin:12px 0 6px;font-weight:bold'; h.textContent = t; body.appendChild(h); const c = document.createElement('div'); c.className = 'ctl'; body.appendChild(c); return c; };
     const btn = (c, label, fn, on) => { const x = document.createElement('button'); x.textContent = label; x.className = 'ch' + (on ? ' on' : ''); x.onclick = () => { fn(); renderAdmin(); }; c.appendChild(x); };
-    let c = sec('Play as Monke');
-    btn(c, STATE.monke ? 'Monke: ON (turn off)' : 'Become Monke', () => { STATE.monke = !STATE.monke; save(); try { rebuildPlayer(); } catch (e) {} toast(STATE.monke ? 'Ook. Ye are Monke now. Yer blade is a twig.' : 'Ye are a pirate again.'); }, !!STATE.monke);
-    c = sec('Teleport');
+    let c = sec('Teleport');
     btn(c, 'By ship', () => { ADMIN_TP.mode = 'ship'; }, ADMIN_TP.mode === 'ship'); btn(c, 'On foot', () => { ADMIN_TP.mode = 'foot'; }, ADMIN_TP.mode === 'foot');
     { const note = document.createElement('div'); note.style.cssText = 'width:100%;font-size:12px;opacity:.75;margin:4px 0 2px'; note.textContent = ADMIN_TP.mode === 'ship' ? 'Yer ship is moved to clear water just off the island, with ye at the wheel.' : 'Ye are set ashore on the island (yer ship stays where it is).'; c.appendChild(note); }
     for (const sp of tpSpots().filter(q => !q.unmarked)) btn(c, sp.name, () => { closeUI(); adminTeleport(sp); });
@@ -7681,6 +7719,11 @@ window.__pgBoot = () => {
       c.appendChild(quick);
     } else { const p = document.createElement('div'); p.style.cssText = 'font-size:13px;opacity:.8'; p.textContent = 'Join a server to gift gold to other players.'; c.appendChild(p); }
     c = sec('Swords');
+    btn(c, STATE.sword === 'twig' ? 'Wielding the Twig (ye are Monke)' : STATE.swords.includes('twig') ? 'Equip the Twig (become Monke)' : 'Give me the Twig (become Monke)', () => {
+      if (!STATE.swords.includes('twig')) STATE.swords.push('twig');
+      STATE.sword = 'twig'; save(); refreshBlade(); setWeapon('cutlass'); onSwordChanged();
+      toast('Ook. Ye ARE Monke now. Nothing can touch ye: every blow is parried, dodged, caught or flipped over. Equip another sword to be a pirate again.');
+    }, STATE.sword === 'twig');
     btn(c, STATE.swords.includes('seasword') ? 'Equip the Sword of the Sea' : 'Give me the Sword of the Sea', () => {
       if (!STATE.swords.includes('seasword')) STATE.swords.push('seasword');
       STATE.sword = 'seasword'; save(); refreshBlade(); setWeapon('cutlass'); onSwordChanged();
@@ -8117,6 +8160,7 @@ window.__pgBoot = () => {
     tidecaller: { name: 'Tidecaller', desc: "The mermaid's blade, forged in the deep: the strongest blade a captain can earn. Passives: every hit throws an undertow that strikes foes around yer target and mends ye, yer ship sails 20% faster and her hull mends itself, swim 60% faster and heal while swimming, +30% damage at night. R: Tidal Wave smashes ships, serpents and the Kraken ahead of ye. G: Whirlpool drags ships in and grinds them. T: Riptide carries ye forward on a rush of water, cutting down everything in the way.", dmg: 100, cool: 0.36, reach: 3.9, arc: -0.1, cost: {}, gold: 0, legendary: true, look: { style: 'tidecaller', blade: 0x5fe0e8, guard: 0xe8d9a8, len: 1.25, curve: 0.2, width: 0.12, glow: true, glowColor: 0x7ff0ff, basket: true } },
     cursed: { name: 'The Cursed Blade', desc: "A blade of black steel that drinks the light, whispering in a voice only its bearer hears. Passives: every hit drains life to heal ye (12% of the damage), +25% damage against ships' crews and Blackwater soldiers. Claiming it raises the Revenant, a black ship with torn sails, faster than any afloat.", dmg: 105, cool: 0.37, reach: 4.4, arc: 0, cost: {}, gold: 0, legendary: true, claim: 'Only a chosen few can claim it, from a black altar in the uncharted waters, due north past the edge of the chart.', look: { style: 'cursed', blade: 0x060608, guard: 0x0b0a0c, len: 1.8, curve: 0.18, width: 0.2, glow: false } },
     ghost: { name: "Hollowell's Ghost Blade", desc: "A drowned captain's blade, come back from the deep. Passives: every hit drains life to heal ye, +40% damage at night, and 1 blow in 4 passes straight through ye. R: Wail of the Dead: a shriek from beyond the grave that tears at every foe around ye (30s).", dmg: 62, cool: 0.4, reach: 3.4, arc: 0.05, cost: {}, gold: 0, legendary: true, claim: "Only one who lays a restless captain to rest may wield it. Ask Mother Morrow, the gravedigger in Gull Town.", look: { style: 'ghost', blade: 0x9fffd0, guard: 0xd9d2bf, len: 1.25, curve: 0.1, width: 0.11, glow: true, glowColor: 0x9fffd0 } },
+    twig: { name: 'The Twig', desc: "Monke's twig. Whoever wields it BECOMES Monke: small, furry, and impossible to hit. Every blow aimed at ye is parried, dodged, caught or flipped over, and Monke never lets it go unmocked. (Admin only.)", dmg: 70, cool: 0.34, reach: 2.8, arc: 0.1, cost: {}, gold: 0, admin: true, legendary: true, claim: 'Admin only.', look: { style: 'rusty', blade: 0x7a5530, guard: 0x7a5530, len: 0.9, curve: 0.05, width: 0.05 } },
     seasword: { name: 'Sword of the Sea', desc: 'An admin blade drawn from the deepest trench. Whoever carries it can run across the open sea as if it were solid ground. A great blade, half again the size of any other; every swing hurls a crescent of sea water that cuts down whatever stands in its path. It gives ye command of the sea itself. Passives: yer ship sails 60% faster, yer cannons hit twice as hard, yer hull mends itself quickly, and ye swim like a fish and heal in the water. SEA CONTROL: Z Tsunami, G Maelstrom, T Tempest (lightning strikes yer foes), H Sea Wall (swallows enemy shot). R calls the kraken; B at the wheel dives beneath the waves. TRANSFORMATION: V the Elder Kraken (for as long as ye like, ye become a colossal scarred grey kraken, as vast as the Elder Serpent, scarred by a thousand fights, that walks the land, swims and dives: its own attacks Z Crushing Grab, R Tentacle Storm, G Ink Cloud, T Maelstrom Spin, B Dive and Breach; 5x damage, every strike smashes all round ye and out to sea, throws five huge crescents, tentacles burst out of the ground under every foe near and lightning hammers ships).', dmg: 360, cool: 0.22, reach: 7.5, arc: -0.75, cost: {}, gold: 0, admin: true, look: { type: 'sea', blade: 0x1f8fc0, guard: 0xff7a8a, len: 1.45, curve: 0.22, width: 0.16, glow: true, glowColor: 0x3ad0ff } },
     admiral: { name: "The Admiral's Cutlass", desc: 'Black steel chased with gold, taken from the hand of the Blackwater Admiral himself. Heavy, wide-sweeping and brutally quick.', dmg: 70, cool: 0.42, reach: 3.4, arc: -0.1, cost: {}, gold: 0, legendary: true, claim: 'Board the Blackwater Admiral\'s flagship and best him in a duel to take it.', look: { style: 'admiral', blade: 0x2b2d33, guard: 0xd4af37, len: 1.2, curve: 0.3, width: 0.13, basket: true } },
   };
@@ -11160,6 +11204,7 @@ window.__pgBoot = () => {
   }
   function hurtPlayer(n) {
     if (window.__god || PLAYER.hp <= 0 || STOM.on || STOM.done || MERM.held) return;
+    if (STATE.sword === 'twig' && player && player.monke) { monkeDefend(n); return; }   // Monke can't be hit
     if (RIDE.on && ELD.on && !ELD.leaving && ELD.hp > 0) { elderHurt(n * 3); return; }   // riding: yer serpent takes the blow for ye (until he falls and ye're thrown off)
     if (STATE.sword === 'ghost' && Math.random() < 0.25) { puff(P.pos.x, P.pos.y + 1.2, P.pos.z, { color: 0x9fffd0, size: 1.6, life: 0.6, grow: 1.6, op: 0.6 }); return; }   // the blow passes through like mist
     if (STATE.sword === 'seasword' && (SEAF.intro > 0 || SEAF.on && (KA.dv > 0.5 || KA.inkT > 0))) return;   // (dived, or hidden in its ink: nothing can find it)   // nothing touches ye inside the rising column
