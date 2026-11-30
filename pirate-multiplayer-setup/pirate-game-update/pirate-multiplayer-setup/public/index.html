@@ -13997,7 +13997,6 @@ window.__pgBoot = () => {
     const onBarrel = z => BX * Math.sqrt(Math.max(0, 1 - ((z - BC) / BZ) ** 2));   // how wide the body is at z
     for (const sd of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), dark); eye.position.set(sd * 4.3, 0.2, 15.4); body.add(eye);   // small, dead, entirely black eyes
-      for (let k = 0; k < 5; k++) { const z = 8.4 - k * 1.25, gl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.6 - k * 0.3, 0.4), dark); gl.position.set(sd * (onBarrel(z) - 0.05), -0.4, z); gl.rotation.set(0, sd * 0.25, sd * 0.1); body.add(gl); }   // gill slits, on the skin
       // pectoral fins: long, sickle-shaped, swept back; thick at the root and thinning to a sharp tip, dark above and
       // pale beneath, spread out and down from the flanks like a pair of wings
       { const base = new THREE.Shape(); base.moveTo(0, 3.4); base.bezierCurveTo(4, 3.2, 9, 0, 12.5, -6.5); base.bezierCurveTo(9.5, -4.6, 6, -3.2, 3.5, -3.6); base.quadraticCurveTo(1.2, -3.9, 0, -3.2); base.lineTo(0, 3.4);
@@ -14049,11 +14048,23 @@ window.__pgBoot = () => {
         stroke(D, pts, px * 0.7, 'rgba(70,58,58,1)', px * 0.4); };    // the groove down the middle
       for (const sd of [-1, 1]) {
         const o = sd > 0 ? 0 : 1.6;
-        for (let k = 0; k < 4; k++) scar(sd, 8 - o + k * 1.6, 3.6 - k * 0.7, 0 - o + k * 1.6, -0.2 - k * 0.7, 0.15);   // a rake of four parallel gouges, from another monster's claws or teeth
-        scar(sd, 10, -1.2, 3.5 + o, 2.6, 0.2);                 // a long, old slash across the flank
-        scar(sd, -6 + o, 3.2, -11, 0.8, 0.13);                 // a shorter one near the tail
-        scar(sd, 4, 4.6, 1 - o, 4.2, 0.1); }                    // a nick high on the back
-      for (let k = 0; k < 11; k++) { const a = -0.9 + k * 0.2, [u, v] = uvOf(1, -1 + Math.cos(a) * 3.2, 1.5 + Math.sin(a) * 3.2);   // a crescent of bite punctures, each with a pale healed ring
+        // spread over the whole hide, different on each side
+        for (let k = 0; k < 4; k++) scar(sd, 0.5 - o * 2 + k * 1.7, 4.2 - k * 0.75, -7 - o * 2 + k * 1.7, 0.2 - k * 0.75, 0.15);   // a rake of four parallel gouges behind the gills, from another monster's claws
+        scar(sd, 12 - o, -3.6, 2 + o, -2.9, 0.19);              // a long slash low along the belly, under the gills
+        scar(sd, -8 + o, 3.8, -12.6, 1.2, 0.13);                // one near the tail
+        scar(sd, 7, 5.2, 2.5 - o, 5.0, 0.1);                    // a nick high on the back
+        scar(sd, 12.6, 3.2 - o, 10.6, 1.4, 0.1);                // a short one behind the eye
+        if (sd > 0) { scar(sd, -1.5, 5.4, -6.5, 4.6, 0.14); scar(sd, -4, -4.2, -10, -3.2, 0.12); }   // across the back; under the belly
+        else { scar(sd, 4.5, 2.2, -0.5, 3.6, 0.12); scar(sd, -9.5, -2.6, -12, 0.2, 0.1); }
+        // the gills: five curved slits cut into the hide, a dark gap with a pale lip behind it
+        for (let k = 0; k < 5; k++) { const z = 9.6 - k * 1.3, h = 2.6 - k * 0.15, pts = [];
+          for (let i = 0; i <= 12; i++) { const t = i / 12, y = h - t * (h + 2.9 - k * 0.1); pts.push(uvOf(sd, z - Math.sin(t * Math.PI) * 0.45, y)); }
+          for (let i = 1; i < pts.length; i++) { const dx = pts[i][0] - pts[i - 1][0]; if (dx > TW / 2) pts[i][0] -= TW; else if (dx < -TW / 2) pts[i][0] += TW; }
+          const back = pts.map(([u, v]) => [u + (sd > 0 ? 1 : -1) * 5.5 * (Math.cos(Math.atan2(BZ, 1)) > 0 ? 1 : 1), v]);   // the lip, just behind each slit
+          stroke(Lc, back, 6, 'rgba(48,44,43,0.75)', 5);
+          stroke(D, pts, 11, 'rgba(18,14,16,1)', 3); }
+      }
+      for (let k = 0; k < 11; k++) { const a = -0.9 + k * 0.2, [u, v] = uvOf(1, -9 + Math.cos(a) * 3.0, -0.5 + Math.sin(a) * 3.0);   // a crescent of bite punctures, each with a pale healed ring
         for (const [ctx, r, st] of [[Lc, 6.5, 'rgba(58,52,50,0.8)'], [D, 3.6, 'rgba(60,48,50,1)']]) { ctx.fillStyle = st; ctx.shadowColor = st; ctx.shadowBlur = 4; ctx.beginPath(); ctx.ellipse(u, v, r * 0.6, r, 0, 0, 6.28); ctx.fill(); } }
       const tD = new THREE.CanvasTexture(dk), tL = new THREE.CanvasTexture(lt);
       barrel.material = new THREE.MeshLambertMaterial({ vertexColors: true, map: tD, emissive: 0xffffff, emissiveMap: tL });
