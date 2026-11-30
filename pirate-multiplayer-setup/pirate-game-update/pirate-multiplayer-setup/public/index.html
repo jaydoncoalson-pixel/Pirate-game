@@ -5115,7 +5115,7 @@ window.__pgBoot = () => {
         const desired = Math.atan2(dx, dz), err = angDiff(ship.heading, desired);
         const steer = Math.abs(err) < 0.025 ? 0 : Math.sign(err);
         ship.sailTarget = 1;
-        const seaBuff = STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1;
+        const seaBuff = (STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1) * (ship.bileT > 0 ? 0.55 : 1);
         // full sail on a straight run; ease off for sharp turns and when closing on the last mark
         const cruiseSpeed = T.speed * seaBuff * 0.9 * Math.max(0.35, Math.cos(Math.min(Math.PI / 2, Math.abs(err)))) * (last ? Math.min(1, 0.25 + d / 160) : 1);
         ship.speed += (cruiseSpeed * Math.max(0.2, ship.sailSet) - ship.speed) * Math.min(1, dt * 0.4);
@@ -5129,7 +5129,7 @@ window.__pgBoot = () => {
       const thr = (keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0);
       const steer = (keys['a'] || keys['arrowleft'] ? 1 : 0) - (keys['d'] || keys['arrowright'] ? 1 : 0);
       if (thr > 0) ship.sailTarget = 1; else if (thr < 0 && Math.abs(ship.speed) < 2) ship.sailTarget = 0.12;
-      const seaBuff = STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1;   // the Sword of the Sea fills yer sails (and the Tidecaller carries the ship on the current)
+      const seaBuff = (STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1) * (ship.bileT > 0 ? 0.55 : 1);   // the Sword of the Sea fills yer sails (and the Tidecaller carries the ship on the current)
       if (thr > 0) ship.speed += (T.speed * seaBuff * Math.max(0.15, ship.sailSet) - ship.speed) * Math.min(1, dt * 0.5);
       else if (thr < 0) ship.speed += (-T.speed * 0.3 - ship.speed) * Math.min(1, dt * 0.8);
       else ship.speed *= 1 - dt * 0.3;
@@ -12173,10 +12173,53 @@ window.__pgBoot = () => {
   // the Blackwater Beast's body: built once for its pen under Skull Isle, and again for when it's loose at sea
   const BW_SCALE = 6.5, BWK = BW_SCALE / 4.05;   // the Beast's size: ~250 m across the legs, ~100 m tall (BWK: how much bigger than it was)
   // a boss's health bar across the top of the screen
-  const BOSSBAR = (() => { const bb = document.createElement('div'); bb.style.cssText = 'position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:min(620px,66vw);display:none;text-align:center;color:#ffd0c0;font:16px Georgia,serif;letter-spacing:.14em;text-shadow:0 1px 4px #000;pointer-events:none;z-index:5';
+  const BOSSBAR = (() => { const bb = document.createElement('div'); bb.style.cssText = 'position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:min(560px,50vw);display:none;text-align:center;color:#ffd0c0;font:16px Georgia,serif;letter-spacing:.14em;text-shadow:0 1px 4px #000;pointer-events:none;z-index:5';
     bb.innerHTML = '<div class="bbn">THE BLACKWATER BEAST</div><div style="height:15px;border:2px solid #c0281a;border-radius:6px;background:rgba(0,0,0,.6);margin-top:3px;overflow:hidden"><div class="bbh" style="height:100%;width:100%;background:linear-gradient(90deg,#5a0a06,#e0301a);transition:width .2s"></div></div><div class="bbs" style="font-size:13px;margin-top:3px;color:#ffb0a0;height:16px;letter-spacing:.06em"></div>';
     document.body.appendChild(bb); return { el: bb, n: bb.querySelector('.bbn'), h: bb.querySelector('.bbh'), s: bb.querySelector('.bbs') }; })();
   function bossBar(show, frac, note) { BOSSBAR.el.style.display = show ? 'block' : 'none'; if (!show) return; BOSSBAR.h.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; BOSSBAR.s.textContent = note || ''; }
+  // ---- the Beast's special attacks: effects shared by the raid Beast (server-run) and the story Beast (local) ----
+  const BWFX = { waves: [], spikes: [], jets: [], spikeGeo: null, spikeM: null, ringM: null };
+  function bwFxWave(x, z) {   // a ring of white water rolling out from where its claws struck the sea
+    if (!BWFX.ringM) BWFX.ringM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), BWFX.ringM.clone()); m.rotation.x = -Math.PI / 2; m.position.set(x, 1.5, z); scene.add(m);
+    BWFX.waves.push({ m, x, z, r: 10, t: 0 });
+    SFX.crash({ x, z }); SFX.splash({ x, z }, true); SEACTL.shake = Math.max(SEACTL.shake, Math.hypot(x - P.pos.x, z - P.pos.z) < 700 ? 1.2 : 0.4);
+    for (let k = 0; k < 30; k++) { const a = Math.random() * 6.28, r = 60 + Math.random() * 80; puff(x + Math.cos(a) * r, 2, z + Math.sin(a) * r, { color: 0xffffff, size: 16, life: 1.8, grow: 2.2, vy: 14 + Math.random() * 10, op: 0.8 }); }
+  }
+  function bwFxVolley(fx, fz, pts, T) {   // shell spikes hurled in high arcs, each landing with a spout
+    if (!BWFX.spikeGeo) { BWFX.spikeGeo = new THREE.ConeGeometry(1.6, 9, 6); BWFX.spikeGeo.rotateX(Math.PI / 2); BWFX.spikeM = new THREE.MeshPhongMaterial({ color: 0x2a0806, shininess: 30 }); }
+    SFX.clawClack({ x: fx, z: fz });
+    pts.forEach(([x, z], i) => { const m = new THREE.Mesh(BWFX.spikeGeo, BWFX.spikeM); scene.add(m); BWFX.spikes.push({ m, a: new THREE.Vector3(fx, 60, fz), b: new THREE.Vector3(x, 0, z), T: T * (0.92 + i % 3 * 0.04), t: 0, H: 140 + Math.random() * 60 }); });
+  }
+  function bwFxErupt(x, z) {   // bursting up from below: a great dome of white water
+    SFX.crash({ x, z }); SFX.splash({ x, z }, true); SFX.beastRoar({ x, z, range: 3000 }, 1.6, 1.4, DUN_PITCH); SEACTL.shake = Math.max(SEACTL.shake, 1.6); CMB.shake = Math.max(CMB.shake, 1.2);
+    for (let k = 0; k < 60; k++) { const a = Math.random() * 6.28, r = Math.random() * 90; puff(x + Math.cos(a) * r, 3, z + Math.sin(a) * r, { color: 0xffffff, size: 18 + Math.random() * 14, life: 2.2, grow: 2, vy: 30 + Math.random() * 40, op: 0.85 }); }
+  }
+  function bwFxJet(B, h) {   // the bile: a scalding black spray from its mouth, swept ahead of it (call each frame while it spits)
+    const k = B.scale.x, hx = B.position.x + Math.sin(h) * 8 * k, hz = B.position.z + Math.cos(h) * 8 * k, hy = B.position.y + 6.4 * k;
+    for (let i = 0; i < 4; i++) { const sp = 120 + Math.random() * 120, a = h + (Math.random() - 0.5) * 0.5;
+      puff(hx, hy, hz, { color: Math.random() < 0.7 ? 0x1a2a10 : 0x6a7a2a, size: 6 + Math.random() * 6, life: 1.6, grow: 3, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: 10 + Math.random() * 20, op: 0.85 }); }
+    if (Math.random() < 0.15) SFX.splash({ x: hx, z: hz }, false);
+  }
+  function updateBwFx(dt) {
+    for (let i = BWFX.waves.length - 1; i >= 0; i--) { const w = BWFX.waves[i]; w.t += dt; w.r += 140 * dt; w.m.scale.set(w.r, w.r, 1); w.m.material.opacity = 0.8 * Math.max(0, 1 - w.r / 560);
+      if (Math.random() < 0.9) { const a = Math.random() * 6.28; puff(w.x + Math.cos(a) * w.r, 2, w.z + Math.sin(a) * w.r, { color: 0xffffff, size: 10, life: 1, grow: 1.8, vy: 8, op: 0.7 }); }
+      if (w.r > 560) { scene.remove(w.m); w.m.geometry.dispose(); w.m.material.dispose(); BWFX.waves.splice(i, 1); } }
+    for (let i = BWFX.spikes.length - 1; i >= 0; i--) { const q = BWFX.spikes[i]; q.t += dt; const u = Math.min(1, q.t / q.T), p = q.a.clone().lerp(q.b, u); p.y = q.a.y * (1 - u) + 4 * q.H * u * (1 - u);
+      const p2 = q.a.clone().lerp(q.b, Math.min(1, u + 0.01)); p2.y = q.a.y * (1 - u - 0.01) + 4 * q.H * (u + 0.01) * (1 - u - 0.01); q.m.position.copy(p); q.m.lookAt(p2);
+      if (u >= 1) { wSplash(q.b.x, 1, q.b.z, true); puff(q.b.x, 2, q.b.z, { color: 0xffffff, size: 9, life: 1.2, grow: 2, vy: 22, op: 0.8 }); scene.remove(q.m); BWFX.spikes.splice(i, 1); } }
+    if (ship && ship.bileT > 0) { ship.bileT -= dt; if (Math.random() < 0.3) puff(ship.x + (Math.random() - 0.5) * 20, 6 + Math.random() * 10, ship.z + (Math.random() - 0.5) * 20, { color: 0x2a3a14, size: 4, life: 1, grow: 1.5, vy: 4, op: 0.6 }); }   // the bile smoking on her sails
+  }
+  // how it holds itself for each special attack (after the usual walk/claw animation has run)
+  function bwPose(C, B, st, stT, dt) {
+    let pitch = 0;
+    if (st === 'slam') { const rear = stT < 1.6 ? Math.min(1, stT / 1.3) : Math.max(0, 1 - (stT - 1.6) * 5); pitch = -0.32 * rear;   // rearing up on its back legs...
+      C.claws.forEach(c => { const want = stT < 1.6 ? -1.25 * rear : 0.35; c.arm.rotation.x += (want - c.arm.rotation.x) * Math.min(1, dt * (stT < 1.6 ? 3 : 22)); c.fing.rotation.x += (-0.05 - c.fing.rotation.x) * Math.min(1, dt * 10); }); }   // ...then both claws down on the sea
+    else if (st === 'volley') { C.claws.forEach((c, k) => { const want = stT < 0.8 ? 0.4 : stT < 1.1 ? -1.3 : -0.4; c.arm.rotation.x += (want - c.arm.rotation.x) * Math.min(1, dt * (stT < 0.8 ? 4 : 18)); c.fing.rotation.x += ((stT > 0.8 && stT < 1.1 ? -0.7 : -0.05) - c.fing.rotation.x) * Math.min(1, dt * 14); }); }   // a flick that flings them
+    else if (st === 'bile') { pitch = 0.1; C.mouth.forEach((m, i) => { m.rotation.x = -0.9 + Math.sin(stT * 30 + i) * 0.15; }); C.claws.forEach(c => { c.arm.rotation.x += (-0.9 - c.arm.rotation.x) * Math.min(1, dt * 3); });   // jaws wide, claws held up out of the way
+      if (stT > 0.4 && stT < 3.4) bwFxJet(B, B.rotation.y); }
+    B.rotation.x += (pitch - B.rotation.x) * Math.min(1, dt * 4);
+  }
   function updateBossBar() {   // the Beast's health across the top of the screen while ye're fighting it
     if (STB.on && STB.boss && STB.st !== 'dying') bossBar(true, STB.hp / STB.max, STB.hp < STB.max * 0.5 ? 'ENRAGED' : '');
     else if (BWS.boss) bossBar(true, BWS.boss.f, BWS.boss.f < 0.5 ? 'ENRAGED' : '');
@@ -13851,7 +13894,7 @@ window.__pgBoot = () => {
   // cannonballs: anything of the serpent's above or near the water is a target
   // ---------- the Blackwater Beast at sea, during a Blackwater raid (the server runs it; this draws it) ----------
   const BWS = { net: null, m: null, st: 'caged', vis: 0, y: -80, stT: 0, diveT: 0, tag: null, bar: null, raid: { on: 0, left: 0, w: 0 }, raidAt: 0, grumT: 8, told: false, wakeT: 0, wt: 0 };
-  const BW_ST = ['caged', 'rise', 'hunt', 'attack', 'return', 'dying', 'dead'];
+  const BW_ST = ['caged', 'rise', 'hunt', 'attack', 'return', 'dying', 'dead', 'slam', 'volley', 'bile'];
   const bwLive = () => !!(BWS.m && BWS.vis && (BWS.st === 'rise' || BWS.st === 'hunt' || BWS.st === 'attack' || BWS.st === 'return'));
   function bwBuild() {
     const c = makeBWCrab(); c.B.scale.setScalar(BW_SCALE); c.B.visible = false; scene.add(c.B); BWS.m = c; c.eyeLight.distance = 200; c.eyeLight.intensity = 2.5;
@@ -13909,6 +13952,7 @@ window.__pgBoot = () => {
     C.mouth.forEach((m, i) => { m.rotation.x = Math.sin(t * (atk ? 14 : 4) + i * 1.5) * 0.35; });
     C.stalks.forEach((s2, i) => { s2.rotation.z = Math.sin(t * 1.7 + i * 2) * 0.15; });
     C.body.position.y = 7.5 + Math.sin(t * 1.1) * 0.2;
+    bwPose(C, B, st, BWS.stT, dt);
     const glow = 0.85 + 0.15 * Math.sin(t * 1.3); C.eyes.forEach(e => { e.material.opacity = st === 'dying' || st === 'dead' ? Math.max(0, 1 - BWS.stT / 4) : glow; });
     // a white wake boiling round it as it charges
     if (mv > 0.3 && camD < 3000 && BWS.y > -34 * BWK) { BWS.wakeT -= dt; if (BWS.wakeT <= 0) { BWS.wakeT = 0.12; const h = B.rotation.y; puff(cx + Math.sin(h) * 40 + (Math.random() - 0.5) * 60, 1, cz + Math.cos(h) * 40 + (Math.random() - 0.5) * 60, { color: 0xffffff, size: 16, life: 1.8, grow: 2, vy: 2, op: 0.55 }); } }
@@ -13933,14 +13977,19 @@ window.__pgBoot = () => {
     return true;
   }
   // its claws close on yer ship
-  function bwHitMe(dmg, swim) {
+  function bwHitMe(dmg, swim, kind) {
     if (SEACTL.wallT > 0 && SEACTL.wallMode === 'me' && !(sailing || onShip || inInterior)) { const c = seaWallC(); wSplash(c.x + (Math.random() - 0.5) * 30, 6, c.z + (Math.random() - 0.5) * 30, true); SFX.clawClack({ x: c.x, z: c.z }); SFX.splash({ x: c.x, z: c.z }, true); toast('The Beast\'s claws slam against yer Sea Wall... and can\'t get through!'); return; }   // the Sea Wall holds it off
     if (RIDE.on) { elderHurt(dmg * 4); SFX.clawClack({ x: P.pos.x, z: P.pos.z }); SFX.crash({ x: P.pos.x, z: P.pos.z }); toast(ELD.on && !ELD.leaving ? `The Blackwater Beast rakes its claws across ${mountName()}!` : `The Blackwater Beast tears ${mountName()} down beneath ye!`); return; }   // riding: its claws reach right up to ye
     if (swim || ((krSwimming() || seaRunning()) && !(sailing || onShip || inInterior))) { hurtPlayer(Math.round(dmg * 1.5)); wSplash(P.pos.x, 1, P.pos.z, true); SFX.clawClack({ x: P.pos.x, z: P.pos.z }); SFX.crash({ x: P.pos.x, z: P.pos.z }); toast(PLAYER.hp > 0 ? 'The Blackwater Beast snaps its claws shut on ye in the water!' : 'The Blackwater Beast drags ye down into the dark...'); return; }   // caught swimming
     if (!ship || ship.sinking) return;
-    damageShip(ship, dmg); ship.krJolt = 1.8; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.15;
-    SFX.crash({ x: ship.x, z: ship.z }); SFX.clawClack({ x: ship.x, z: ship.z });
-    if ((onShip || sailing) && Math.random() < 0.5) hurtPlayer(8);
+    damageShip(ship, dmg);
+    if (kind === 'bile') { ship.bileT = 4.5; if ((onShip || sailing) && Math.random() < 0.35) hurtPlayer(4); if (!BWS.toldB) { BWS.toldB = true; toast('Scalding bile! It eats at the hull and fouls yer sails: get out of the spray!'); } return; }   // (and it slows her: see seaBuff)
+    ship.krJolt = kind === 'erupt' ? 3.2 : kind === 'wave' ? 2.4 : 1.8; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * (kind === 'erupt' ? 0.4 : kind === 'wave' ? 0.3 : 0.15);
+    SFX.crash({ x: ship.x, z: ship.z }); if (!kind) SFX.clawClack({ x: ship.x, z: ship.z });
+    if ((onShip || sailing) && Math.random() < (kind ? 0.7 : 0.5)) hurtPlayer(kind === 'erupt' ? 20 : kind === 'wave' ? 12 : 8);
+    if (kind === 'wave') { toast('The wave smashes into yer hull!'); return; }
+    if (kind === 'spike') { toast('Spikes rain down on yer deck!'); return; }
+    if (kind === 'erupt') { toast('The Beast bursts up from beneath yer keel!'); return; }
     if (!BWS.told) { BWS.told = true; toast('The Blackwater Beast has yer ship in its claws! Fire everything ye\'ve got, or run for the shallows!'); }
   }
   // ---------- the story's Blackwater Beast: the finale in the Blackwater Deep ----------
@@ -13983,7 +14032,19 @@ window.__pgBoot = () => {
     if (STB.st !== 'dying' && (!ship || ship.sinking || ship.tutWreck || Math.hypot(ship.x - STB.x, ship.z - STB.z) > 1700)) { stbEnd(false); return; }
     const sx = ship ? ship.x : STB.x, sz = ship ? ship.z : STB.z, d = Math.hypot(sx - STB.x, sz - STB.z), reachD = (ship ? ship.T.B / 2 : 10) + 46 * BWK, rage = STB.hp < STB.max * 0.5;
     let wantY = -16 * BWK, spd = 0, tx = sx, tz = sz, raise = 0.3, open = 0;
+    STB.skT = (STB.skT === undefined ? 7 : STB.skT) - dt;
+    if (STB.wave) { const w = STB.wave; w.r += 140 * dt; const dd = Math.hypot(sx - w.x, sz - w.z); if (!w.hit && Math.abs(dd - w.r) < 35) { w.hit = true; bwHitMe(Math.max(8, ship.maxHp * 0.12 * (1 - dd / 640) * (rage ? 1.25 : 1)), false, 'wave'); } if (w.r > 560) STB.wave = null; }
+    if (STB.spk && STB.spk.t <= (STB.spkT = (STB.spkT || 0) + dt)) { const n = Math.min(3, STB.spk.pts.filter(([x, z]) => Math.hypot(sx - x, sz - z) < 26).length); if (n) bwHitMe(ship.maxHp * 0.045 * n, false, 'spike'); STB.spk = null; }
+    if ((STB.st === 'circle' || STB.st === 'charge') && STB.skT <= 0 && d < 950 && d > 60) {   // a special attack: a slam that sends a wave out, a volley of spikes, or a jet of bile up close
+      const pick = d < 300 ? (Math.random() < 0.5 ? 'bile' : 'slam') : d < 480 ? (Math.random() < 0.55 ? 'slam' : 'volley') : 'volley';
+      STB.skT = rage ? 6 + Math.random() * 3 : 10 + Math.random() * 5; stbSt(pick); STB.sk = { done: false, tick: 0 };
+    }
     switch (STB.st) {
+      case 'slam': spd = 0; raise = 0; if (!STB.sk.done && STB.t > 1.6) { STB.sk.done = true; STB.wave = { x: STB.x, z: STB.z, r: 0, hit: false }; bwFxWave(STB.x, STB.z); } if (STB.t > 2.8) stbSt('circle'); break;
+      case 'volley': spd = 0; if (!STB.sk.done && STB.t > 1.0) { STB.sk.done = true; const n = rage ? 11 : 8, pts = []; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * (rage ? 55 : 70); pts.push([sx + Math.cos(a) * r, sz + Math.sin(a) * r]); }
+          bwFxVolley(STB.x, STB.z, pts, 2.2); STB.spk = { pts, t: 2.2 }; STB.spkT = 0; } if (STB.t > 1.6) stbSt('circle'); break;
+      case 'bile': spd = 0; if ((STB.sk.tick -= dt) <= 0) { STB.sk.tick = 0.5; const hx = STB.x + Math.sin(STB.h) * 120, hz = STB.z + Math.cos(STB.h) * 120, dd = Math.hypot(sx - hx, sz - hz), off = Math.abs(angDiff(STB.h, Math.atan2(sx - hx, sz - hz)));
+          if (STB.t > 0.6 && dd < 380 && (off < 0.42 || dd < 40)) bwHitMe(Math.max(5, ship.maxHp * 0.025 * (rage ? 1.3 : 1)), false, 'bile'); } if (STB.t > 3.6) stbSt('charge'); break;
       case 'rise': wantY = (-100 + 84 * Math.min(1, STB.t / 5)) * BWK; if (STB.t > 5.2) stbSt('circle'); break;
       case 'circle': STB.ang += dt * 0.17; tx = sx + Math.sin(STB.ang) * 330; tz = sz + Math.cos(STB.ang) * 330; spd = 50; if (STB.t > (rage ? 5 : 8) + (STB.hp / STB.max) * 4) stbSt('charge'); break;
       case 'charge': spd = rage ? 84 : 72; raise = 0.75; open = 1; if (STB.t < 0.1) SFX.beastRoar({ x: STB.x, z: STB.z, range: 3000 }, 1.4, 1.0, DUN_PITCH);
@@ -13997,7 +14058,9 @@ window.__pgBoot = () => {
         if (STB.slams >= (rage ? 4 : 3) && STB.slamT < 0.6) stbSt(rage && Math.random() < 0.5 ? 'circle' : 'dive');
         break; }
       case 'dive': wantY = -125 * BWK; spd = 30; tx = STB.x + (STB.x - sx); tz = STB.z + (STB.z - sz);
-        if (STB.t > 5) { STB.ang = Math.random() * Math.PI * 2; STB.x = sx + Math.sin(STB.ang) * 440; STB.z = sz + Math.cos(STB.ang) * 440; STB.y = -125 * BWK; stbSt('resurface'); } break;
+        if (STB.t > 5) { if (Math.random() < (rage ? 0.7 : 0.5)) {   // it bursts up from right beneath her keel, and seizes her
+            STB.ang = Math.random() * Math.PI * 2; STB.x = sx + Math.sin(STB.ang) * reachD; STB.z = sz + Math.cos(STB.ang) * reachD; STB.y = -40 * BWK; bwFxErupt(sx, sz); bwHitMe(Math.max(30, ship.maxHp * (rage ? 0.24 : 0.2)), false, 'erupt'); stbSt('grab'); STB.slams = 0; STB.slamT = 1.2; }
+          else { STB.ang = Math.random() * Math.PI * 2; STB.x = sx + Math.sin(STB.ang) * 440; STB.z = sz + Math.cos(STB.ang) * 440; STB.y = -125 * BWK; stbSt('resurface'); } } break;
       case 'resurface': wantY = (-125 + 109 * Math.min(1, STB.t / 2.6)) * BWK; for (let k = 0; k < 2; k++) puff(STB.x + (Math.random() - 0.5) * 90 * BWK, 1, STB.z + (Math.random() - 0.5) * 90, { color: 0xffffff, size: 14, life: 1.4, grow: 2, vy: 6, op: 0.7 });
         if (STB.t < 0.1) SFX.beastRoar({ x: STB.x, z: STB.z, range: 3000 }, 1.6, 1.2, DUN_PITCH); if (STB.t > 2.7) stbSt('circle'); break;
       case 'dying': wantY = (-16 - STB.t * 11) * BWK; raise = -0.2; if (STB.t > 7) { stbEnd(true); return; } break;
@@ -14014,6 +14077,7 @@ window.__pgBoot = () => {
       c.fing.rotation.x += ((-0.05 - open * 0.6) - c.fing.rotation.x) * Math.min(1, dt * 10); });
     C.mouth.forEach((m, i) => { m.rotation.x = Math.sin(t * (STB.st === 'grab' ? 14 : 4) + i * 1.5) * 0.35; });
     C.body.position.y = 7.5 + Math.sin(t * 1.1) * 0.2;
+    bwPose(C, B, STB.st, STB.t, dt);
     C.eyes.forEach(e => { e.material.opacity = STB.st === 'dying' ? Math.max(0, 1 - STB.t / 4) : 0.85 + 0.15 * Math.sin(t * 1.3); });
     if (mv > 0.4 && STB.y > -34 * BWK && Math.random() < 0.3) puff(STB.x + (Math.random() - 0.5) * 60 * BWK, 1, STB.z + (Math.random() - 0.5) * 60 * BWK, { color: 0xffffff, size: 12, life: 1.2, grow: 2, vy: 4, op: 0.6 });
     // its name and how hurt it is
@@ -16955,7 +17019,10 @@ window.__pgBoot = () => {
       MP.room.on('wanted', m => { const d = m.data; if (m.peer !== 'server' || !d || !(d.gold > 0)) return; toast(`☠ Ye sank ${String(d.name || 'a captain').replace(/[<>&]/g, '')}'s ship! There's now a bounty of ${Math.floor(d.gold).toLocaleString()} gold on yer head.`); });
       window.__mpRetag = () => { for (const p of MP.peers.values()) { if (!p.tag || !p.name) continue; const b = BNT.players.find(e => e[0] === p.name), lg = p.tgt && p.tgt.lg > 0 ? `★${p.tgt.lg | 0} ` : ''; p.tag.textContent = lg + p.name + (b ? `  ☠ WANTED ${b[1].toLocaleString()}g` : ''); p.tag.style.color = b ? '#ffb0a0' : ''; } };
       MP.room.on('raidwave', m => { const d = m.data; if (m.peer !== 'server' || !d || !(d.w > 1)) return; toast(`More Blackwater sails on the horizon! Wave ${d.w}: ${d.n} more ships.`); });
-      MP.room.on('bwhit', m => { const d = m.data; if (m.peer !== 'server' || !d || d.to !== MP.me) return; try { bwHitMe(Math.min(40, +d.dmg || 0), d.sw === 1); } catch (e) {} });
+      MP.room.on('bwhit', m => { const d = m.data; if (m.peer !== 'server' || !d || d.to !== MP.me) return; try { bwHitMe(Math.min(70, +d.dmg || 0), d.sw === 1, d.w ? 'wave' : d.v ? 'spike' : d.b ? 'bile' : d.e ? 'erupt' : ''); } catch (e) {} });
+      MP.room.on('bwslam', m => { if (m.peer !== 'server' || !m.data) return; try { bwFxWave(m.data.x, m.data.z); } catch (e) {} });
+      MP.room.on('bwvolley', m => { const d = m.data; if (m.peer !== 'server' || !d || !Array.isArray(d.pts)) return; try { bwFxVolley(d.fx, d.fz, d.pts, +d.T || 2.2); } catch (e) {} });
+      MP.room.on('bwerupt', m => { if (m.peer !== 'server' || !m.data) return; try { bwFxErupt(m.data.x, m.data.z); } catch (e) {} });
       MP.room.on('bwdead', m => { const d = m.data; if (m.peer !== 'server' || !d) return;
         if (d.by === MP.me) { addGold(5000, 'Ye slew the Blackwater Beast!'); addMat('gem', 3); addMat('pearl', 5); try { SFX.fanfare(); } catch (e) {} }
         else toast(`${(MP.peers.get(d.by)?.name || 'A captain')} has slain the Blackwater Beast!`); });
@@ -18111,7 +18178,7 @@ window.__pgBoot = () => {
     updateSeaBeast(dt, t);
     try { updateStoryBeast(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     try { updateMeg(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
-    try { updateBossBar(); } catch (e) { if (tickErrs++ < 8) console.error(e); }
+    try { updateBossBar(); updateBwFx(dt); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     updateEnvironment(dt);
     try { updateTut(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }   // the opening: its cutscenes take the camera
     try { applyAbyss(dt); } catch (e) { console.error(e); }

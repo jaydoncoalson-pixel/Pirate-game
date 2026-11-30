@@ -17,7 +17,7 @@ function mistSpot() {
 }
 const KST = ['roam', 'hunt', 'engaged', 'drown', 'leaving', 'dying', 'dead'];
 const SST = ['roam', 'hunt', 'circle', 'strike', 'escort', 'dying', 'gone', 'bow'];
-const BWST = ['caged', 'rise', 'hunt', 'attack', 'return', 'dying', 'dead'];
+const BWST = ['caged', 'rise', 'hunt', 'attack', 'return', 'dying', 'dead', 'slam', 'volley', 'bile'];
 const MST = ['patrol', 'stalk', 'charge', 'bite', 'dive', 'breachIn', 'breach', 'stun', 'dying', 'dead'];
 const MEG_HP = 7000, MEG_R = 2400;   // the Megalodon: one for everyone, the same strength whatever ship ye sail
 
@@ -300,6 +300,37 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
     if (BW.detour) { BW.detour.t -= dt; if (BW.detour.t <= 0 || Math.hypot(BW.detour.x - BW.x, BW.detour.z - BW.z) < 80) BW.detour = null; else { bwMove(BW.detour.x, BW.detour.z, Math.max(sp, 60), dt); return; } }
     bwMove(gx, gz, sp, dt);
   }
+  // -- the Beast's special attacks --
+  function bwTargets(players) { const out = []; for (const [id, q] of players) { if (!q.p) continue; if (q.p.sh && q.p.sh.a === 1 && typeof q.p.sh.x === 'number') out.push({ id, x: q.p.sh.x, z: q.p.sh.z, sw: 0 }); else if ((q.p.swm === 1 || q.p.wwk === 1 || q.p.rid >= 1) && typeof q.p.x === 'number') out.push({ id, x: q.p.x, z: q.p.z, sw: 1 }); } return out; }
+  function bwSpecial(dt, players, rage) {
+    const S = BW.sk || {}, tg = bwTargets(players), prey = tg.find(p => p.id === S.prey);
+    if (prey) BW.h += angDiff(BW.h, Math.atan2(prey.x - BW.x, prey.z - BW.z)) * Math.min(1, dt * (BW.st === 'bile' ? 1.4 : 2.5));
+    BW.sp *= Math.max(0, 1 - dt * 2);
+    if (BW.st === 'slam') {   // it rears up (1.6 s) and brings both claws down: a ring of water rolls out
+      if (!S.done && BW.t > 1.6) { S.done = true; BW.wave = { x: BW.x, z: BW.z, r: 0, hit: new Set() }; broadcast('bwslam', { x: Math.round(BW.x), z: Math.round(BW.z) }); }
+      if (BW.t > 2.8) { BW.st = 'hunt'; BW.t = 0; }
+    } else if (BW.st === 'volley') {   // a flick of the claws (1 s): a spray of shell spikes arcing toward her
+      if (!S.done && BW.t > 1.0) { S.done = true; const c = prey || { x: BW.x + Math.sin(BW.h) * 400, z: BW.z + Math.cos(BW.h) * 400 }, T = 2.2, n = rage ? 11 : 8, pts = [];
+        for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * (rage ? 55 : 70); pts.push([Math.round(c.x + Math.cos(a) * r), Math.round(c.z + Math.sin(a) * r)]); }
+        BW.spikes = { at: Date.now() + T * 1000, pts, dmg: rage ? 16 : 13 }; broadcast('bwvolley', { fx: Math.round(BW.x), fz: Math.round(BW.z), pts, T }); }
+      if (BW.t > 1.6) { BW.st = 'hunt'; BW.t = 0; }
+    } else if (BW.st === 'bile') {   // a scalding black jet from its mouth, swept across whatever's in front of it
+      if ((S.tick -= dt) <= 0) { S.tick = 0.5;
+        const hx = BW.x + Math.sin(BW.h) * 120, hz = BW.z + Math.cos(BW.h) * 120;
+        for (const p of tg) { const dx = p.x - hx, dz = p.z - hz, d = Math.hypot(dx, dz), off = Math.abs(angDiff(BW.h, Math.atan2(dx, dz)));
+          if (BW.t > 0.6 && d < 380 && (off < 0.42 || d < 40)) sendTo(p.id, 'bwhit', { to: p.id, dmg: rage ? 9 : 7, sw: p.sw, b: 1 }); } }
+      if (BW.t > 3.6) { BW.st = 'hunt'; BW.t = 0; }
+    }
+  }
+  function bwWaveStep(dt, players, rage) {   // the slam's wave rolls out at 140 m/s to 560 m, striking each ship once as it passes
+    const w = BW.wave; w.r += 140 * dt;
+    for (const p of bwTargets(players)) { if (w.hit.has(p.id)) continue; const d = Math.hypot(p.x - w.x, p.z - w.z); if (Math.abs(d - w.r) < 35) { w.hit.add(p.id); sendTo(p.id, 'bwhit', { to: p.id, dmg: Math.max(8, Math.round(34 * (1 - d / 640) * (rage ? 1.25 : 1))), sw: p.sw, w: 1 }); } }
+    if (w.r > 560) BW.wave = null;
+  }
+  function bwSpikeStep(players) {   // the spikes land: anyone within ~26 m of one is struck (a few at most)
+    const sp = BW.spikes; if (Date.now() < sp.at) return; BW.spikes = null;
+    for (const p of bwTargets(players)) { const n = Math.min(3, sp.pts.filter(([x, z]) => Math.hypot(p.x - x, p.z - z) < 26).length); if (n) sendTo(p.id, 'bwhit', { to: p.id, dmg: sp.dmg * n, sw: p.sw, v: 1 }); }
+  }
   function updateBeast(dt, players) {
     BW.t += dt; BW.pk += dt;
     if (BW.st === 'caged' || BW.st === 'dead') return;
@@ -314,6 +345,11 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
       if (BW.t > 90 || Math.hypot(BW.wp.x - BW.x, BW.wp.z - BW.z) < 120) { BW.st = 'caged'; BW.t = 0; BW.wp = null; }
       return;
     }
+    const rage = BW.hp < BW.max * 0.5;
+    BW.skT = (BW.skT === undefined ? 6 : BW.skT) - dt;
+    if (BW.wave) bwWaveStep(dt, players, rage);
+    if (BW.spikes) bwSpikeStep(players);
+    if (BW.st === 'slam' || BW.st === 'volley' || BW.st === 'bile') { bwSpecial(dt, players, rage); return; }
     const ships = [];
     for (const [id, q] of players) if (q.p && q.p.sh && q.p.sh.a === 1 && typeof q.p.sh.x === 'number') ships.push({ id, x: q.p.sh.x, z: q.p.sh.z });
       else if (q.p && (q.p.swm === 1 || q.p.wwk === 1 || q.p.rid >= 1) && typeof q.p.x === 'number') ships.push({ id, x: q.p.x, z: q.p.z, swim: true });   // and anyone swimming, or running on the water
@@ -325,11 +361,24 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
         bwGo(BW.wp.x, BW.wp.z, 28, dt); return;
       }
       const d = Math.hypot(prey.x - BW.x, prey.z - BW.z);
+      // its special attacks: a slam that sends a wave out, a volley of spikes from range, a jet of bile up close
+      if (!BW.deep && BW.skT <= 0 && d < 950) {
+        const pick = d < 300 ? (Math.random() < 0.5 ? 'bile' : 'slam') : d < 480 ? (Math.random() < 0.55 ? 'slam' : 'volley') : 'volley';
+        BW.st = pick; BW.t = 0; BW.sk = { prey: prey.id, done: false, tick: 0 }; BW.skT = rage ? 6 + Math.random() * 3 : 10 + Math.random() * 5; return;
+      }
       if (BW.cd > 0) {   // it has let her go for a moment: it circles her, out of reach, before it comes again
         BW.cd -= dt; BW.orb += dt * 0.35; const ox = prey.x + Math.sin(BW.orb) * 560, oz = prey.z + Math.cos(BW.orb) * 560; bwGo(ox, oz, 55, dt); return;
       }
       // far off, it sinks out of sight and races straight for her through the deep, under reefs and round islands alike;
       // it only surfaces again in open water near her
+      if (BW.deep && d <= 900 && BW.eru === undefined) BW.eru = Math.random() < (rage ? 0.75 : 0.55);   // decide once: surface beside her, or burst up under her
+      if (BW.deep && BW.eru && d <= 900) {
+        const a = Math.atan2(prey.x - BW.x, prey.z - BW.z); BW.h += angDiff(BW.h, a) * Math.min(1, dt * 3); BW.sp = 120; BW.x += Math.sin(BW.h) * 120 * dt; BW.z += Math.cos(BW.h) * 120 * dt;
+        if (Math.hypot(prey.x - BW.x, prey.z - BW.z) < 50) { BW.deep = false; BW.eru = undefined; broadcast('bwerupt', { x: Math.round(prey.x), z: Math.round(prey.z), to: prey.id });
+          sendTo(prey.id, 'bwhit', { to: prey.id, dmg: rage ? 62 : 50, sw: prey.swim ? 1 : 0, e: 1 }); BW.x = prey.x - Math.sin(BW.h) * 100; BW.z = prey.z - Math.cos(BW.h) * 100; BW.st = 'attack'; BW.t = 0; BW.atkT = 1.6; BW.grip = 0; }
+        return;
+      }
+      if (d > 900) BW.eru = undefined;
       if (d > 900 || (BW.deep && !bwSea(BW.x, BW.z))) { BW.deep = true; BW.detour = null; const a = Math.atan2(prey.x - BW.x, prey.z - BW.z); BW.h += angDiff(BW.h, a) * Math.min(1, dt * 2); BW.sp += (130 - BW.sp) * Math.min(1, dt); BW.x += Math.sin(BW.h) * BW.sp * dt; BW.z += Math.cos(BW.h) * BW.sp * dt; return; }
       BW.deep = false;
       bwGo(prey.x, prey.z, d > 600 ? 72 : 54, dt);
