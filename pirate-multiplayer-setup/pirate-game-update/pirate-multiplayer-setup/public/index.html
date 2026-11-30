@@ -14048,14 +14048,10 @@ window.__pgBoot = () => {
         stroke(D, pts, px * 0.7, 'rgba(70,58,58,1)', px * 0.4); };    // the groove down the middle
       for (const sd of [-1, 1]) {
         const o = sd > 0 ? 0 : 1.6;
-        // spread over the whole hide, different on each side
-        for (let k = 0; k < 4; k++) scar(sd, 0.5 - o * 2 + k * 1.7, 4.2 - k * 0.75, -7 - o * 2 + k * 1.7, 0.2 - k * 0.75, 0.15);   // a rake of four parallel gouges behind the gills, from another monster's claws
-        scar(sd, 12 - o, -3.6, 2 + o, -2.9, 0.19);              // a long slash low along the belly, under the gills
-        scar(sd, -8 + o, 3.8, -12.6, 1.2, 0.13);                // one near the tail
-        scar(sd, 7, 5.2, 2.5 - o, 5.0, 0.1);                    // a nick high on the back
-        scar(sd, 12.6, 3.2 - o, 10.6, 1.4, 0.1);                // a short one behind the eye
-        if (sd > 0) { scar(sd, -1.5, 5.4, -6.5, 4.6, 0.14); scar(sd, -4, -4.2, -10, -3.2, 0.12); }   // across the back; under the belly
-        else { scar(sd, 4.5, 2.2, -0.5, 3.6, 0.12); scar(sd, -9.5, -2.6, -12, 0.2, 0.1); }
+        // just a few, different on each side
+        if (sd > 0) for (let k = 0; k < 3; k++) scar(sd, 0.5 + k * 1.7, 4.2 - k * 0.75, -7 + k * 1.7, 0.2 - k * 0.75, 0.15);   // a rake of three parallel gouges behind the gills, from another monster's claws (right side only)
+        if (sd < 0) scar(sd, 12, -3.6, 3.6, -2.9, 0.19);        // a long slash low along the belly, under the gills (left side)
+        if (sd > 0) scar(sd, -8, 3.8, -12.6, 1.2, 0.13);        // one near the tail
         // the gills: five curved slits cut into the hide, a dark gap with a pale lip behind it
         for (let k = 0; k < 5; k++) { const z = 9.6 - k * 1.3, h = 2.6 - k * 0.15, pts = [];
           for (let i = 0; i <= 12; i++) { const t = i / 12, y = h - t * (h + 2.9 - k * 0.1); pts.push(uvOf(sd, z - Math.sin(t * Math.PI) * 0.45, y)); }
