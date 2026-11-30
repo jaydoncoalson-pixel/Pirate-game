@@ -443,24 +443,94 @@ window.__pgBoot = () => {
   const SKY_HORIZON = new THREE.Color(0xcfe6f2);
 
   // ---------- Sky dome ----------
+  // One shader paints the whole sky: the gradient, the sun and its glow, sunrise and sunset light along the horizon,
+  // a layer of drifting clouds (lit from the sun's side, silver at the edges, dark and heavy in storms), stars that
+  // twinkle and hide behind the clouds, a faint band of the galaxy, the moon, sheet lightning inside the clouds,
+  // and a rainbow after the rain.
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(11000, 32, 16),
+    new THREE.SphereGeometry(11000, 48, 24),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
-      uniforms: { top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, sunDir: { value: SUN_DIR }, moonDir: { value: MOON_DIR }, sunK: { value: 1 }, nightK: { value: 0 } },
+      uniforms: { top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, sunDir: { value: SUN_DIR }, moonDir: { value: MOON_DIR }, sunK: { value: 1 }, nightK: { value: 0 },
+        time: { value: 0 }, cover: { value: 0.25 }, wind: { value: 0.004 }, cLit: { value: new THREE.Color(1, 1, 1) }, cShade: { value: new THREE.Color(0.6, 0.66, 0.75) },
+        sunCol: { value: new THREE.Color(1, 0.9, 0.75) }, flash: { value: 0 }, sheet: { value: 0 }, flashDir: { value: new THREE.Vector3(0, 1, 0) }, starK: { value: 0 }, rainbow: { value: 0 }, glowK: { value: 1 } },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragmentShader: `
-        uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 moonDir; uniform float sunK; uniform float nightK; varying vec3 vDir;
+        uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 moonDir; uniform float sunK; uniform float nightK;
+        uniform float time; uniform float cover; uniform float wind; uniform vec3 cLit; uniform vec3 cShade; uniform vec3 sunCol;
+        uniform float flash; uniform float sheet; uniform vec3 flashDir; uniform float starK; uniform float rainbow; uniform float glowK;
+        varying vec3 vDir;
+        float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float h31(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+        float fbm(vec2 p){ float a = 0.5, s = 0.0; mat2 m = mat2(1.6, 1.2, -1.2, 1.6); for (int i = 0; i < 5; i++) { s += a * vn(p); p = m * p; a *= 0.5; } return s; }
         void main(){
           vec3 d = normalize(vDir);
           float h = max(d.y, 0.0);
-          vec3 col = mix(horizon, top, pow(h, 0.55));
+          vec3 col = mix(horizon, top, pow(h, 0.5));
+          col = mix(col, horizon * 1.05, exp(-h * 30.0) * 0.45);          // a bright haze right along the horizon
           if (d.y < 0.0) col = horizon;
           float s = max(dot(d, sunDir), 0.0);
-          col += vec3(1.0,0.85,0.6) * pow(s, 8.0) * 0.35 * sunK;
-          col += vec3(1.0,0.95,0.85) * smoothstep(0.9975, 0.999, s) * sunK;
+          // sunrise and sunset: warm light pooled along the horizon on the sun's side, a little pink above it
+          float low = 1.0 - smoothstep(-0.08, 0.34, sunDir.y), up = smoothstep(-0.22, -0.02, sunDir.y);
+          vec2 dz = normalize(d.xz + 1e-4), sz = normalize(sunDir.xz + 1e-4);
+          float az = dot(dz, sz) * 0.5 + 0.5;
+          col += vec3(1.0, 0.42, 0.14) * low * up * pow(az, 3.0) * exp(-h * 7.0) * 0.75 * glowK;
+          col += vec3(0.95, 0.45, 0.55) * low * up * pow(az, 1.5) * exp(-h * 3.0) * 0.12 * glowK;
+          // the sun: a wide soft glow, a tight bright glare, and the disc
+          col += sunCol * (pow(s, 6.0) * 0.22 + pow(s, 60.0) * 0.55) * sunK;
+          col += vec3(1.0, 0.96, 0.88) * smoothstep(0.99875, 0.99925, s) * sunK * 1.6;
+          // night: stars (denser in the galaxy band) that twinkle, and the band's faint glow
+          vec3 gAx = normalize(vec3(0.35, 0.55, -0.76));
+          float band = exp(-pow(dot(d, gAx), 2.0) * 24.0);
+          float horizonFade = smoothstep(0.0, 0.12, d.y);
+          vec3 night = vec3(0.0);
+          if (starK > 0.001) {
+            vec3 q = d * 170.0, ci = floor(q); float r = h31(ci);
+            float thr = 0.987 - 0.014 * band;
+            if (r > thr) {
+              vec3 c = ci + 0.5 + (vec3(h31(ci + 1.3), h31(ci + 2.7), h31(ci + 5.1)) - 0.5) * 0.5;
+              float st = smoothstep(0.42, 0.0, length(q - c)) * (0.35 + 0.65 * (r - thr) / (1.0 - thr));
+              st *= 0.65 + 0.35 * sin(time * (2.0 + 4.0 * h31(ci + 9.1)) + r * 80.0);
+              vec3 tint = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.9, 0.75), h31(ci + 3.3));
+              night += tint * st * 2.4;
+            }
+            night += vec3(0.32, 0.36, 0.5) * band * (0.2 + 0.8 * fbm(d.xz * 9.0 + d.y * 4.0)) * 0.42;
+            night *= starK * horizonFade;
+          }
+          // the moon: a pale disc, mottled, with a cold halo
           float m = max(dot(d, moonDir), 0.0);
-          col += vec3(0.88,0.92,1.0) * smoothstep(0.9990, 0.9994, m) * nightK + vec3(0.35,0.45,0.7) * pow(m, 40.0) * 0.3 * nightK;
+          float disc = smoothstep(0.99905, 0.99935, m);
+          vec3 moon = vec3(0.92, 0.94, 1.0) * disc * (0.8 + 0.2 * vn(d.xy * 1500.0 + d.z * 700.0)) * 1.2 + vec3(0.35, 0.45, 0.7) * pow(m, 60.0) * 0.35;
+          col += moon * nightK;
+          // clouds: a layer overhead, seen in perspective so they crowd together toward the horizon
+          float alpha = 0.0;
+          if (d.y > 0.0 && cover > 0.01) {
+            vec2 p = d.xz / (d.y + 0.07) * 0.36 + vec2(1.0, 0.35) * time * wind;
+            vec2 w = vec2(fbm(p * 0.6 + 3.1), fbm(p * 0.6 + 7.7));
+            float n = fbm(p + (w - 0.5) * 0.9);   // warped, so they billow instead of streaking
+            float t0 = mix(0.66, 0.24, cover);
+            float dens = smoothstep(t0, t0 + 0.17, n);
+            float n2 = fbm(p + (w - 0.5) * 0.9 + sz * 0.1);
+            float lit = clamp(0.55 + (n - n2) * 6.0 - (n - t0) * 0.9, 0.0, 1.0);   // the sun's side bright, the thick middles shadowed
+            vec3 cc = mix(cShade, cLit, lit * (1.0 - 0.6 * smoothstep(0.6, 1.0, cover)));
+            cc += sunCol * pow(s, 5.0) * (1.0 - dens) * 1.3 * sunK;                       // silver linings toward the sun
+            cc += sunCol * low * up * pow(az, 4.0) * 0.45 * glowK * (1.0 - 0.6 * dens);      // the undersides catch the sunset
+            cc += vec3(0.82, 0.86, 1.0) * (flash * 0.55 + sheet * 1.6 * pow(max(dot(d, flashDir), 0.0), 14.0) * dens);
+            cc = mix(cc, horizon, exp(-d.y * 9.0) * 0.65);
+            alpha = dens * smoothstep(0.0, 0.09, d.y) * (0.75 + 0.25 * cover);
+            col = mix(col + night * (1.0 - alpha), cc, alpha);
+          } else col += night;
+          // a rainbow opposite the sun after the rain
+          if (rainbow > 0.001 && d.y > 0.0) {
+            float deg = degrees(acos(clamp(dot(d, -sunDir), -1.0, 1.0)));
+            float t = (deg - 40.4) / 2.2;
+            if (t > 0.0 && t < 1.0) {
+              vec3 rb = clamp(abs(mod((1.0 - t) * 4.2 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+              col += rb * sin(t * 3.14159) * rainbow * 0.24 * smoothstep(0.0, 0.08, d.y) * (1.0 - 0.7 * alpha);
+            }
+          }
           gl_FragColor = vec4(col, 1.0);
         }`
     })
@@ -479,8 +549,8 @@ window.__pgBoot = () => {
     }
     return new THREE.CanvasTexture(c);
   })();
-  const clouds = new THREE.Group();
-  for (let i = 0; i < 40; i++) {
+  const clouds = new THREE.Group();   // (the clouds are painted by the sky shader now; this group stays for code that moves it)
+  for (let i = 0; i < 0; i++) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, opacity: 0.85, fog: false }));
     const a = Math.random() * Math.PI * 2, r = 3000 + Math.random() * 6000;
     m.position.set(Math.cos(a) * r, 500 + Math.random() * 1000, Math.sin(a) * r);
@@ -11103,16 +11173,33 @@ window.__pgBoot = () => {
   // rain
   const RAIN_N = 2600, rainPos = new Float32Array(RAIN_N * 6), rainGeo = new THREE.BufferGeometry();
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
-  const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xaab8c8, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xd0dae6, transparent: true, opacity: 0, depthWrite: false, fog: false }));
   rain.frustumCulled = false; rain.visible = false; scene.add(rain);
-  const WIND = 9;
+  let WIND = 9;
   function seedDrop(i, anyY) {
     const c = camera.position, x = c.x + (Math.random() - 0.5) * 90, z = c.z + (Math.random() - 0.5) * 90, y = c.y + (anyY ? (Math.random() - 0.5) * 60 : 28 + Math.random() * 10), o = i * 6;
     rainPos[o] = x; rainPos[o + 1] = y; rainPos[o + 2] = z; rainPos[o + 3] = x - WIND * 0.025; rainPos[o + 4] = y + 1.4; rainPos[o + 5] = z;
   }
   for (let i = 0; i < RAIN_N; i++) seedDrop(i, true);
+  // raindrops splashing on the sea around ye
+  const SPL_N = 500, splPos = new Float32Array(SPL_N * 3), splLife = new Float32Array(SPL_N), splGeo = new THREE.BufferGeometry();
+  splGeo.setAttribute('position', new THREE.BufferAttribute(splPos, 3));
+  const splashes = new THREE.Points(splGeo, new THREE.PointsMaterial({ color: 0xe8f0f8, size: 0.22, transparent: true, opacity: 0, depthWrite: false }));
+  splashes.frustumCulled = false; splashes.visible = false; scene.add(splashes);
   function updateRain(dt, amount) {
-    rain.material.opacity = 0.38 * amount; rain.visible = amount > 0.03 && !inInterior;
+    rain.material.opacity = Math.min(0.52, 0.45 * amount + 0.1); rain.visible = amount > 0.03 && !inInterior;
+    splashes.visible = rain.visible && camera.position.y < 80; splashes.material.opacity = Math.min(0.85, amount * 1.1);
+    if (splashes.visible) {
+      const c = camera.position, wt = oceanMat.uniforms.time.value, n = Math.floor(SPL_N * Math.min(1, amount));
+      for (let i = 0; i < SPL_N; i++) { const o = i * 3; splLife[i] -= dt;
+        if (i >= n) { splPos[o + 1] = -9999; continue; }
+        if (splLife[i] <= 0) { const x = c.x + (Math.random() - 0.5) * 70, z = c.z + (Math.random() - 0.5) * 70; splLife[i] = 0.12 + Math.random() * 0.2;
+          if (ship && (sailing || onShip) && Math.hypot(x - ship.x, z - ship.z) < ship.T.L * 0.45) { splPos[o + 1] = -9999; continue; }   // not through the deck
+          splPos[o] = x; splPos[o + 2] = z; splPos[o + 1] = waveHeight(x, z, wt) + 0.05; }
+        else splPos[o + 1] += dt * 1.5;   // a little upward spray
+      }
+      splGeo.attributes.position.needsUpdate = true;
+    }
     if (!rain.visible) return;
     const c = camera.position, n = Math.floor(RAIN_N * Math.min(1, amount * 1.2));
     for (let i = 0; i < RAIN_N; i++) {
@@ -11186,6 +11273,7 @@ window.__pgBoot = () => {
   }
   function envOverridden() { const n = window.__mpEnv && window.__mpEnv(); return n ? !!(n.ot || n.ow) : (timeOff !== 0 || !!wxLock); }
 
+  const SKYFX = { sheet: 0, wet: 0, bow: 0 };
   function updateEnvironment(dt) {
     const net = window.__mpEnv ? window.__mpEnv() : null;
     if (net) {
@@ -11218,7 +11306,9 @@ window.__pgBoot = () => {
     SUN_DIR.set(Math.cos(ph), Math.sin(ph) * 0.88, Math.sin(ph) * 0.42 + 0.12).normalize();
     MOON_DIR.set(-SUN_DIR.x, -SUN_DIR.y, -SUN_DIR.z + 0.25).normalize();
     const e = SUN_DIR.y, day = sstep(-0.12, 0.22, e), night = 1 - day;
-    if (Wx.storm > 0.5 && !inInterior && Math.random() < dt * 0.22) strike();
+    if (Wx.storm > 0.5 && !inInterior && Math.random() < dt * 0.16) { const a = Math.random() * 6.28, dd = 700 + Math.random() * 1600; strikeAt(camera.position.x + Math.cos(a) * dd, camera.position.z + Math.sin(a) * dd); }
+    if (Wx.storm > 0.3 && !inInterior && Math.random() < dt * 0.6 * Wx.storm) { const a = Math.random() * 6.28; skyU.flashDir.value.set(Math.cos(a), 0.25 + Math.random() * 0.5, Math.sin(a)).normalize(); SKYFX.sheet = 0.6 + Math.random() * 0.6; if (Math.random() < 0.5) setTimeout(() => { SKYFX.sheet = Math.max(SKYFX.sheet, 0.7); }, 90 + Math.random() * 120); }
+    SKYFX.sheet = Math.max(0, SKYFX.sheet - dt * 5);
     flashT = Math.max(0, flashT - dt); updateBolts(dt);
     const flash = flashT > 0 ? Math.min(1, flashT / 0.08) : 0; bolt.visible = flashT > 0.06;
     // sky colours: time of day, then greyed by cloud and fog, then lightning
@@ -11254,8 +11344,8 @@ window.__pgBoot = () => {
       }
       updateMist(dt, mf, day);
     }
-    skyU.sunK.value = (1 - 0.9 * Wx.cloud) * (1 - Wx.fog * 0.8) * (1 - (0.92 - 0.5 * (MIST.part || 0)) * (MIST.f || 0));
-    skyU.nightK.value = night * (1 - 0.9 * Wx.cloud) * (1 - Wx.fog * 0.8) * (1 - 0.9 * (MIST.f || 0));
+    skyU.sunK.value = (1 - 0.3 * Wx.cloud) * (1 - Wx.fog * 0.8) * (1 - (0.92 - 0.5 * (MIST.part || 0)) * (MIST.f || 0));
+    skyU.nightK.value = night * (1 - 0.3 * Wx.cloud) * (1 - Wx.fog * 0.8) * (1 - 0.9 * (MIST.f || 0));
     // sunlight by day, moonlight by night
     const sunUp = sstep(-0.06, 0.12, e), moonUp = sstep(-0.02, -0.18, e);
     if (e > -0.06) {
@@ -11272,7 +11362,25 @@ window.__pgBoot = () => {
     waveUniform.forEach((w, i) => { w.z = BASE_STEEP[i] * Math.max(0.3, 1 + (Wx.wave - 1) * w.w / 40); });   // storms build the long swells most
     oceanMat.uniforms.seaState.value = Math.max(0, Math.min(1, (Wx.wave - 1) / 0.35));
     // stars, clouds, rain, lighthouse
-    stars.material.opacity = night * (1 - Wx.cloud) * (1 - Wx.fog) * (1 - (MIST.f || 0)); stars.visible = stars.material.opacity > 0.01; stars.position.copy(camera.position);
+    stars.visible = false;   // the sky shader draws the stars now, behind the clouds
+    { // the sky shader: clouds, stars, sunset glow, lightning, rainbow
+      skyU.time.value += dt; skyU.starK.value = sstep(0.35, 0.9, night) * (1 - Wx.fog * 0.9) * (1 - (MIST.f || 0));
+      skyU.cover.value = Math.min(1, 0.3 + 0.7 * Wx.cloud + 0.1 * Wx.storm); skyU.wind.value = 0.004 + 0.012 * Wx.storm + 0.004 * Wx.rain;
+      skyU.glowK.value = (1 - 0.75 * Wx.cloud) * (1 - Wx.fog * 0.8);
+      skyU.sunCol.value.setHex(0xff8a40).lerp(cTmp.setHex(0xfff0d8), sstep(0.02, 0.35, e));
+      const stormy = Math.min(1, Math.max(0, Wx.cloud - 0.55) / 0.45 * 0.7 + Wx.storm * 0.5 + Wx.rain * 0.2);
+      // sunlit cloud tops: white by day, gold-pink at dawn and dusk, silver-blue in moonlight; shadows: blue-grey, slate in storms
+      cTmp.setHex(0xffffff).lerp(cTmp2.setHex(0xffc49a), sstep(0.3, 0.02, e) * day);
+      skyU.cLit.value.copy(cTmp).multiplyScalar(0.18 + 0.82 * day).lerp(cTmp2.setHex(0x7a8094).multiplyScalar(0.25 + 0.6 * day), stormy * 0.85);
+      skyU.cShade.value.setHex(0x8e9aae).lerp(cTmp2.setHex(0xa07a8a), sstep(0.3, 0.02, e) * day * 0.6).multiplyScalar(0.1 + 0.8 * day).lerp(cTmp2.setHex(0x2c3038).multiplyScalar(0.25 + 0.75 * day), stormy);
+      if (night > 0.5) { skyU.cLit.value.lerp(cTmp2.setHex(0x3a4560), 0.5 * (1 - stormy)); skyU.cShade.value.lerp(cTmp2.setHex(0x10141e), 0.6); }
+      skyU.flash.value = flash; skyU.sheet.value = SKYFX.sheet;
+      // a rainbow: when the rain stops and the sun comes out behind ye
+      if (Wx.rain > 0.3) SKYFX.wet = 1; else SKYFX.wet = Math.max(0, SKYFX.wet - dt / 150);
+      const bowWant = SKYFX.wet > 0 && Wx.rain < 0.2 && e > 0.04 && e < 0.7 ? Math.min(1, SKYFX.wet * 2) * sstep(0.2, 0.05, Wx.rain) * (1 - Wx.fog) : 0;
+      SKYFX.bow += (bowWant - SKYFX.bow) * Math.min(1, dt * 0.3); skyU.rainbow.value = SKYFX.bow * (1 - (MIST.f || 0));
+      WIND = 9 + 26 * Wx.storm + 6 * Wx.rain;   // rain drives sideways in a storm
+    }
     cCloud.setHex(0xffffff).lerp(cTmp.setHex(0x5e646c), Math.min(1, Math.max(0, Wx.cloud - 0.3) / 0.7 * 0.75 + Wx.storm * 0.25)).lerp(cTmp2.copy(cHor), 0.2 + 0.25 * night).multiplyScalar(0.22 + 0.78 * day);
     for (const c of clouds.children) { c.material.color.copy(cCloud); c.material.opacity = 0.45 + 0.5 * Wx.cloud; }
     updateRain(dt, Wx.rain);
