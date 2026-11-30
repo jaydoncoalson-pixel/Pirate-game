@@ -4686,6 +4686,22 @@ window.__pgBoot = () => {
       for (const [x, y, z, r] of spots) { const bn = makeBanana(1); bn.scale.setScalar(1.6); bn.position.set(x, 0.06 + y, z); bn.rotation.set(Math.PI / 2 + (r % 0.4) - 0.2, r, 0); bn.rotation.order = 'YXZ'; bn.rotation.y = r; bn.rotation.x = Math.PI / 2; heap.add(bn); } }
     const crate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), lam2(0x9a7040)); crate.position.set(1.4, dy + 0.35, -2.2); crate.rotation.y = 0.3; R.add(crate);
     for (let k = 0; k < 6; k++) { const bn = makeBanana(1); bn.scale.setScalar(1.6); bn.position.set(1.4 + (k % 3 - 1) * 0.2, dy + 0.75 + Math.floor(k / 3) * 0.06, -2.2 + (Math.floor(k / 3) - 0.5) * 0.15); bn.rotation.order = 'YXZ'; bn.rotation.set(Math.PI / 2, 0.3 + k * 0.5, 0); R.add(bn); }
+    // one great cannon on a swivel at the bow: bronze, banded, on a heavy oak mount
+    { const sw = new THREE.Group(); sw.position.set(0.9, dy, 2.6); R.add(sw); m.raftGun = sw;
+      const oak = lam2(0x5a3a1e), bronze = new THREE.MeshLambertMaterial({ color: 0x9a7438, emissive: 0x1a1206 }), dark = lam2(0x2a2218);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.35, 12), oak); base.position.y = 0.17; sw.add(base);
+      const yoke = new THREE.Group(); yoke.position.y = 0.35; sw.add(yoke);
+      [-1, 1].forEach(e => { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.75, 0.7), oak); ch.position.set(e * 0.5, 0.37, 0); yoke.add(ch); });
+      const tilt = new THREE.Group(); tilt.position.y = 0.62; tilt.rotation.x = -0.08; yoke.add(tilt); m.raftTilt = tilt;
+      const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.4, 2.6, 18), bronze); brl.rotation.x = Math.PI / 2; brl.position.z = 0.55; tilt.add(brl);
+      const breech = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 10), bronze); breech.position.z = -0.75; tilt.add(breech);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), bronze); knob.position.z = -1.2; tilt.add(knob);
+      for (const z of [-0.45, 0.2, 0.9, 1.65]) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.3 + (0.6 - z) * 0.045, 0.045, 6, 18), bronze); band.position.z = z; tilt.add(band); }
+      const muz = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.08, 8, 18), bronze); muz.position.z = 1.85; tilt.add(muz);
+      const bore = new THREE.Mesh(new THREE.CircleGeometry(0.22, 14), dark); bore.position.z = 1.86; tilt.add(bore);
+      const trun = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.0, 8), bronze); trun.rotation.z = Math.PI / 2; tilt.add(trun);
+      const muzzle = new THREE.Object3D(); muzzle.position.z = 2.0; tilt.add(muzzle); m.raftMuzzle = muzzle;
+      for (let k = 0; k < 4; k++) { const ball = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), dark); ball.position.set(-0.4 + (k % 2) * 0.48, dy + 0.24 + (k > 1 ? 0.36 : 0), 3.9 - (k % 2) * 0.1); if (k > 1) ball.position.x += 0.24 - (k - 2) * 0.48 + 0.24; R.add(ball); } }   // a few great balls stacked by it
     // a little banana-yellow pennant on top
     const pen = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.1, 3), lam2(0xf2d43a)); pen.rotation.z = -Math.PI / 2; pen.scale.z = 0.1; pen.position.set(0.55, dy + mh + 0.1, mz); R.add(pen);
   }
@@ -5337,6 +5353,7 @@ window.__pgBoot = () => {
   // build the player's ship: their chosen one, or the sea's wreck while they carry the Sword of the Sea
   { const baseMake = makeShip; makeShip = function (key, st) { const m = baseMake(key, st); if (key === 'revenant') addRevenantAura(m); return m; }; }
   function buildPlayerShip(key) {
+    if (key === 'raft') key = STATE.shipKey && STATE.shipKey !== 'raft' ? STATE.shipKey : 'sloop';
     if (STATE.sword === 'twig') { const m = makeShip('raft'); m.T.speed = 500; return m; }   // Monke sails a raft, whatever ship ye own: speed 500
     const fig = (STATE.shipStyle || {}).fig, wr = isWreck(), gh = !wr && isGhostShip(), m = makeShip(key, wr ? Object.assign({}, WRECK_STYLE, { fig: fig && fig !== 'none' ? fig : 'skull' }) : gh ? Object.assign({}, GHOST_STYLE, { fig }) : undefined);   // (the sea and the dead keep yer figurehead)   // the sea claims whichever ship ye sail: a sunken, weed-hung wreck of that very ship
     if (wr) { decorateWreck(m); m.T.speed = SHIP_TYPES.galleon.speed * 3.2 * 2; m.T.turn *= 1.3; }   // (the sea drives every wreck at the same fierce pace)
@@ -11368,6 +11385,28 @@ window.__pgBoot = () => {
     for (let i = 0; i < n; i++) pendingShots.push({ ent, side, enemy, lz: (n > 1 ? -0.3 + 0.55 * i / (n - 1) : 0) * ent.T.L, delay: i * 0.06 + Math.random() * 0.04 });
     ent.roll -= side * 0.05;
   }
+  // Monke's great gun: one huge ball, 1000 damage, fired wherever ye're looking (it locks on to a ship there if there is one)
+  const RAFTGUN = { cd: 0, recoil: 0 };
+  function fireRaftGun() {
+    if (RAFTGUN.cd > 0) { toast(`The great gun's still reloadin'! (${RAFTGUN.cd.toFixed(1)}s)`); return; }
+    RAFTGUN.cd = 2.5; RAFTGUN.recoil = 1;
+    const mw = ship.raftMuzzle.getWorldPosition(new THREE.Vector3()), q = new THREE.Vector3(0, 0, 1).transformDirection(ship.raftMuzzle.matrixWorld);
+    const rx = q.x / (Math.hypot(q.x, q.z) || 1), rz = q.z / (Math.hypot(q.x, q.z) || 1), spd = 170;
+    const m = new THREE.Mesh(ballGeo, ballMat); m.scale.setScalar(2.4); m.position.copy(mw); scene.add(m);
+    const b = { m, vx: rx * spd + Math.sin(ship.heading) * ship.speed, vy: 6, vz: rz * spd + Math.cos(ship.heading) * ship.speed, enemy: false, from: ship, life: 7, dmg: 1000, ammo: null, big: true };
+    const tg = aimTarget(ship, 1, mw.x, mw.z, rx, rz); if (tg) aimShot(b, mw.x, mw.y, mw.z, tg, 0);
+    balls.push(b);
+    try { SFX.cannon({ x: mw.x, z: mw.z }); SFX.cannon({ x: mw.x, z: mw.z }); } catch (e) {}
+    CMB.shake = Math.max(CMB.shake || 0, 0.45); ship.roll -= 0.08; ship.pitch = (ship.pitch || 0) + 0.05;
+    puff(mw.x + rx * 2, mw.y, mw.z + rz * 2, { color: 0xffb04a, size: 7, life: 0.2, grow: 0.8, op: 1 });
+    for (let k = 0; k < 6; k++) puff(mw.x + rx * (3 + k * 1.5), mw.y + k * 0.3, mw.z + rz * (3 + k * 1.5), { color: 0xdedad2, size: 7 + k * 1.5, life: 3.5, grow: 2.4, vx: rx * 4, vy: 1.5, vz: rz * 4, op: 0.8 });
+  }
+  function updateRaftGun(dt) {   // the swivel follows where ye look; the barrel kicks back when it fires
+    RAFTGUN.cd = Math.max(0, RAFTGUN.cd - dt); RAFTGUN.recoil = Math.max(0, RAFTGUN.recoil - dt * 3);
+    if (!ship || !ship.raftGun) return;
+    if (sailing) { const fx = -Math.sin(yaw), fz = -Math.cos(yaw), want = Math.atan2(fx, fz) - ship.heading; let d = want - ship.raftGun.rotation.y; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); ship.raftGun.rotation.y += d * Math.min(1, dt * 6); }
+    ship.raftTilt.position.z = -0.35 * Math.sin(Math.min(1, RAFTGUN.recoil) * Math.PI / 2) * RAFTGUN.recoil;
+  }
   function launchShot(p) {
     const ent = p.ent, T = ent.T, h = ent.heading, c = Math.cos(h), s = Math.sin(h);
     if (ent.sinking || ent.state === 'sinking' || ent.state === 'gone') return;
@@ -11523,6 +11562,7 @@ window.__pgBoot = () => {
   function playerBroadside() {
     if (!sailing || !ship || ship.sinking) return;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), h = ship.heading;
+    if (ship.key === 'raft' && ship.raftGun) { fireRaftGun(); return; }   // Monke's raft: one great gun, wherever ye look
     const side = fx * Math.cos(h) - fz * Math.sin(h) > 0 ? 1 : -1;
     ship.reload = ship.reload || { 1: 0, '-1': 0 };
     if (ship.reload[side] > 0) { toast(`The ${side > 0 ? 'starboard' : 'port'} guns are still reloadin'!`); return; }
@@ -11714,7 +11754,8 @@ window.__pgBoot = () => {
       hullBar.style.display = 'flex'; hullFill.style.width = Math.max(0, ship.hp / ship.maxHp * 100) + '%';
       const r = ship.reload || {};
       const txt = SAIL_LOCK.on && !sailing && (onShip || inInterior) ? 'Sails locked · holding course (take the wheel and press X or S to let go)' : sailing ? (ship.submerged ? `SUBMERGED · depth ${Math.round(Math.abs(ship.diveDepth ?? 22))} · hidden from raiders` : `Port guns ${r[-1] > 0 ? 'reloading' : 'ready'} · starboard ${r[1] > 0 ? 'reloading' : 'ready'}${ammoNow() !== 'ball' ? ` · ${AMMO[ammoNow()]} (K)` : hasMod('chain') || hasMod('fire') ? ' · round shot (K)' : ''}${hasMod('mortar') ? ` · mortar ${MODFX.mortarT > 0 ? Math.ceil(MODFX.mortarT) + 's' : 'ready (L)'}` : ''}${SAIL_LOCK.on ? ' · SAILS LOCKED (X)' : ''}`) : '';
-      if (gunTxt.textContent !== txt) gunTxt.textContent = txt;
+      const raftTxt = sailing && ship.key === 'raft' ? (RAFTGUN.cd > 0 ? `Great gun reloadin' (${RAFTGUN.cd.toFixed(1)}s)` : 'Great gun ready (Space, fires where ye look) · 1000 damage') : null;
+      const txt2 = raftTxt || txt; if (gunTxt.textContent !== txt2) gunTxt.textContent = txt2;
     } else { hullBar.style.display = 'none'; if (gunTxt.textContent) gunTxt.textContent = ''; }
     const op = parseFloat(hurtEl.style.opacity || 0); if (op > 0) hurtEl.style.opacity = Math.max(0, op - dt * 1.5);
     const pl = pistolLabel();
@@ -19175,7 +19216,7 @@ window.__pgBoot = () => {
     updateSeaBeast(dt, t);
     try { updateStoryBeast(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     try { updateMeg(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
-    try { updateBossBar(); updateBwFx(dt); updateShipLife(dt, t); updateEat(dt); updateMonke(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
+    try { updateBossBar(); updateBwFx(dt); updateShipLife(dt, t); updateEat(dt); updateMonke(dt, t); updateRaftGun(dt); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     updateEnvironment(dt);
     try { updateTut(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }   // the opening: its cutscenes take the camera
     try { applyAbyss(dt); } catch (e) { console.error(e); }
