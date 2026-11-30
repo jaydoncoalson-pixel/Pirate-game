@@ -13995,10 +13995,18 @@ window.__pgBoot = () => {
     // flat, triangular, slightly hooked teeth like a great white's, ragged and uneven, standing on red gums,
     // with a second smaller row behind
     let tr = 7; const rnd = () => (tr = (tr * 16807) % 2147483647) / 2147483647;
-    const toothGeo = new THREE.ConeGeometry(1, 1, 3); toothGeo.scale(1, 1, 0.32); toothGeo.translate(0, 0.5, 0);
-    const tooth = (par, x, y, z, a, s, down) => { const c = new THREE.Mesh(toothGeo, toothM); const w = 0.6 * s * (0.8 + rnd() * 0.4), h = 2.2 * s * (0.75 + rnd() * 0.5);
-      c.scale.set(w, h, w); c.position.set(x, y, z); c.rotation.set(down ? Math.PI : 0, a, (rnd() - 0.5) * 0.3); c.rotateX(down ? -0.2 : 0.2); par.add(c);
-      const gm = new THREE.Mesh(new THREE.SphereGeometry(w * 0.85, 6, 4), gumM); gm.scale.set(1, 0.35, 0.5); gm.position.set(x, y, z); par.add(gm); };
+    // worn teeth: each fades from a stained yellow-brown root to an ivory tip, no two quite the same colour; about one in
+    // five has snapped off to a blunt stump, a few are missing altogether, and they lean every which way
+    const wear = g => { g.scale(1, 1, 0.32); g.translate(0, 0.5, 0); const q = g.attributes.position, c = new Float32Array(q.count * 3), root = new THREE.Color(0x8a7a5c), tip = new THREE.Color(0xfaf6ec), t = new THREE.Color();
+      for (let k = 0; k < q.count; k++) { t.copy(root).lerp(tip, Math.min(1, Math.max(0, q.getY(k)) * 1.6)); c[k * 3] = t.r; c[k * 3 + 1] = t.g; c[k * 3 + 2] = t.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
+    const toothGeo = wear(new THREE.ConeGeometry(1, 1, 3)), stumpGeo = wear(new THREE.CylinderGeometry(0.42, 1, 1, 3));
+    const toothMs = [0xffffff, 0xffffff, 0xf4eedc, 0xe6dcc0, 0xd2c6a6].map(c => new THREE.MeshLambertMaterial({ color: c, vertexColors: true }));
+    const tooth = (par, x, y, z, a, s, down) => {
+      const gm = new THREE.Mesh(new THREE.SphereGeometry(0.6 * s * 0.85, 6, 4), gumM); gm.scale.set(1, 0.35, 0.5); gm.position.set(x, y, z); par.add(gm);
+      if (rnd() < 0.07) return;   // lost long ago
+      const broken = rnd() < 0.2, c = new THREE.Mesh(broken ? stumpGeo : toothGeo, toothMs[Math.floor(rnd() * toothMs.length)]);
+      const w = 0.6 * s * (0.8 + rnd() * 0.4), h = 2.2 * s * (0.75 + rnd() * 0.5) * (broken ? 0.38 + rnd() * 0.2 : 1);
+      c.scale.set(w, h, w); c.position.set(x, y, z); c.rotation.set(down ? Math.PI : 0, a + (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.5); c.rotateX((down ? -0.2 : 0.2) + (rnd() - 0.5) * 0.3); par.add(c); };
     for (let k = -9; k <= 9; k++) { const a = k / 9 * 1.45, s = 1.3 - Math.abs(k) * 0.045;
       { const z = 13.0 + Math.cos(a) * 7.2; tooth(body, Math.sin(a) * Math.min(5.5, headW(z, HB) - 0.35), HB - 0.05, z, a, s * 1.25, true); }   // the upper row, hanging from the palate
       if (Math.abs(k) < 8) { const z = 13.4 + Math.cos(a) * 5.4; tooth(body, Math.sin(a) * Math.min(3.8, headW(z, HB) - 1.4), HB - 0.05, z, a, s * 0.6, true); }   // the row behind, waiting its turn
