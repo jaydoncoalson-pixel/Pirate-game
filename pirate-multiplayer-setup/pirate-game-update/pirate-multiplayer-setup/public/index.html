@@ -12171,6 +12171,17 @@ window.__pgBoot = () => {
   const DUN_PITCH = 4.5;   // the Blackwater crab's voice is pitched far above the serpents': a shrill, grinding screech
   const DUN = { on: false, scene: null, O: new THREE.Vector3(20000, 0, 20000), rects: [], cols: [], chests: [], beast: null, savedDist: 13, found: false, lungeT: 0, gateZ: -150, penZ: -262 };
   // the Blackwater Beast's body: built once for its pen under Skull Isle, and again for when it's loose at sea
+  const BW_SCALE = 6.5, BWK = BW_SCALE / 4.05;   // the Beast's size: ~250 m across the legs, ~100 m tall (BWK: how much bigger than it was)
+  // a boss's health bar across the top of the screen
+  const BOSSBAR = (() => { const bb = document.createElement('div'); bb.style.cssText = 'position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:min(620px,66vw);display:none;text-align:center;color:#ffd0c0;font:16px Georgia,serif;letter-spacing:.14em;text-shadow:0 1px 4px #000;pointer-events:none;z-index:5';
+    bb.innerHTML = '<div class="bbn">THE BLACKWATER BEAST</div><div style="height:15px;border:2px solid #c0281a;border-radius:6px;background:rgba(0,0,0,.6);margin-top:3px;overflow:hidden"><div class="bbh" style="height:100%;width:100%;background:linear-gradient(90deg,#5a0a06,#e0301a);transition:width .2s"></div></div><div class="bbs" style="font-size:13px;margin-top:3px;color:#ffb0a0;height:16px;letter-spacing:.06em"></div>';
+    document.body.appendChild(bb); return { el: bb, n: bb.querySelector('.bbn'), h: bb.querySelector('.bbh'), s: bb.querySelector('.bbs') }; })();
+  function bossBar(show, frac, note) { BOSSBAR.el.style.display = show ? 'block' : 'none'; if (!show) return; BOSSBAR.h.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; BOSSBAR.s.textContent = note || ''; }
+  function updateBossBar() {   // the Beast's health across the top of the screen while ye're fighting it
+    if (STB.on && STB.boss && STB.st !== 'dying') bossBar(true, STB.hp / STB.max, STB.hp < STB.max * 0.5 ? 'ENRAGED' : '');
+    else if (BWS.boss) bossBar(true, BWS.boss.f, BWS.boss.f < 0.5 ? 'ENRAGED' : '');
+    else bossBar(false);
+  }
   function makeBWCrab() {
     // The Blackwater Beast: an armoured monster crab, rough near-black crimson plate crusted with barnacles and trailing kelp,
     // a serrated rim of spines and two horns over its eyes, three-jointed spiny legs, and a pair of mismatched claws (a
@@ -13843,7 +13854,7 @@ window.__pgBoot = () => {
   const BW_ST = ['caged', 'rise', 'hunt', 'attack', 'return', 'dying', 'dead'];
   const bwLive = () => !!(BWS.m && BWS.vis && (BWS.st === 'rise' || BWS.st === 'hunt' || BWS.st === 'attack' || BWS.st === 'return'));
   function bwBuild() {
-    const c = makeBWCrab(); c.B.scale.setScalar(4.05); c.B.visible = false; scene.add(c.B); BWS.m = c; c.eyeLight.distance = 200; c.eyeLight.intensity = 2.5;
+    const c = makeBWCrab(); c.B.scale.setScalar(BW_SCALE); c.B.visible = false; scene.add(c.B); BWS.m = c; c.eyeLight.distance = 200; c.eyeLight.intensity = 2.5;
     const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = 'The Blackwater Beast<div class="ehp"><div></div></div>'; tag.style.display = 'none'; tagLayer.appendChild(tag); BWS.tag = tag; BWS.bar = tag.querySelector('.ehp div');
   }
   function onBwState(prev, st) {
@@ -13865,25 +13876,25 @@ window.__pgBoot = () => {
     const shown = st !== 'caged' && st !== 'dead';
     if (!shown && !(BWS.diveT > 0) && st !== 'dead') { B.visible = false; BWS.tag.style.display = 'none'; BWS.vis = 0; return; }
     if (!shown && st === 'dead' && BWS.stT > 6) { B.visible = false; BWS.tag.style.display = 'none'; BWS.vis = 0; return; }
-    if (!BWS.vis && n) { B.position.set(n.x, -80, n.z); B.rotation.y = n.h; BWS.y = st === 'rise' ? -80 : -16; BWS.vis = 1; }
+    if (!BWS.vis && n) { B.position.set(n.x, -80 * BWK, n.z); B.rotation.y = n.h; BWS.y = st === 'rise' ? -80 * BWK : -16 * BWK; BWS.vis = 1; }
     // follow the server, gliding between its updates
     if (n) { const age = Math.min(0.4, (performance.now() - n.at) / 1000), px = n.x + (n.vx || 0) * age, pz = n.z + (n.vz || 0) * age, k = Math.min(1, dt * 4);
       B.position.x += (px - B.position.x) * k; B.position.z += (pz - B.position.z) * k; B.rotation.y += angDiff(B.rotation.y, n.h) * Math.min(1, dt * 2.5); }
     // how high it rides: rising from the deep with its shell awash; sinking when it dies or dives for home
-    let wantY = -16;   // riding high: its great shell and claws out of the water, its legs churning below
-    if (st === 'rise') wantY = -80 + 64 * Math.min(1, BWS.stT / 5.5);
-    if (st === 'dying' || st === 'dead') wantY = -16 - BWS.stT * 12;
-    if (n && n.deep && st !== 'dying') wantY = -110;   // racing through the deep, far below the surface
+    let wantY = -16 * BWK;   // riding high: its great shell and claws out of the water, its legs churning below
+    if (st === 'rise') wantY = (-80 + 64 * Math.min(1, BWS.stT / 5.5)) * BWK;
+    if (st === 'dying' || st === 'dead') wantY = (-16 - BWS.stT * 12) * BWK;
+    if (n && n.deep && st !== 'dying') wantY = -110 * BWK;   // racing through the deep, far below the surface
     if (n && !n.deep && BWS.wasDeep && st === 'hunt') { const dd = Math.hypot(n.x - P.pos.x, n.z - P.pos.z); if (dd < 2500) { SFX.beastRoar({ x: n.x, z: n.z, range: 3000 }, 1.6, 1.2, DUN_PITCH); for (let k = 0; k < 8; k++) puff(n.x + (Math.random() - 0.5) * 120, 2, n.z + (Math.random() - 0.5) * 120, { color: 0xffffff, size: 26, life: 2.5, grow: 2, vy: 6, op: 0.7 }); } }   // it surfaces in a burst of white water
     BWS.wasDeep = !!(n && n.deep);
-    if (BWS.diveT > 0) { BWS.diveT -= dt; wantY = BWS.y - 14 * dt; if (BWS.diveT <= 0) { B.visible = false; BWS.vis = 0; BWS.tag.style.display = 'none'; return; } }
+    if (BWS.diveT > 0) { BWS.diveT -= dt; wantY = BWS.y - 14 * BWK * dt; if (BWS.diveT <= 0) { B.visible = false; BWS.vis = 0; BWS.tag.style.display = 'none'; return; } }
     BWS.y += (wantY - BWS.y) * Math.min(1, dt * 3);
     const cx = B.position.x, cz = B.position.z;
     B.position.y = BWS.y + waveHeight(cx, cz, t) * 0.5;
     B.rotation.z = (st === 'dying' ? Math.min(0.5, BWS.stT * 0.08) : 0) + Math.sin(t * 0.6) * 0.02;
     const camD = Math.hypot(cx - camera.position.x, cz - camera.position.z);
-    B.visible = !inInterior && !DUN.on && !STOM.on && camD < 9000 && BWS.y > -90;
-    if (!B.visible) { BWS.tag.style.display = 'none'; return; }
+    B.visible = !inInterior && !DUN.on && !STOM.on && camD < 9000 && BWS.y > -90 * BWK;
+    if (!B.visible) { BWS.tag.style.display = 'none'; BWS.boss = null; return; }
     // legs paddle, claws work, eyes burn
     const sp = n ? Math.hypot(n.vx || 0, n.vz || 0) : 0, mv = Math.min(1, sp / 40), atk = st === 'attack', pkAge = n ? n.pk + Math.min(1, (performance.now() - n.at) / 1000) : 99;
     BWS.wt += dt * (2 + mv * 8);
@@ -13900,14 +13911,15 @@ window.__pgBoot = () => {
     C.body.position.y = 7.5 + Math.sin(t * 1.1) * 0.2;
     const glow = 0.85 + 0.15 * Math.sin(t * 1.3); C.eyes.forEach(e => { e.material.opacity = st === 'dying' || st === 'dead' ? Math.max(0, 1 - BWS.stT / 4) : glow; });
     // a white wake boiling round it as it charges
-    if (mv > 0.3 && camD < 3000 && BWS.y > -34) { BWS.wakeT -= dt; if (BWS.wakeT <= 0) { BWS.wakeT = 0.12; const h = B.rotation.y; puff(cx + Math.sin(h) * 40 + (Math.random() - 0.5) * 60, 1, cz + Math.cos(h) * 40 + (Math.random() - 0.5) * 60, { color: 0xffffff, size: 16, life: 1.8, grow: 2, vy: 2, op: 0.55 }); } }
+    if (mv > 0.3 && camD < 3000 && BWS.y > -34 * BWK) { BWS.wakeT -= dt; if (BWS.wakeT <= 0) { BWS.wakeT = 0.12; const h = B.rotation.y; puff(cx + Math.sin(h) * 40 + (Math.random() - 0.5) * 60, 1, cz + Math.cos(h) * 40 + (Math.random() - 0.5) * 60, { color: 0xffffff, size: 16, life: 1.8, grow: 2, vy: 2, op: 0.55 }); } }
     // a pinch: the crunch of a hull in its claws
     if (n && n.pk < 0.3 && !BWS.pkSeen) { BWS.pkSeen = true; if (camD < 2500) { const v = new THREE.Vector3(); C.claws[0].hand.getWorldPosition(v); SFX.clawClack({ x: v.x, z: v.z, range: 1500 }); SFX.crash({ x: v.x, z: v.z }); wSplash(v.x, 0.6, v.z, true); } }
     if (n && n.pk > 0.6) BWS.pkSeen = false;
     BWS.grumT -= dt; if (BWS.grumT <= 0) { BWS.grumT = 9 + Math.random() * 10; if (camD < 3500 && (st === 'hunt' || st === 'attack' || st === 'return')) SFX.beastGrumble({ x: cx, z: cz, range: 3500 }, 1.2, DUN_PITCH); }
     // its name and how hurt it is
-    if (camD < 2000 && n && st !== 'dead' && BWS.y > -60) {
-      tmp2.set(cx, B.position.y + 75, cz).project(camera);
+    BWS.boss = camD < 3000 && n && st !== 'dead' && st !== 'dying' && BWS.y > -100 * BWK ? { f: n.hp / n.max } : null;   // the boss bar (see updateBossBar)
+    if (false) {
+      tmp2.set(cx, B.position.y + 75 * BWK, cz).project(camera);
       if (tmp2.z < 1) { BWS.tag.style.display = 'block'; BWS.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; BWS.bar.style.width = Math.max(0, n.hp / n.max * 100) + '%'; } else BWS.tag.style.display = 'none';
     } else BWS.tag.style.display = 'none';
   }
@@ -13915,7 +13927,7 @@ window.__pgBoot = () => {
   function bwBallHit(x, y, z, dmg) {
     if (!bwLive() || BWS.st === 'rise') return false;
     const B = BWS.m.B, d = Math.hypot(x - B.position.x, z - B.position.z);
-    if (d > 72 || y > B.position.y + 62) return false;
+    if (d > 72 * BWK || y > B.position.y + 62 * BWK) return false;
     if (window.__mpBwDmg) window.__mpBwDmg(dmg);
     puff(x, y, z, { color: 0x5a1010, size: 5, life: 1, grow: 1.6, vy: 3, op: 0.9 });
     return true;
@@ -13939,12 +13951,12 @@ window.__pgBoot = () => {
   const STB = { on: false, st: '', t: 0, hp: 0, max: 0, x: 0, z: 0, h: 0, y: -100, m: null, tag: null, bar: null, qid: null, ang: 0, slams: 0, slamT: 0, wt: 0 };
   function stbStart(qid) {
     if (!STB.m) {
-      const c = makeBWCrab(); c.B.scale.setScalar(4.05); scene.add(c.B); c.eyeLight.distance = 240; c.eyeLight.intensity = 3; STB.m = c;
+      const c = makeBWCrab(); c.B.scale.setScalar(BW_SCALE); scene.add(c.B); c.eyeLight.distance = 240 * BWK; c.eyeLight.intensity = 3; STB.m = c;
       const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = 'The Blackwater Beast<div class="ehp"><div></div></div>'; tag.style.display = 'none'; tagLayer.appendChild(tag); STB.tag = tag; STB.bar = tag.querySelector('.ehp div');
     }
     const fire = Math.max(12, gunCount(ship) * shotDamage(ship, false));
-    STB.max = STB.hp = Math.round(Math.min(6000, Math.max(900, fire * 15)));
-    STB.on = true; STB.qid = qid; STB.ang = Math.random() * Math.PI * 2; STB.x = ship.x + Math.sin(STB.ang) * 300; STB.z = ship.z + Math.cos(STB.ang) * 300; STB.y = -100;
+    STB.max = STB.hp = Math.round(Math.min(12000, Math.max(2500, fire * 30)));   // a boss: twice what it was
+    STB.on = true; STB.qid = qid; STB.ang = Math.random() * Math.PI * 2; STB.x = ship.x + Math.sin(STB.ang) * 420; STB.z = ship.z + Math.cos(STB.ang) * 420; STB.y = -100 * BWK;
     STB.h = Math.atan2(ship.x - STB.x, ship.z - STB.z); STB.m.B.visible = true; stbSt('rise');
     SFX.beastRoar({ x: STB.x, z: STB.z, range: 4000 }, 1.7, 1.6, DUN_PITCH); SEACTL.shake = Math.max(SEACTL.shake, 0.8);
     try { tutCard('THE BLACKWATER BEAST', 'IT REMEMBERS YE', 3.6); } catch (e) {}
@@ -13957,8 +13969,8 @@ window.__pgBoot = () => {
     else { if (id) { STATE.qprog[id] = -1; save(); } toast('The Beast sinks back into the Deep. It will be waiting when ye return.'); }
   }
   function stbBallHit(x, y, z, dmg) {
-    if (!STB.on || STB.st === 'dying' || STB.y < -60) return false;
-    const d = Math.hypot(x - STB.x, z - STB.z); if (d > 74 || y > STB.y + 72) return false;
+    if (!STB.on || STB.st === 'dying' || STB.y < -60 * BWK) return false;
+    const d = Math.hypot(x - STB.x, z - STB.z); if (d > 74 * BWK || y > STB.y + 72 * BWK) return false;
     const n = dmg * (STATE.quests.beastiron === 'done' ? 1.5 : 1); STB.hp -= n;
     puff(x, y, z, { color: 0x5a1010, size: 5, life: 1, grow: 1.6, vy: 3, op: 0.9 }); dmgNum({ x, y: y + 2, z }, `${Math.round(n)}`, 'heavy');
     if (STB.hp <= 0) { STB.hp = 0; stbSt('dying'); SFX.beastRoar({ x: STB.x, z: STB.z, range: 5000 }, 1.6, 2.2, DUN_PITCH * 0.8); CMB.shake = Math.max(CMB.shake, 1); }
@@ -13969,26 +13981,26 @@ window.__pgBoot = () => {
     if (!STB.on) return;
     const C = STB.m, B = C.B; STB.t += dt;
     if (STB.st !== 'dying' && (!ship || ship.sinking || ship.tutWreck || Math.hypot(ship.x - STB.x, ship.z - STB.z) > 1700)) { stbEnd(false); return; }
-    const sx = ship ? ship.x : STB.x, sz = ship ? ship.z : STB.z, d = Math.hypot(sx - STB.x, sz - STB.z), reachD = (ship ? ship.T.B / 2 : 10) + 46;
-    let wantY = -16, spd = 0, tx = sx, tz = sz, raise = 0.3, open = 0;
+    const sx = ship ? ship.x : STB.x, sz = ship ? ship.z : STB.z, d = Math.hypot(sx - STB.x, sz - STB.z), reachD = (ship ? ship.T.B / 2 : 10) + 46 * BWK, rage = STB.hp < STB.max * 0.5;
+    let wantY = -16 * BWK, spd = 0, tx = sx, tz = sz, raise = 0.3, open = 0;
     switch (STB.st) {
-      case 'rise': wantY = -100 + 84 * Math.min(1, STB.t / 5); if (STB.t > 5.2) stbSt('circle'); break;
-      case 'circle': STB.ang += dt * 0.17; tx = sx + Math.sin(STB.ang) * 240; tz = sz + Math.cos(STB.ang) * 240; spd = 42; if (STB.t > 9 + (STB.hp / STB.max) * 4) stbSt('charge'); break;
-      case 'charge': spd = 64; raise = 0.75; open = 1; if (STB.t < 0.1) SFX.beastRoar({ x: STB.x, z: STB.z, range: 3000 }, 1.4, 1.0, DUN_PITCH);
+      case 'rise': wantY = (-100 + 84 * Math.min(1, STB.t / 5)) * BWK; if (STB.t > 5.2) stbSt('circle'); break;
+      case 'circle': STB.ang += dt * 0.17; tx = sx + Math.sin(STB.ang) * 330; tz = sz + Math.cos(STB.ang) * 330; spd = 50; if (STB.t > (rage ? 5 : 8) + (STB.hp / STB.max) * 4) stbSt('charge'); break;
+      case 'charge': spd = rage ? 84 : 72; raise = 0.75; open = 1; if (STB.t < 0.1) SFX.beastRoar({ x: STB.x, z: STB.z, range: 3000 }, 1.4, 1.0, DUN_PITCH);
         if (d < reachD) { stbSt('grab'); STB.slams = 0; STB.slamT = 0.6; } if (STB.t > 11) stbSt('circle'); break;
       case 'grab': {   // locked on the hull: three claw slams, then it lets go and dives
         const ax = (STB.x - sx) / Math.max(d, 1), az = (STB.z - sz) / Math.max(d, 1); tx = sx + ax * reachD; tz = sz + az * reachD; STB.x += (tx - STB.x) * Math.min(1, dt * 4); STB.z += (tz - STB.z) * Math.min(1, dt * 4); tx = sx; tz = sz;
         STB.slamT -= dt; raise = STB.slamT < 0.25 ? 0.05 : 0.8; open = STB.slamT < 0.3 ? 0 : 1;
-        if (STB.slamT <= 0) { STB.slams++; STB.slamT = 1.05; damageShip(ship, Math.max(10, ship.maxHp * 0.08)); ship.krJolt = 1.8; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.15;
-          SFX.crash({ x: ship.x, z: ship.z }); SFX.clawClack({ x: ship.x, z: ship.z }); SEACTL.shake = Math.max(SEACTL.shake, 1); if ((onShip || sailing) && Math.random() < 0.5) hurtPlayer(8);
+        if (STB.slamT <= 0) { STB.slams++; STB.slamT = rage ? 0.8 : 1.05; damageShip(ship, Math.max(15, ship.maxHp * (rage ? 0.14 : 0.11))); ship.krJolt = 1.8; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.15;
+          SFX.crash({ x: ship.x, z: ship.z }); SFX.clawClack({ x: ship.x, z: ship.z }); SEACTL.shake = Math.max(SEACTL.shake, 1); if ((onShip || sailing) && Math.random() < 0.6) hurtPlayer(rage ? 14 : 10);
           if (STB.slams === 1 && !STB.told) { STB.told = true; toast('It has yer hull in its claws! Pour fire into it, it can\'t hold on for long!'); } }
-        if (STB.slams >= 3 && STB.slamT < 0.6) stbSt('dive');
+        if (STB.slams >= (rage ? 4 : 3) && STB.slamT < 0.6) stbSt(rage && Math.random() < 0.5 ? 'circle' : 'dive');
         break; }
-      case 'dive': wantY = -125; spd = 30; tx = STB.x + (STB.x - sx); tz = STB.z + (STB.z - sz);
-        if (STB.t > 5) { STB.ang = Math.random() * Math.PI * 2; STB.x = sx + Math.sin(STB.ang) * 320; STB.z = sz + Math.cos(STB.ang) * 320; STB.y = -125; stbSt('resurface'); } break;
-      case 'resurface': wantY = -125 + 109 * Math.min(1, STB.t / 2.6); for (let k = 0; k < 2; k++) puff(STB.x + (Math.random() - 0.5) * 90, 1, STB.z + (Math.random() - 0.5) * 90, { color: 0xffffff, size: 14, life: 1.4, grow: 2, vy: 6, op: 0.7 });
+      case 'dive': wantY = -125 * BWK; spd = 30; tx = STB.x + (STB.x - sx); tz = STB.z + (STB.z - sz);
+        if (STB.t > 5) { STB.ang = Math.random() * Math.PI * 2; STB.x = sx + Math.sin(STB.ang) * 440; STB.z = sz + Math.cos(STB.ang) * 440; STB.y = -125 * BWK; stbSt('resurface'); } break;
+      case 'resurface': wantY = (-125 + 109 * Math.min(1, STB.t / 2.6)) * BWK; for (let k = 0; k < 2; k++) puff(STB.x + (Math.random() - 0.5) * 90 * BWK, 1, STB.z + (Math.random() - 0.5) * 90, { color: 0xffffff, size: 14, life: 1.4, grow: 2, vy: 6, op: 0.7 });
         if (STB.t < 0.1) SFX.beastRoar({ x: STB.x, z: STB.z, range: 3000 }, 1.6, 1.2, DUN_PITCH); if (STB.t > 2.7) stbSt('circle'); break;
-      case 'dying': wantY = -16 - STB.t * 11; raise = -0.2; if (STB.t > 7) { stbEnd(true); return; } break;
+      case 'dying': wantY = (-16 - STB.t * 11) * BWK; raise = -0.2; if (STB.t > 7) { stbEnd(true); return; } break;
     }
     if (spd > 0) { const want = Math.atan2(tx - STB.x, tz - STB.z); STB.h += angDiff(STB.h, want) * Math.min(1, dt * 1.6); STB.x += Math.sin(STB.h) * spd * dt; STB.z += Math.cos(STB.h) * spd * dt; }
     else STB.h += angDiff(STB.h, Math.atan2(sx - STB.x, sz - STB.z)) * Math.min(1, dt * 2);
@@ -14003,12 +14015,13 @@ window.__pgBoot = () => {
     C.mouth.forEach((m, i) => { m.rotation.x = Math.sin(t * (STB.st === 'grab' ? 14 : 4) + i * 1.5) * 0.35; });
     C.body.position.y = 7.5 + Math.sin(t * 1.1) * 0.2;
     C.eyes.forEach(e => { e.material.opacity = STB.st === 'dying' ? Math.max(0, 1 - STB.t / 4) : 0.85 + 0.15 * Math.sin(t * 1.3); });
-    if (mv > 0.4 && STB.y > -34 && Math.random() < 0.3) puff(STB.x + (Math.random() - 0.5) * 60, 1, STB.z + (Math.random() - 0.5) * 60, { color: 0xffffff, size: 12, life: 1.2, grow: 2, vy: 4, op: 0.6 });
+    if (mv > 0.4 && STB.y > -34 * BWK && Math.random() < 0.3) puff(STB.x + (Math.random() - 0.5) * 60 * BWK, 1, STB.z + (Math.random() - 0.5) * 60 * BWK, { color: 0xffffff, size: 12, life: 1.2, grow: 2, vy: 4, op: 0.6 });
     // its name and how hurt it is
     const camD = Math.hypot(STB.x - camera.position.x, STB.z - camera.position.z);
-    if (camD < 2200 && STB.y > -60 && STB.st !== 'dying' && !inInterior) { tmp2.set(STB.x, B.position.y + 78, STB.z).project(camera);
+    if (false) { tmp2.set(STB.x, B.position.y + 78 * BWK, STB.z).project(camera);   // (the boss bar shows its health now)
       if (tmp2.z < 1) { STB.tag.style.display = 'block'; STB.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; STB.bar.style.width = Math.max(0, STB.hp / STB.max * 100) + '%'; } else STB.tag.style.display = 'none'; }
     else STB.tag.style.display = 'none';
+    STB.boss = camD < 3000 && STB.y > -100 * BWK && !inInterior;
   }
   // ---------- The Megalodon of the Grey Reach ----------
   // A shark the length of a galleon hunts the open water east of Skull Isle. Sail (or swim!) into the Grey Reach and its
@@ -18098,6 +18111,7 @@ window.__pgBoot = () => {
     updateSeaBeast(dt, t);
     try { updateStoryBeast(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     try { updateMeg(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
+    try { updateBossBar(); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     updateEnvironment(dt);
     try { updateTut(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }   // the opening: its cutscenes take the camera
     try { applyAbyss(dt); } catch (e) { console.error(e); }

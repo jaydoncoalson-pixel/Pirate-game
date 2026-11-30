@@ -275,9 +275,10 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
   // Kept caged under Skull Isle. In a Blackwater raid it breaks loose, surfaces off the island and hunts any crewed
   // ship that isn't Blackwater (so: players), seizing her in its claws and crushing her hull until she sinks or gets
   // away. It keeps to open water. When the raid ends it swims home to its pen.
-  const BW = { st: 'caged', x: 0, z: 0, h: 0, hp: 1500, max: 1500, t: 0, tg: null, wp: null, atkT: 0, pk: 99, sp: 0, grip: 0, cd: 0, orb: 0 };
+  const BW = { st: 'caged', x: 0, z: 0, h: 0, hp: 6000, max: 6000,   // a boss now: four times the health it had, and bigger (~250 m across the legs)
+    t: 0, tg: null, wp: null, atkT: 0, pk: 99, sp: 0, grip: 0, cd: 0, orb: 0 };
   // deep water, clear of the shallows (its legs would hit bottom): it can go anywhere the sea is deep enough
-  const bwSea = (x, z) => Math.abs(x) < W.EDGE - 300 && Math.abs(z) < W.EDGE - 300 && W.heightAt(x, z) < -6.5 && W.heightAt(x + 45, z) < -4 && W.heightAt(x - 45, z) < -4 && W.heightAt(x, z + 45) < -4 && W.heightAt(x, z - 45) < -4;
+  const bwSea = (x, z) => Math.abs(x) < W.EDGE - 300 && Math.abs(z) < W.EDGE - 300 && W.heightAt(x, z) < -6.5 && W.heightAt(x + 72, z) < -4 && W.heightAt(x - 72, z) < -4 && W.heightAt(x, z + 72) < -4 && W.heightAt(x, z - 72) < -4;
   const bwAlive = () => BW.st === 'rise' || BW.st === 'hunt' || BW.st === 'attack' || BW.st === 'return';
   function bwHome() {
     const I = W.ISLANDS[4];
@@ -325,27 +326,28 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
       }
       const d = Math.hypot(prey.x - BW.x, prey.z - BW.z);
       if (BW.cd > 0) {   // it has let her go for a moment: it circles her, out of reach, before it comes again
-        BW.cd -= dt; BW.orb += dt * 0.35; const ox = prey.x + Math.sin(BW.orb) * 380, oz = prey.z + Math.cos(BW.orb) * 380; bwGo(ox, oz, 55, dt); return;
+        BW.cd -= dt; BW.orb += dt * 0.35; const ox = prey.x + Math.sin(BW.orb) * 560, oz = prey.z + Math.cos(BW.orb) * 560; bwGo(ox, oz, 55, dt); return;
       }
       // far off, it sinks out of sight and races straight for her through the deep, under reefs and round islands alike;
       // it only surfaces again in open water near her
       if (d > 900 || (BW.deep && !bwSea(BW.x, BW.z))) { BW.deep = true; BW.detour = null; const a = Math.atan2(prey.x - BW.x, prey.z - BW.z); BW.h += angDiff(BW.h, a) * Math.min(1, dt * 2); BW.sp += (130 - BW.sp) * Math.min(1, dt); BW.x += Math.sin(BW.h) * BW.sp * dt; BW.z += Math.cos(BW.h) * BW.sp * dt; return; }
       BW.deep = false;
-      bwGo(prey.x, prey.z, d > 600 ? 62 : 46, dt);
-      if (d < 85) { BW.st = 'attack'; BW.t = 0; BW.atkT = 1.4; BW.grip = 0; }
+      bwGo(prey.x, prey.z, d > 600 ? 72 : 54, dt);
+      if (d < 135) { BW.st = 'attack'; BW.t = 0; BW.atkT = 1.4; BW.grip = 0; }
       return;
     }
     if (BW.st === 'attack') {
       if (!prey) { BW.st = 'hunt'; BW.tg = null; return; }   // she sank, or her crew left her
       const d = Math.hypot(prey.x - BW.x, prey.z - BW.z);
-      if (d > 280) { BW.st = 'hunt'; return; }   // she slipped its grip
+      if (d > 420) { BW.st = 'hunt'; return; }   // she slipped its grip
       // stay right up against her, facing her, and crush
-      const a = Math.atan2(BW.x - prey.x, BW.z - prey.z), gx = prey.x + Math.sin(a) * 62, gz = prey.z + Math.cos(a) * 62;
+      const a = Math.atan2(BW.x - prey.x, BW.z - prey.z), gx = prey.x + Math.sin(a) * 100, gz = prey.z + Math.cos(a) * 100;
       { const dx = gx - BW.x, dz = gz - BW.z, dd = Math.hypot(dx, dz), st = Math.min(dd, 70 * dt); if (dd > 0.01) { const nx = BW.x + dx / dd * st, nz = BW.z + dz / dd * st; if (bwSea(nx, nz)) { BW.x = nx; BW.z = nz; } } BW.sp = st / Math.max(dt, 1e-3); }   // it scuttles sideways to keep its grip
       BW.h += angDiff(BW.h, Math.atan2(prey.x - BW.x, prey.z - BW.z)) * Math.min(1, dt * 3);
       BW.atkT -= dt;
-      if (BW.atkT <= 0 && d < 140) { BW.atkT = 2.6 + Math.random() * 0.6; BW.pk = 0; BW.grip++; sendTo(prey.id, 'bwhit', { to: prey.id, dmg: 18 + Math.floor(Math.random() * 7), sw: prey.swim ? 1 : 0 }); }
-      if (BW.grip >= 3 && BW.atkT > 1.5) { BW.st = 'hunt'; BW.cd = 12; BW.orb = Math.atan2(BW.x - prey.x, BW.z - prey.z); }   // three crushing blows, then it lets go and circles: a chance to fight back or flee
+      const rage = BW.hp < BW.max * 0.5;   // below half health it's enraged: faster, harder, and it holds on longer
+      if (BW.atkT <= 0 && d < 220) { BW.atkT = rage ? 1.8 + Math.random() * 0.4 : 2.6 + Math.random() * 0.6; BW.pk = 0; BW.grip++; sendTo(prey.id, 'bwhit', { to: prey.id, dmg: Math.round((28 + Math.floor(Math.random() * 11)) * (rage ? 1.25 : 1)), sw: prey.swim ? 1 : 0 }); }
+      if (BW.grip >= (rage ? 4 : 3) && BW.atkT > (rage ? 1.0 : 1.5)) { BW.st = 'hunt'; BW.cd = 12; BW.orb = Math.atan2(BW.x - prey.x, BW.z - prey.z); }   // three crushing blows, then it lets go and circles: a chance to fight back or flee
     }
   }
   const deepNearSea = (x, z, r0, r1_) => { for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, r = r0 + Math.random() * (r1_ - r0), px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; if (bwSea(px, pz)) return { x: px, z: pz }; } return null; };
