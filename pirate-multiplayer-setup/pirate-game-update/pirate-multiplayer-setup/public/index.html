@@ -13968,29 +13968,30 @@ window.__pgBoot = () => {
     const finShape = (pts, depth) => { const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) { const q = pts[i]; if (q.length === 4) sh.quadraticCurveTo(q[0], q[1], q[2], q[3]); else sh.lineTo(q[0], q[1]); }
       const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: depth * 0.4, bevelSize: depth * 0.5, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -depth / 2); return g; };
     const body = new THREE.Group(); G.add(body);
-    blob(5.2, 4.7, 13, 0, 0, 1.5, -0.8, body);                          // the great barrel of the body
-    blob(4.3, 3.3, 6.5, 0, 0.7, 13.5, -0.6, body);                      // the head, tapering to a blunt snout
-    blob(2.6, 1.6, 2.4, 0, 1.4, 19.2, 0.4, body);
-    const mouth = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), mouthM); mouth.scale.set(3.6, 1.0, 5.4); mouth.position.set(0, -1.7, 15); body.add(mouth);   // the red of the mouth, seen when it gapes
-    const jaw = new THREE.Group(); jaw.position.set(0, -1.9, 10.5); body.add(jaw);
-    blob(3.7, 1.35, 5.8, 0, -0.4, 4.6, 0.6, jaw);                        // the lower jaw, pale underneath
-    const tooth = (par, x, y, z, s, down) => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.32 * s, 1.25 * s, 4), toothM); c.position.set(x, y, z); c.rotation.x = down ? Math.PI : 0; par.add(c); };
+    blob(6.8, 6.2, 14.5, 0, 0, 1.5, -1.2, body);                          // the great barrel of the body
+    blob(5.8, 4.6, 7.8, 0, 0.9, 13, -1, body);                      // the head, tapering to a blunt snout
+    blob(3.6, 2.3, 3.2, 0, 1.5, 19, 0.2, body);
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), mouthM); mouth.scale.set(4.7, 1.3, 6); mouth.position.set(0, -2.4, 15); body.add(mouth);   // the red of the mouth, seen when it gapes
+    const jaw = new THREE.Group(); jaw.position.set(0, -2.7, 10.5); body.add(jaw);
+    blob(4.9, 1.9, 6.4, 0, -0.5, 4.6, 0.6, jaw);                        // the lower jaw, pale underneath
+    const tooth = (par, x, y, z, s, down) => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.42 * s, 1.6 * s, 4), toothM); c.position.set(x, y, z); c.rotation.x = down ? Math.PI : 0; par.add(c); };
     for (let k = -8; k <= 8; k++) { const a = k / 8 * 1.32, s = 1.15 - Math.abs(k) * 0.06;
-      tooth(body, Math.sin(a) * 3.35, -1.85, 10.5 + Math.cos(a) * 5.9, s, true);                // the upper row, hanging down
-      tooth(jaw, Math.sin(a) * 3.1, 0.75, 4.4 + Math.cos(a) * 5.2 - 4.2 + 4.2, s * 0.9, false); }   // the lower row, pointing up
+      tooth(body, Math.sin(a) * 4.4, -2.6, 10.5 + Math.cos(a) * 6.3, s, true);                // the upper row, hanging down
+      tooth(jaw, Math.sin(a) * 4.1, 1.0, 4.4 + Math.cos(a) * 5.8, s * 0.9, false); }   // the lower row, pointing up
     for (const sd of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), dark); eye.position.set(sd * 3.25, 1.35, 15.4); body.add(eye);   // dead black eyes
-      for (let k = 0; k < 5; k++) { const gl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.4 - k * 0.2, 0.3), dark); gl.position.set(sd * 4.65, -0.2, 8.6 - k * 1.05); gl.rotation.set(0, sd * 0.2, sd * 0.12); body.add(gl); }   // gill slits
-      for (let k = 0; k < 2; k++) { const sc = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 3 - k), scarM); sc.position.set(sd * (3.9 - k * 0.3), 2.4 - k * 0.8, 12 - k * 2.5); sc.rotation.set(0.3 * sd, sd * 0.35, 0); body.add(sc); }   // old scars
-      const pec = new THREE.Mesh(finShape([[0, 0], [5, 0, 9, -7.5], [3.5, -4, 0, 0]], 0.7), finM); pec.rotation.set(0, sd > 0 ? -Math.PI / 2 : Math.PI / 2, 0); pec.position.set(sd * 4.2, -2.4, 7.5); pec.rotation.z = sd * 0.5; body.add(pec);   // pectoral fins, swept back
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), dark); eye.position.set(sd * 4.35, 1.9, 15.2); body.add(eye);   // dead black eyes
+      for (let k = 0; k < 5; k++) { const gl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.6 - k * 0.25, 0.35), dark); gl.position.set(sd * 6.15, -0.3, 8.8 - k * 1.2); gl.rotation.set(0, sd * 0.2, sd * 0.12); body.add(gl); }   // gill slits
+      for (let k = 0; k < 2; k++) { const sc = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 3 - k), scarM); sc.position.set(sd * (5.3 - k * 0.4), 3.2 - k * 0.9, 12 - k * 2.5); sc.rotation.set(0.3 * sd, sd * 0.35, 0); body.add(sc); }   // old scars
+      const pec = new THREE.Mesh(finShape([[0, 0], [5, 0, 9, -7.5], [3.5, -4, 0, 0]], 0.7), finM); pec.rotation.set(0, sd > 0 ? -Math.PI / 2 : Math.PI / 2, 0); pec.position.set(sd * 5.8, -3.4, 7.5); pec.rotation.z = sd * 0.5; pec.scale.setScalar(1.3); body.add(pec);   // pectoral fins, swept back
     }
-    const dorsal = new THREE.Mesh(finShape([[5, 0], [-5.5, 0], [-4.5, 5, -7.5, 10.5], [-1, 6, 5, 0]], 0.9), finM); dorsal.rotation.y = -Math.PI / 2; dorsal.position.set(0, 3.7, 1.5); body.add(dorsal);   // the fin that breaks the water
+    const dorsal = new THREE.Mesh(finShape([[5, 0], [-5.5, 0], [-4.5, 5, -7.5, 10.5], [-1, 6, 5, 0]], 0.9), finM); dorsal.rotation.y = -Math.PI / 2; dorsal.position.set(0, 5.5, 1.5); dorsal.scale.setScalar(1.15); body.add(dorsal);   // the fin that breaks the water
     const tail = new THREE.Group(); tail.position.set(0, 0, -9.5); G.add(tail);
-    blob(3.5, 3.3, 7.5, 0, 0.2, -4, -0.4, tail);
+    blob(5.6, 5.2, 6, 0, 0.1, 0.5, -0.8, tail);   // the haunch, blending body into tail
+    blob(4.4, 4.2, 8, 0, 0.2, -4.5, -0.6, tail);
     const tail2 = new THREE.Group(); tail2.position.set(0, 0.3, -10.5); tail.add(tail2);
-    blob(1.9, 2.1, 4.5, 0, 0, -2.5, -0.2, tail2);
-    const fin2 = new THREE.Mesh(finShape([[1.5, 0], [-1.5, 0], [-1.6, 2.2], [1.5, 0]], 0.5), finM); fin2.rotation.y = -Math.PI / 2; fin2.position.set(0, 2.9, -6); tail.add(fin2);
-    const caudal = new THREE.Mesh(finShape([[1.5, 0], [-2, 2, -6.5, 11], [-3.5, 4, -1, 0], [-3.5, -3, -5.5, -7.5], [-0.5, -3, 1.5, 0]], 0.6), finM); caudal.rotation.y = -Math.PI / 2; caudal.position.set(0, 0, -6); tail2.add(caudal);   // the great crescent tail
+    blob(2.7, 3.0, 5, 0, 0, -2.5, -0.3, tail2);
+    const fin2 = new THREE.Mesh(finShape([[1.5, 0], [-1.5, 0], [-1.6, 2.2], [1.5, 0]], 0.5), finM); fin2.rotation.y = -Math.PI / 2; fin2.position.set(0, 3.9, -6.5); fin2.scale.setScalar(1.3); tail.add(fin2);
+    const caudal = new THREE.Mesh(finShape([[1.5, 0], [-2, 2, -6.5, 11], [-3.5, 4, -1, 0], [-3.5, -3, -5.5, -7.5], [-0.5, -3, 1.5, 0]], 0.6), finM); caudal.rotation.y = -Math.PI / 2; caudal.position.set(0, 0, -6); caudal.scale.setScalar(1.2); tail2.add(caudal);   // the great crescent tail
     G.scale.setScalar(0.88); G.visible = false; scene.add(G);
     return { G, body, jaw, tail, tail2 };
   }
@@ -14029,7 +14030,7 @@ window.__pgBoot = () => {
     if (!MEG.on || MEG.st === 'dying' || MEG.y < -14) return false;
     const a = megPt(19, 0), b = megPt(-22, 0), abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, L2 = abx * abx + aby * aby + abz * abz;
     const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (y - a.y) * aby + (z - a.z) * abz) / L2)), d = Math.hypot(x - (a.x + abx * t), y - (a.y + aby * t), z - (a.z + abz * t));
-    if (d > 6.5 + (MEG.st === 'stalk' ? 3 : 0)) return false;
+    if (d > 8.5 + (MEG.st === 'stalk' ? 4 : 0)) return false;
     const exposed = MEG.st === 'bite' || MEG.st === 'breach' || MEG.st === 'stun';
     megHurt(dmg * (exposed ? 1.6 : 1), { x, y: Math.max(y, 1), z }); return true;
   }
@@ -14050,12 +14051,12 @@ window.__pgBoot = () => {
     let spd = 0, tx = sx, tz = sz, wantY = -6, open = 0, swim = 1, turn = 1.5, wantPitch = 0, wantRoll = 0;
     switch (MEG.st) {
       case 'stalk':   // the fin circles, tighter and tighter
-        MEG.rad = Math.max(110, MEG.rad - dt * 9); MEG.ang += dt * (24 / MEG.rad); tx = sx + Math.sin(MEG.ang) * MEG.rad; tz = sz + Math.cos(MEG.ang) * MEG.rad; spd = 26; wantY = MEG.t < 2 ? -30 + 25.5 * (MEG.t / 2) : -4.5;
+        MEG.rad = Math.max(110, MEG.rad - dt * 9); MEG.ang += dt * (24 / MEG.rad); tx = sx + Math.sin(MEG.ang) * MEG.rad; tz = sz + Math.cos(MEG.ang) * MEG.rad; spd = 26; wantY = MEG.t < 2 ? -30 + 23 * (MEG.t / 2) : -7;
         if (!MEG.told.stalk && MEG.t > 4) { MEG.told.stalk = true; toast('Keep yer guns on that fin! Shoot it while it circles.'); }
         if (MEG.t > 12 + Math.random() * 6 * dt * 60 / 60 + (MEG.hp / MEG.max) * 5) megSt(MEG.hp < MEG.max * 0.7 && Math.random() < 0.45 ? 'breachIn' : 'charge');
         break;
       case 'charge':   // straight for the hull, dropping under as it closes
-        spd = 44; swim = 1.8; turn = 2.6; wantY = d < 140 ? -10 : -4.5;
+        spd = 44; swim = 1.8; turn = 2.6; wantY = d < 140 ? -12 : -7;
         if (d < (tg ? tg.r : 4) + 24) { megSt('bite'); MEG.h = Math.atan2(sx - MEG.x, sz - MEG.z); }
         if (MEG.t > 14) megSt('stalk');
         break;
