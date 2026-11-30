@@ -3427,27 +3427,41 @@ window.__pgBoot = () => {
     const lf = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshLambertMaterial({ color: 0x5aa040 })); lf.scale.set(0.5, 0.15, 1.3); lf.position.set(0.08, 0.02, 0.98); tw.add(lf);
   }
   // ---- Monke's moves, for the captain who wields the Twig ----
-  const MKP = { act: null, t: 0, dur: 0, side: 1, next: null, cd: 0, lastKind: null };
+  const MKP = { act: null, t: 0, dur: 0, side: 1, next: null, cd: 0, lastKind: null }, _MKP = MKP, _MKP_IDLE = { act: null };
+  const MK_MELEE = [['parry', 0.78, 'PARRY'], ['parryYawn', 0.8, '*yawn*'], ['parryBanana', 1.0, '*munch*'], ['parryFinger', 0.6, 'ONE FINGER'], ['bonk', 0.6, 'BONK'], ['parry', 0.78, 'NOPE']];
+  const MK_RANGED = [['flip', 0.9, 'OOK!'], ['dodge', 0.5, 'MISSED'], ['lean', 1.2, '*leans back, very slowly*'], ['catch', 1.4, 'CAUGHT IT'], ['teeth', 1.2, 'CHOMP'], ['tink', 0.4, 'TINK']];
+  const MK_AFTER = [['laugh', 1.0, 'HOO HOO HA HA'], ['beckon', 0.9, '*beckons* come on then'], ['scratch', 1.0, '*scratches his armpit*'], ['wiggle', 1.0, '*wiggles*']];
+  function monkeRemoteMove(ch, d) {   // another captain's Monke parried/dodged something: play the same move on him here
+    if (!ch || !ch.monke || !d) return; const at = new THREE.Vector3(); ch.root.getWorldPosition(at); at.y += 1.3;
+    if (d.r) { ch.mkReady = MKC.WIN; ch.mkp = null; try { dmgNum(at, 'COME ON THEN', 'heavy'); } catch (e) {} return; }
+    const k = (d.l === 'm' ? MK_MELEE : MK_RANGED)[d.i | 0]; if (!k) return;
+    ch.mkReady = 0; ch.mkp = { act: k[0], t: 0, dur: k[1], side: d.s < 0 ? -1 : 1, next: d.a >= 0 && MK_AFTER[d.a | 0] ? MK_AFTER[d.a | 0] : null };
+    try { dmgNum(at, k[2], 'heavy'); (d.l === 'm' ? SFX.parry : SFX.clang)(at); } catch (e) {}
+    if (d.l === 'm') for (let i = 0; i < 6; i++) puff(at.x + (Math.random() - 0.5) * 0.4, at.y - 0.3, at.z + (Math.random() - 0.5) * 0.4, { color: 0xffe08a, size: 0.12, life: 0.3, grow: 0.2, vx: (Math.random() - 0.5) * 5, vy: Math.random() * 3, vz: (Math.random() - 0.5) * 5, op: 1 });
+  }
   function monkeDefend(n) {
     if (MKP.cd > 0) return; MKP.cd = 0.35;   // (a flurry of hits gets one show; he still takes none of them)
     let foe = null, fd = 5; try { for (const t of pistolTargets()) { const d = Math.hypot(t.pos.x - P.pos.x, t.pos.z - P.pos.z); if (d < fd) { fd = d; foe = t; } } } catch (e) {}
     const at = { x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, say = t => { try { dmgNum(at, t, 'heavy'); } catch (e) {} };
-    const melee = [['parry', 0.78, 'PARRY'], ['parryYawn', 0.8, '*yawn*'], ['parryBanana', 1.0, '*munch*'], ['parryFinger', 0.6, 'ONE FINGER'], ['bonk', 0.6, 'BONK'], ['parry', 0.78, 'NOPE']];
-    const ranged = [['flip', 0.9, 'OOK!'], ['dodge', 0.5, 'MISSED'], ['lean', 1.2, '*leans back, very slowly*'], ['catch', 1.4, 'CAUGHT IT'], ['teeth', 1.2, 'CHOMP'], ['tink', 0.4, 'TINK']];
-    const L = foe ? melee : ranged; let k = L[Math.floor(Math.random() * L.length)]; if (k[0] === MKP.lastKind) k = L[(L.indexOf(k) + 1) % L.length]; MKP.lastKind = k[0];
+    const L = foe ? MK_MELEE : MK_RANGED; let k = L[Math.floor(Math.random() * L.length)]; if (k[0] === MKP.lastKind) k = L[(L.indexOf(k) + 1) % L.length]; MKP.lastKind = k[0];
     MKP.act = k[0]; MKP.t = 0; MKP.dur = k[1]; MKP.side = Math.random() < 0.5 ? -1 : 1; say(k[2]);
     try { (foe ? SFX.parry : SFX.clang)(P.pos); } catch (e) {}
     if (foe) for (let i = 0; i < 6; i++) puff(P.pos.x + (Math.random() - 0.5) * 0.4, P.pos.y + 1.0, P.pos.z + (Math.random() - 0.5) * 0.4, { color: 0xffe08a, size: 0.12, life: 0.3, grow: 0.2, vx: (Math.random() - 0.5) * 5, vy: Math.random() * 3, vz: (Math.random() - 0.5) * 5, op: 1 });
     if (k[0] === 'bonk' && foe) setTimeout(() => { try { dmgNum({ x: foe.pos.x, y: foe.pos.y + 2, z: foe.pos.z }, 'BONK', 'heavy'); SFX.clang(foe.pos); } catch (e) {} }, 300);
-    if (Math.random() < 0.35) MKP.next = [['laugh', 1.0, 'HOO HOO HA HA'], ['beckon', 0.9, '*beckons* come on then'], ['scratch', 1.0, '*scratches his armpit*'], ['wiggle', 1.0, '*wiggles*']][Math.floor(Math.random() * 4)];
+    let ai = -1; if (Math.random() < 0.35) { ai = Math.floor(Math.random() * MK_AFTER.length); MKP.next = MK_AFTER[ai]; }
+    if (window.__mpMkd) window.__mpMkd({ l: foe ? 'm' : 'r', i: L.indexOf(k), s: MKP.side, a: ai });
   }
-  function monkePose(ch, dt) {   // laid over the normal animation, after it's posed the skeleton
-    MKP.cd = Math.max(0, MKP.cd - dt); ch.body.position.x = 0; ch.body.position.z = 0; ch.head.rotation.z = 0;
-    MKC.cd = Math.max(0, MKC.cd - dt); if (MKC.ready > 0) { MKC.ready -= dt; if (MKC.ready <= 0) { MKC.ready = 0; MKC.cd = Math.max(MKC.cd, 1); } }
-    if (STATE.sword !== 'twig') MKC.ready = 0;
+  function monkePose(ch, dt) {   // laid over the normal animation, after it's posed the skeleton (ours, or another captain's Monke)
+    const me = ch === player; ch.body.position.x = 0; ch.body.position.z = 0; ch.head.rotation.z = 0;
+    if (me) {
+      _MKP.cd = Math.max(0, _MKP.cd - dt);
+      MKC.cd = Math.max(0, MKC.cd - dt); if (MKC.ready > 0) { MKC.ready -= dt; if (MKC.ready <= 0) { MKC.ready = 0; MKC.cd = Math.max(MKC.cd, 1); } }
+      if (STATE.sword !== 'twig') MKC.ready = 0;
+    } else if (ch.mkReady > 0) ch.mkReady = Math.max(0, ch.mkReady - dt);
+    const MKP = me ? _MKP : ch.mkp || _MKP_IDLE, ready = me ? MKC.ready : ch.mkReady || 0;
     if (ch.mkc) { monkeCounterPose(ch, dt); return; }
-    if (MKC.ready > 0 && !MKP.act) {   // the counter stance: low, twig up, daring them
-      const k = Math.min(1, (MKC.WIN - MKC.ready) / 0.12) * Math.min(1, MKC.ready / 0.15);
+    if (ready > 0 && !MKP.act) {   // the counter stance: low, twig up, daring them
+      const k = Math.min(1, (MKC.WIN - ready) / 0.12) * Math.min(1, ready / 0.15);
       ch.body.position.y -= 0.1 * k; ch.legs.forEach(l => { l.rotation.x -= 0.45 * k; }); ch.knees.forEach(q => { q.rotation.x += 0.8 * k; });
       const A_ = ch.arms; A_[1].rotation.x += (-2.0 - A_[1].rotation.x) * k; A_[1].rotation.z += (0.6 - A_[1].rotation.z) * k; A_[0].rotation.x += (-1.1 - A_[0].rotation.x) * k; ch.upper.rotation.x += 0.2 * k;
       return;
@@ -3476,7 +3490,7 @@ window.__pgBoot = () => {
       case 'wiggle': ch.body.rotation.z += Math.sin(MKP.t * 18) * 0.25; ch.upper.rotation.y += 0.6; ch.head.rotation.y = 1.0; break;
     }
     if (MKP.act !== 'flip') poseBlend(objs, s0, easeEnv(u, MKP.dur, /^parry|^bonk/.test(MKP.act) ? 0.05 : 0.2));
-    if (u >= 1) { MKP.act = null; if (MKP.next) { const T = MKP.next; MKP.next = null; MKP.act = T[0]; MKP.t = 0; MKP.dur = T[1]; try { dmgNum({ x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, T[2], 'heavy'); } catch (e) {} } }
+    if (u >= 1) { MKP.act = null; if (MKP.next) { const T = MKP.next; MKP.next = null; MKP.act = T[0]; MKP.t = 0; MKP.dur = T[1]; try { const at = new THREE.Vector3(); ch.root.getWorldPosition(at); at.y += 1.3; dmgNum(at, T[2], 'heavy'); } catch (e) {} } }
   }
   // ---- Monke's counter (R with the Twig): for a moment after, any blow that lands sends him flipping over it,
   //      smacking the attacker in the face mid-flip, onto the attacker's head, and back again ----
@@ -3489,7 +3503,7 @@ window.__pgBoot = () => {
   function monkeCounterArm() {
     if (STATE.sword !== 'twig' || !player || !player.monke || player.mkc || MKC.ready > 0) return;
     if (MKC.cd > 0) { toast(`Monke's catchin' his breath... (${Math.ceil(MKC.cd)}s)`); return; }
-    MKC.ready = MKC.WIN; MKP.act = null; MKP.next = null;
+    MKC.ready = MKC.WIN; MKP.act = null; MKP.next = null; if (window.__mpMkd) window.__mpMkd({ r: 1 });
     try { dmgNum({ x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, 'COME ON THEN', 'heavy'); } catch (e) {}
   }
   addEventListener('keydown', e => { if (e.repeat || uiOpen || talk) return; if (e.key.toLowerCase() === 'r' && STATE.sword === 'twig') monkeCounterArm(); });
@@ -3966,7 +3980,7 @@ window.__pgBoot = () => {
       body.rotation.y = c.yaw;
       if (ch.props.blade) { ch.props.blade.rotation.x = c.wrX; ch.props.blade.rotation.y = c.wrY; }   // the wrist: cocked back on the wind-up, snapping through on the strike
     };
-    if (o.monke) { monkeBody(root, body, upper, legs, knees, arms, forearms, head, new Set([blob])); ch.monke = true; const up = ch.update; ch.update = (...a) => { up(...a); if (ch === player) monkePose(ch, a[0] || 0); else if (ch.mkc) monkeCounterPose(ch, a[0] || 0); }; }
+    if (o.monke) { monkeBody(root, body, upper, legs, knees, arms, forearms, head, new Set([blob])); ch.monke = true; const up = ch.update; ch.update = (...a) => { up(...a); if (ch === player) monkePose(ch, a[0] || 0); else monkePose(ch, a[0] || 0); }; }
     root.userData.rig = true; bakeRig(root, new Set([blob]));   // dozens of little meshes per pirate become a handful: far fewer draw calls with a crowd about
     return ch;
   }
@@ -9448,7 +9462,7 @@ window.__pgBoot = () => {
   }
   function pistolHit(t, dm, fx, fz, heavy, tag) {
     if (t.k === 'm') { megHurt(dm, t.pos); return; }
-    if (t.k === 'p') { const pd = Math.min(70, Math.round(dm * 0.6)); if (window.__mpGunHit) window.__mpGunHit(t.peer, pd); dmgNum(t.pos, tag ? `${pd}${tag}` : `${pd}`, tag ? 'crit' : 'heavy'); puff(t.pos.x, t.pos.y + 1.3, t.pos.z, { color: 0xb02020, size: 0.7, life: 0.35, grow: 1, op: 0.9 }); return; }   // vs players: 60% damage, at most 70 a shot
+    if (t.k === 'p') { const pd = Math.min(70, Math.round(dm * 0.6)); if (window.__mpGunHit) window.__mpGunHit(t.peer, pd); const mq = MP.peers.get(t.peer); if (!(mq && mq.tgt && mq.tgt.sw === 'twig')) dmgNum(t.pos, tag ? `${pd}${tag}` : `${pd}`, tag ? 'crit' : 'heavy'); puff(t.pos.x, t.pos.y + 1.3, t.pos.z, { color: 0xb02020, size: 0.7, life: 0.35, grow: 1, op: 0.9 }); return; }   // vs players: 60% damage, at most 70 a shot
     if (t.k === 'b') { hitBandit(t.o, dm); dmgNum(t.o.pos, tag ? `${dm}${tag}` : `${dm}`, tag ? 'crit' : heavy ? 'heavy' : ''); banditFlinch(t.o, heavy, fx, fz); }
     else { if (hitFighter(t.o, dm, heavy) !== false) dmgNum(t.o.pos, tag ? `${dm}${tag}` : `${dm}`, tag ? 'crit' : heavy ? 'heavy' : ''); if (t.o.st === 'dead') try { swordOnKill(); } catch (e) {} }
   }
@@ -17973,7 +17987,9 @@ window.__pgBoot = () => {
       window.__mpMkc = d => { if (online()) MP.room.emit('mkc', d).catch(() => {}); };
       MP.room.on('mkc', m => { if (m.isMe || !m.data) return; const p = MP.peers.get(m.peer), d = m.data; if (!p || !p.ch || !p.ch.monke) return;
         const fx = new THREE.Vector3(+d.x || 0, +d.y || 0, +d.z || 0), tp = d.tp && d.tp === MP.me ? player : d.tp && MP.peers.get(d.tp) ? MP.peers.get(d.tp).ch : null;
-        p.ch.mkc = { t: 0, head: tp ? monkeHeadOf(tp, fx) : () => fx.clone() }; });
+        p.ch.mkReady = 0; p.ch.mkp = null; p.ch.mkc = { t: 0, head: tp ? monkeHeadOf(tp, fx) : () => fx.clone() }; });
+      window.__mpMkd = d => { if (online()) MP.room.emit('mkd', d).catch(() => {}); };
+      MP.room.on('mkd', m => { if (m.isMe || !m.data) return; const p = MP.peers.get(m.peer); if (p) monkeRemoteMove(p.ch, m.data); });
       window.__mpGunHit = (peer, dmg) => { MP.room.emit('pvp', { to: peer, dmg: Math.max(1, Math.round(dmg)), g: 1 }).catch(() => {}); };
       // Kraken strikes are applied by the ship owner, so hull damage is authoritative.
       // Sword of the Sea vs players: the target's own game runs its kraken on their ship (full attack, they can fight back);
