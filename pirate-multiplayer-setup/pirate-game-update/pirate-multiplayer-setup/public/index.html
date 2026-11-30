@@ -17658,15 +17658,16 @@ window.__pgBoot = () => {
   const mpHud = document.createElement('div');
   mpHud.style.cssText = 'position:absolute;left:16px;top:84px;color:#fff8e6;font-size:13px;text-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none;line-height:1.5';
   document.body.appendChild(mpHud);
+  const mpShown = p => p.tgt && p.tgt.sw === 'twig' ? 'Monke' : p.name;   // a captain wielding the Twig IS Monke, name and all
   function mpDrawHud() {
-    const rows = [...MP.peers.values()].map(p => '&#9875; ' + (p.name || 'Pirate').replace(/[<>&]/g, ''));
+    const rows = [...MP.peers.values()].map(p => '&#9875; ' + (mpShown(p) || 'Pirate').replace(/[<>&]/g, ''));
     mpHud.innerHTML = MP.room ? (rows.length ? '<b>Online crew</b><br>' + rows.join('<br>') : 'Multiplayer on &middot; waiting for other pirates&hellip; (share the link!)') : '';
   }
   async function mpNameFor(p, by) {
     try {
       if (!MP.user || !by) return;
       if (!MP.names[by]) { const ps = await MP.user.profiles([by]); MP.names[by] = (ps[by] && ps[by].name) || ''; }
-      if (MP.names[by]) { p.name = MP.names[by]; p.tag.textContent = p.name; mpDrawHud(); }
+      if (MP.names[by]) { p.name = MP.names[by]; p.tag.textContent = mpShown(p); mpDrawHud(); }
     } catch (e) {}
   }
   // Build a remote pirate's look exactly the way playerLook() builds yours (Sword of the Sea wearers get the marine outfit).
@@ -17702,6 +17703,7 @@ window.__pgBoot = () => {
         p.shipVx = Math.max(-45, Math.min(45, (d.sh.x - p.tgt.sh.x) / elapsed));
         p.shipVz = Math.max(-45, Math.min(45, (d.sh.z - p.tgt.sh.z) / elapsed));
       }
+      if (!p.tgt || (p.tgt.sw === 'twig') !== (d.sw === 'twig')) setTimeout(() => { try { mpDrawHud(); if (window.__mpRetag) window.__mpRetag(); } catch (e) {} }, 0);
       p.tgt = d; p.tgtAt = performance.now();
     }
     for (const id of [...MP.peers.keys()]) if (!seen.has(id)) mpRemove(id);
@@ -17931,7 +17933,7 @@ window.__pgBoot = () => {
       MP.room.on('bounties', m => { if (m.peer !== 'server' || !m.data) return; try { setPlayerBounties(m.data.list); } catch (e) {} });
       MP.room.on('bclaim', m => { const d = m.data; if (m.peer !== 'server' || !d || !(d.gold > 0)) return; addGold(Math.min(50000, Math.floor(d.gold)), `Bounty claimed on ${String(d.name || 'a wanted captain').replace(/[<>&]/g, '')}!`); try { SFX.fanfare(); } catch (e) {} });
       MP.room.on('wanted', m => { const d = m.data; if (m.peer !== 'server' || !d || !(d.gold > 0)) return; toast(`☠ Ye sank ${String(d.name || 'a captain').replace(/[<>&]/g, '')}'s ship! There's now a bounty of ${Math.floor(d.gold).toLocaleString()} gold on yer head.`); });
-      window.__mpRetag = () => { for (const p of MP.peers.values()) { if (!p.tag || !p.name) continue; const b = BNT.players.find(e => e[0] === p.name), lg = p.tgt && p.tgt.lg > 0 ? `★${p.tgt.lg | 0} ` : ''; p.tag.textContent = lg + p.name + (b ? `  ☠ WANTED ${b[1].toLocaleString()}g` : ''); p.tag.style.color = b ? '#ffb0a0' : ''; } };
+      window.__mpRetag = () => { for (const p of MP.peers.values()) { if (!p.tag || !p.name) continue; const b = BNT.players.find(e => e[0] === p.name), lg = p.tgt && p.tgt.lg > 0 ? `★${p.tgt.lg | 0} ` : ''; p.tag.textContent = lg + mpShown(p) + (b ? `  ☠ WANTED ${b[1].toLocaleString()}g` : ''); p.tag.style.color = b ? '#ffb0a0' : ''; } };
       MP.room.on('raidwave', m => { const d = m.data; if (m.peer !== 'server' || !d || !(d.w > 1)) return; toast(`More Blackwater sails on the horizon! Wave ${d.w}: ${d.n} more ships.`); });
       MP.room.on('bwhit', m => { const d = m.data; if (m.peer !== 'server' || !d || d.to !== MP.me) return; try { bwHitMe(Math.min(70, +d.dmg || 0), d.sw === 1, d.w ? 'wave' : d.v ? 'spike' : d.b ? 'bile' : d.e ? 'erupt' : ''); } catch (e) {} });
       MP.room.on('bwslam', m => { if (m.peer !== 'server' || !m.data) return; try { bwFxWave(m.data.x, m.data.z); } catch (e) {} });
