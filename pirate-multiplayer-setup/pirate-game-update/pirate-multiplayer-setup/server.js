@@ -112,7 +112,7 @@ const hornOwns = q => !!(HORN.owner && q && (q.acct || '').toLowerCase() === HOR
 const giftsPending = new Map();   // gift id -> { admin, name, amount, timer }
 const hornMsg = q => serverEmit('horn', { owner: HORN.owner, mine: hornOwns(q) });
 // ---------- the Cursed Blade: only the accounts named in CURSED_PLAYERS (comma-separated, in Render's Environment tab) may claim it ----------
-const CURSED = (process.env.CURSED_PLAYERS || HORN.owner || 'bob3').split(',').map(n => n.trim().toLowerCase()).filter(Boolean);
+const CURSED = [...new Set([...(process.env.CURSED_PLAYERS || HORN.owner || 'bob3').split(','), 'diddy blud'].map(n => n.trim().toLowerCase()).filter(Boolean))];   // diddy blud may always claim it, whatever the env says
 console.log(`The Cursed Blade can be claimed by: ${CURSED.join(', ')}`);
 const cursedMsg = q => serverEmit('cursed', { ok: !!(q && CURSED.includes((q.acct || '').toLowerCase())) });
 function hornClaim(me) { send(me.ws, hornMsg(me)); }   // the game asks who holds the horn
