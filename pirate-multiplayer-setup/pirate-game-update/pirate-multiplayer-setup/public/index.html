@@ -164,6 +164,21 @@
   @keyframes ovlIn { from { opacity: 0; } to { opacity: 1; } }
   .ovl .box { background: linear-gradient(180deg, #f6ebd0, #ecdcb6); border: 2px solid #3a2410; border-radius: 14px; box-shadow: 0 0 0 4px #7a5430, 0 0 0 6px #3a2410, 0 20px 60px rgba(0,0,0,.55); padding: 20px 22px 18px; animation: boxIn .22s ease-out; color: #2a1a0c; }
   @keyframes boxIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+  .invMats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .invHead { display: flex; justify-content: space-between; font: 700 13px var(--body); letter-spacing: .5px; text-transform: uppercase; color: #6b3a1a; margin: 4px 0 6px; }
+  .invGrid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+  .islot { position: relative; aspect-ratio: 1; border-radius: 7px; background: linear-gradient(180deg, #d9c294, #c8ad7a); border: 1px solid #7a5430; box-shadow: inset 0 2px 4px rgba(60,30,10,.35); cursor: pointer; }
+  .islot.empty { background: rgba(122,84,48,.18); cursor: default; }
+  .islot.sel { outline: 2px solid #b8321a; outline-offset: 1px; }
+  .islot canvas { width: 100%; height: 100%; display: block; }
+  .islot b { position: absolute; right: 3px; bottom: 1px; font: 700 12px var(--body); color: #fff3d6; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+  .invInfo { margin-top: 12px; min-height: 64px; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+  .invDesc h3 { margin: 0 0 4px; font: 700 16px var(--body); color: #5a2010; } .invDesc h3 span { font-weight: 400; opacity: .7; } .invDesc p { margin: 0; font-size: 14px; }
+  .invAct { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+  .gearRow { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; margin-bottom: 8px; }
+  .gcard { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; border: 1px solid #7a5430; background: rgba(255,250,235,.5); cursor: pointer; }
+  .gcard.on { background: linear-gradient(180deg, #7a5430, #5a3a1e); color: #fff3d6; }
+  .gcard canvas { width: 80px; height: 27px; flex-shrink: 0; } .gcard b { display: block; font-size: 14px; } .gcard span { font-size: 12px; opacity: .8; }
   .ovl h2 { font-family: var(--title); font-weight: 700; font-size: 21px; letter-spacing: 1.2px; color: #5a2010; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid rgba(90,58,30,.3); }
   .ovl .box::-webkit-scrollbar { width: 10px; } .ovl .box::-webkit-scrollbar-thumb { background: #b08a5a; border-radius: 6px; border: 2px solid #ecdcb6; } .ovl .box::-webkit-scrollbar-track { background: transparent; }
   .ovl button { background: linear-gradient(180deg, #fbf3df, #ead7ad); border: 1px solid #7a5430; border-radius: 8px; color: #2a1a0c; font: 600 14px var(--body); box-shadow: 0 2px 0 #9a7444; transition: transform .1s, box-shadow .1s, background .15s; }
@@ -210,12 +225,13 @@
 <div id="tags"></div>
 <div id="hudR"><div id="clock"></div><div id="gold"><span class="coin"></span><span id="goldN">0</span></div><div id="quest"><div id="qTitle"></div><div id="qObj"></div><div id="qDist"><span id="qArrow"></span><span id="qDistT"></span></div></div></div>
 <canvas id="mini" width="200" height="200"></canvas>
-<div id="btns"><button id="menuBtn">Esc &middot; Menu</button><button data-ui="custom">C &middot; Customize</button><button data-ui="quests">Q &middot; Quests</button><button data-ui="map">M &middot; Map</button><button data-ui="forge">I &middot; Swords</button><button data-ui="acct" id="acctBtn">Account</button><button data-ui="admin" id="adminBtn" style="display:none">Admin</button><button id="sndBtn">N &middot; Sound on</button></div>
+<div id="btns"><button id="menuBtn">Esc &middot; Menu</button><button data-ui="custom">C &middot; Customize</button><button data-ui="quests">Q &middot; Quests</button><button data-ui="map">M &middot; Map</button><button data-ui="inv">Tab &middot; Inventory</button><button data-ui="forge">I &middot; Swords</button><button data-ui="acct" id="acctBtn">Account</button><button data-ui="admin" id="adminBtn" style="display:none">Admin</button><button id="sndBtn">N &middot; Sound on</button></div>
 <div id="toast"></div>
 <div id="weapons"><div data-w="cutlass">1 &middot; Cutlass</div><div data-w="pistol">2 &middot; Pistol</div><div id="hornSlot" style="display:none">3 &middot; Serpent Horn</div></div>
 <div id="hurt"></div><div id="fade"></div>
 <div id="panel" class="ovl"><div class="box"><div class="tabs"><button data-t="pirate">Your pirate</button><button data-t="ship">Your ship</button><button data-t="serpent">Your serpent</button></div><div id="panelBody"></div><div class="foot"><button class="close">Done</button></div></div></div>
 <div id="qlog" class="ovl"><div class="box"><h2>Quest log</h2><div id="qlist"></div><div class="foot"><button class="close">Close</button></div></div></div>
+<div id="inv" class="ovl"><div class="box" style="width:min(640px,calc(100vw - 32px))"><h2>Inventory</h2><div class="tabs"><button data-t="items">Items</button><button data-t="gear">Equipment</button></div><div id="invBody"></div><div class="foot"><button class="close">Close</button></div></div></div>
 <div id="forge" class="ovl"><div class="box"><h2>Swords and the forge</h2><div id="mats"></div><div id="swordList"></div><div class="foot"><button class="close">Close</button></div></div></div>
 <div id="acct" class="ovl"><div class="box"><h2>Captain's accounts</h2><div id="acctList"></div>
 <div class="row"><input id="acctName" maxlength="20" placeholder="New captain's name"><button id="acctNew">Create account</button></div>
@@ -7159,6 +7175,7 @@ window.__pgBoot = () => {
     bigmap.style.display = which === 'map' ? 'flex' : 'none';
     if (which !== 'map') routeTools.style.display = 'none';
     forgeEl.style.display = which === 'forge' ? 'flex' : 'none';
+    document.getElementById('inv').style.display = which === 'inv' ? 'flex' : 'none'; if (which === 'inv') { invSel = -1; renderInv(); }
     acctEl.style.display = which === 'acct' ? 'flex' : 'none';
     if (which === 'acct') { acctMsg.textContent = ''; renderAcct(); }
     adminEl.style.display = which === 'admin' && isAdmin ? 'flex' : 'none';
@@ -7169,7 +7186,7 @@ window.__pgBoot = () => {
     if (which === 'forge') renderForge();
     for (const k in keys) keys[k] = false;
   }
-  function closeUI() { uiOpen = null; panel.style.display = qlog.style.display = bigmap.style.display = forgeEl.style.display = acctEl.style.display = adminEl.style.display = 'none'; const trd = document.getElementById('trade'); if (trd) trd.style.display = 'none'; const ih = document.getElementById('isleHall'); if (ih) ih.style.display = 'none'; const se = document.getElementById('settings'); if (se) se.style.display = 'none'; const kp = document.getElementById('krpick'); if (kp) kp.style.display = 'none'; const ep = document.getElementById('elpick'); if (ep) ep.style.display = 'none'; const up = document.getElementById('upgr'); if (up) up.style.display = 'none'; }
+  function closeUI() { uiOpen = null; document.getElementById('inv').style.display = 'none'; panel.style.display = qlog.style.display = bigmap.style.display = forgeEl.style.display = acctEl.style.display = adminEl.style.display = 'none'; const trd = document.getElementById('trade'); if (trd) trd.style.display = 'none'; const ih = document.getElementById('isleHall'); if (ih) ih.style.display = 'none'; const se = document.getElementById('settings'); if (se) se.style.display = 'none'; const kp = document.getElementById('krpick'); if (kp) kp.style.display = 'none'; const ep = document.getElementById('elpick'); if (ep) ep.style.display = 'none'; const up = document.getElementById('upgr'); if (up) up.style.display = 'none'; }
   function toggleUI(w) { if (uiOpen === w) closeUI(); else openUI(w); }
   document.querySelectorAll('[data-ui]').forEach(b => b.addEventListener('click', () => toggleUI(b.dataset.ui)));
   document.querySelectorAll('.ovl .close').forEach(b => b.addEventListener('click', closeUI));
@@ -7524,6 +7541,7 @@ window.__pgBoot = () => {
     if (k === 'u' && !e.repeat && !talk && !uiOpen) { const tp = nearTradePost(); if (tp) openTrade(tp); }
     if (talk && talk.options && k >= '1' && k <= '9') chooseShip(+k - 1);
     if (!talk && !(sailing && ship && ship.submerged) && !e.repeat && (k === 'c' || k === 'q' || k === 'm' || k === 'i')) toggleUI({ c: 'custom', q: 'quests', m: 'map', i: 'forge' }[k]);
+    if (k === 'tab') { e.preventDefault(); if (!talk && !e.repeat && !(sailing && ship && ship.submerged) && (!uiOpen || uiOpen === 'inv')) toggleUI('inv'); }
     if (k === 'escape') { if (talk) closeDialog(); else if (uiOpen) closeUI(); }
     if (k === ' ') e.preventDefault();
   });
@@ -7668,6 +7686,100 @@ window.__pgBoot = () => {
   const curSword0 = () => { const s = SWORDS[STATE.sword] || SWORDS.rusty; let night = false; try { night = isNight(); } catch (e) {}   // (the clock isn't set up yet while the game is loading)
     return (STATE.sword === 'tidecaller' || STATE.sword === 'ghost') && night ? Object.assign({}, s, { dmg: Math.round(s.dmg * (STATE.sword === 'ghost' ? 1.4 : 1.3)) }) : s; };   // moonlit edge   // Tidecaller: moonlit edge
   function addMat(k, n) { STATE.mats[k] = (STATE.mats[k] || 0) + n; save(); SFX.pickup(); toast(`+${n} ${MATS[k].name}`); }
+  // ---- Inventory: a hold of slots for items (Tab). Add new items to ITEMS; give `use` to make one usable (return true to spend one).
+  const INV_SLOTS = 30;
+  const ITEMS = {
+    locket: { name: 'Silver locket', desc: 'A tarnished locket with a faded portrait inside. Worth a little at any trading post.', icon: 'locket', color: '#c8ccd4', value: 40, stack: 10 },
+    compass: { name: 'Old compass', desc: "A brass compass with a cracked glass. The needle still swings true.", icon: 'compass', color: '#c8973a', value: 70, stack: 10 },
+    goblet: { name: 'Jeweled goblet', desc: 'A gold goblet set with red stones, plundered from a Blackwater captain\'s table.', icon: 'goblet', color: '#e0b030', value: 140, stack: 10 },
+    idol: { name: 'Golden idol', desc: 'A heavy idol of some forgotten sea god. Traders pay handsomely for these.', icon: 'idol', color: '#f0c040', value: 300, stack: 5 },
+    spyglass: { name: 'Brass spyglass', desc: 'A fine officer\'s spyglass, dented but sound.', icon: 'spyglass', color: '#b8862e', value: 90, stack: 10 },
+  };
+  const LOOT = {   // [item, chance] rolls per kill
+    bandit: [['locket', 0.18], ['compass', 0.08]],
+    brig: [['locket', 0.5], ['compass', 0.35], ['spyglass', 0.25], ['goblet', 0.15]],
+    galleon: [['compass', 0.6], ['spyglass', 0.45], ['goblet', 0.45], ['idol', 0.2]],
+  };
+  function invSlots() { if (!Array.isArray(STATE.inv)) STATE.inv = []; while (STATE.inv.length < INV_SLOTS) STATE.inv.push(null); STATE.inv = STATE.inv.map(s => s && ITEMS[s.id] && s.n > 0 ? s : null); return STATE.inv; }
+  function itemCount(id) { return invSlots().reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0); }
+  function addItem(id, n = 1, quiet) {   // returns how many would not fit
+    const I = ITEMS[id]; if (!I) return n; const inv = invSlots(), max = I.stack || 20; let left = n;
+    for (const s of inv) if (left > 0 && s && s.id === id && s.n < max) { const k = Math.min(max - s.n, left); s.n += k; left -= k; }
+    for (let i = 0; i < inv.length && left > 0; i++) if (!inv[i]) { const k = Math.min(max, left); inv[i] = { id, n: k }; left -= k; }
+    const got = n - left; save();
+    if (!quiet) { if (got) { toast(`+${got} ${I.name}`); try { SFX.pickup(); } catch (e) {} } if (left) toast(`Yer hold is full: ${left} ${I.name} left behind.`); }
+    if (uiOpen === 'inv') renderInv(); return left;
+  }
+  function takeItem(id, n = 1) {   // removes n if ye have them all; returns true if it did
+    if (itemCount(id) < n) return false; const inv = invSlots(); let left = n;
+    for (let i = inv.length - 1; i >= 0 && left > 0; i--) { const s = inv[i]; if (s && s.id === id) { const k = Math.min(s.n, left); s.n -= k; left -= k; if (!s.n) inv[i] = null; } }
+    save(); if (uiOpen === 'inv') renderInv(); return true;
+  }
+  function lootRoll(kind) { for (const [id, ch] of LOOT[kind] || []) if (Math.random() < ch) addItem(id, 1); }
+  function drawItemIcon(cv, I) {
+    const c = cv.getContext('2d'), w = cv.width, h = cv.height; c.clearRect(0, 0, w, h); c.save(); c.translate(w / 2, h / 2); c.scale(w / 48, h / 48);
+    const col = I.color || '#ccc', dark = 'rgba(40,24,8,.85)'; c.lineWidth = 2; c.strokeStyle = dark; c.fillStyle = col;
+    const shine = () => { c.fillStyle = 'rgba(255,255,255,.55)'; };
+    switch (I.icon) {
+      case 'locket': c.beginPath(); c.moveTo(0, -18); c.lineTo(0, -10); c.stroke(); c.beginPath(); c.ellipse(0, 2, 11, 13, 0, 0, 6.29); c.fill(); c.stroke(); c.beginPath(); c.ellipse(0, 2, 6, 8, 0, 0, 6.29); c.stroke(); shine(); c.beginPath(); c.ellipse(-4, -3, 2, 3.5, 0.4, 0, 6.29); c.fill(); break;
+      case 'compass': c.beginPath(); c.arc(0, 0, 15, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = '#f4ead2'; c.beginPath(); c.arc(0, 0, 11, 0, 6.29); c.fill(); c.fillStyle = '#b02a1a'; c.beginPath(); c.moveTo(0, -10); c.lineTo(3, 0); c.lineTo(-3, 0); c.fill(); c.fillStyle = '#2a2a2a'; c.beginPath(); c.moveTo(0, 10); c.lineTo(3, 0); c.lineTo(-3, 0); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(0, -17, 3, 0, 6.29); c.fill(); c.stroke(); break;
+      case 'goblet': c.beginPath(); c.moveTo(-12, -16); c.lineTo(12, -16); c.quadraticCurveTo(11, 0, 2, 2); c.lineTo(2, 12); c.lineTo(9, 16); c.lineTo(-9, 16); c.lineTo(-2, 12); c.lineTo(-2, 2); c.quadraticCurveTo(-11, 0, -12, -16); c.fill(); c.stroke(); c.fillStyle = '#c0201a'; for (const x of [-6, 0, 6]) { c.beginPath(); c.arc(x, -8, 2.3, 0, 6.29); c.fill(); } shine(); c.fillRect(-9, -14, 2.5, 8); break;
+      case 'idol': c.beginPath(); c.arc(0, -10, 8, 0, 6.29); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-9, -2); c.lineTo(9, -2); c.lineTo(12, 17); c.lineTo(-12, 17); c.closePath(); c.fill(); c.stroke(); c.fillStyle = dark; c.fillRect(-4, -12, 2.5, 2.5); c.fillRect(1.5, -12, 2.5, 2.5); c.fillRect(-3, -7, 6, 1.5); shine(); c.fillRect(-7, 1, 2.5, 12); break;
+      case 'spyglass': c.rotate(-0.6); c.fillRect(-18, -4, 12, 8); c.strokeRect(-18, -4, 12, 8); c.fillRect(-6, -5, 12, 10); c.strokeRect(-6, -5, 12, 10); c.fillRect(6, -6.5, 12, 13); c.strokeRect(6, -6.5, 12, 13); c.fillStyle = '#6a4a2a'; c.fillRect(-4, -5, 4, 10); shine(); c.fillRect(8, -5, 8, 2); break;
+      default: c.beginPath(); c.arc(0, 0, 14, 0, 6.29); c.fill(); c.stroke();
+    }
+    c.restore();
+  }
+  let invTab = 'items', invSel = -1, invDrag = -1;
+  const invEl = document.getElementById('inv'), invBody = document.getElementById('invBody');
+  invEl.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { invTab = b.dataset.t; invSel = -1; renderInv(); }));
+  function renderInv() {
+    invEl.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === invTab));
+    if (invTab === 'gear') return renderInvGear();
+    const inv = invSlots(), post = nearTradePost(), used = inv.filter(Boolean).length;
+    invBody.innerHTML = `<div class="invMats">${Object.entries(MATS).map(([k, m]) => `<span class="mat"><i style="background:${m.color}"></i>${m.name}: <b>${STATE.mats[k] || 0}</b></span>`).join('')}<span class="mat"><i class="coin"></i>Gold: <b>${STATE.gold.toLocaleString()}</b></span></div>
+      <div class="invHead"><span>Hold</span><span>${used} / ${INV_SLOTS} slots</span></div><div class="invGrid"></div><div class="invInfo"></div>`;
+    const grid = invBody.querySelector('.invGrid'), info = invBody.querySelector('.invInfo');
+    inv.forEach((s, i) => {
+      const d = document.createElement('div'); d.className = 'islot' + (i === invSel ? ' sel' : '') + (s ? '' : ' empty');
+      if (s) { const I = ITEMS[s.id], cv = document.createElement('canvas'); cv.width = cv.height = 96; drawItemIcon(cv, I); d.appendChild(cv); if (s.n > 1) { const b = document.createElement('b'); b.textContent = s.n; d.appendChild(b); } d.title = I.name; d.draggable = true; }
+      d.addEventListener('click', () => { invSel = s ? (invSel === i ? -1 : i) : -1; renderInv(); });
+      d.addEventListener('dragstart', () => { invDrag = i; }); d.addEventListener('dragover', e => e.preventDefault());
+      d.addEventListener('drop', e => { e.preventDefault(); if (invDrag < 0 || invDrag === i) return; const a = inv[invDrag], b = inv[i];
+        if (a && b && a.id === b.id) { const max = ITEMS[a.id].stack || 20, k = Math.min(max - b.n, a.n); b.n += k; a.n -= k; if (!a.n) inv[invDrag] = null; }   // same item: stack them
+        else { inv[invDrag] = b; inv[i] = a; }
+        invSel = i; invDrag = -1; save(); renderInv(); });
+      grid.appendChild(d);
+    });
+    const s = inv[invSel];
+    if (!s) { info.innerHTML = `<p class="note" style="margin:0">${used ? 'Click an item to see it. Drag items to rearrange them, or onto the same item to stack them.' : 'Yer hold is empty. Sink Blackwater ships and beat bandits to find plunder.'}${post ? '' : ' Sell valuables at a trading post.'}</p>`; return; }
+    const I = ITEMS[s.id];
+    info.innerHTML = `<div class="invDesc"><h3>${I.name}${s.n > 1 ? ` <span>× ${s.n}</span>` : ''}</h3><p>${I.desc}</p>${I.value ? `<p class="note" style="margin:4px 0 0">Worth ${I.value} gold each at a trading post${post ? '' : ' (none nearby)'}.</p>` : ''}</div><div class="invAct"></div>`;
+    const act = info.querySelector('.invAct'), btn = (t, fn, off) => { const b = document.createElement('button'); b.textContent = t; b.disabled = !!off; b.addEventListener('click', fn); act.appendChild(b); };
+    if (I.use) btn('Use', () => { if (I.use() !== false) { s.n--; if (!s.n) { inv[invSel] = null; invSel = -1; } save(); } renderInv(); });
+    if (I.value) { btn(`Sell 1 · ${I.value}g`, () => { s.n--; addGold(I.value, `Sold ${I.name.toLowerCase()}`); if (!s.n) { inv[invSel] = null; invSel = -1; } save(); renderInv(); }, !post);
+      if (s.n > 1) btn(`Sell all · ${I.value * s.n}g`, () => { addGold(I.value * s.n, `Sold ${s.n} ${I.name.toLowerCase()}`); inv[invSel] = null; invSel = -1; save(); renderInv(); }, !post); }
+    btn('Drop', () => { s.n--; toast(`Ye toss the ${I.name.toLowerCase()} overboard.`); if (!s.n) { inv[invSel] = null; invSel = -1; } save(); renderInv(); });
+  }
+  function renderInvGear() {
+    const row = (title, list) => `<div class="invHead"><span>${title}</span></div><div class="gearRow">${list}</div>`;
+    const card = (kind, id, name, on, sub) => `<div class="gcard${on ? ' on' : ''}" data-k="${kind}" data-id="${id}"><canvas width="160" height="54"></canvas><div><b>${name}</b><span>${on ? 'Equipped' : sub || 'Click to equip'}</span></div></div>`;
+    const swords = STATE.swords.filter(id => SWORDS[id]), pistols = (STATE.pistols || []).filter(id => PISTOLS[id]), armors = (STATE.armors || []).filter(k => ARMORS[k]);
+    invBody.innerHTML = row('Swords', swords.map(id => card('sword', id, SWORDS[id].name, STATE.sword === id, `Damage ${SWORDS[id].dmg}`)).join(''))
+      + row('Pistols', pistols.map(id => card('pistol', id, PISTOLS[id].name, STATE.pistol === id)).join(''))
+      + row('Armour', armors.length ? armors.map(k => card('armor', k, ARMORS[k].name, STATE.armor === k, ARMORS[k].bonus)).join('') : '<p class="note" style="margin:0">No armour yet.</p>')
+      + '<p class="note" style="margin:10px 0 0">Forge new blades and buy pistols in I · Swords.</p>';
+    invBody.querySelectorAll('.gcard').forEach(el => {
+      const { k, id } = el.dataset, cv = el.querySelector('canvas');
+      try { if (k === 'sword') drawSwordIcon(cv, SWORDS[id].look); else if (k === 'pistol') drawPistolIcon(cv, PISTOLS[id].look); else { const c = cv.getContext('2d'), col = '#' + ((ARMORS[id].look || {}).coat || 0x6b4423).toString(16).padStart(6, '0'); c.fillStyle = col; c.strokeStyle = '#2a1808'; c.lineWidth = 2; c.beginPath(); c.moveTo(62, 8); c.lineTo(98, 8); c.lineTo(112, 20); c.lineTo(104, 26); c.lineTo(100, 48); c.lineTo(60, 48); c.lineTo(56, 26); c.lineTo(48, 20); c.closePath(); c.fill(); c.stroke(); } } catch (e) {}
+      el.addEventListener('click', () => {
+        if (k === 'sword' && STATE.sword !== id) { STATE.sword = id; save(); refreshBlade(); toast(`Equipped the ${SWORDS[id].name}.`); onSwordChanged(); }
+        else if (k === 'pistol' && STATE.pistol !== id) pistolEquip(id);
+        else if (k === 'armor') wearArmor(id);
+        renderInv();
+      });
+    });
+  }
   // the Sword of the Sea: a wave-shaped blade that runs from deep ocean blue at the hilt to sea-foam at the tip,
   // a guard of branching coral with a scallop shell, a grip wrapped in seaweed and a pearl for a pommel
   // The Sword of the Sea: a king's blade from the drowned palace. A gold trident guard set with an aquamarine and a
@@ -10446,6 +10558,7 @@ window.__pgBoot = () => {
     try { swordOnKill(); } catch (e) {}
     questEvent('bandit', b.name);
     addGold(20 + Math.floor(crand() * 26), `Defeated a ${b.name.toLowerCase()}`); addMat('iron', 1 + (crand() < 0.4 ? 1 : 0));
+    try { lootRoll('bandit'); } catch (e) {}
   }
   function hurtPlayer(n) {
     if (window.__god || PLAYER.hp <= 0 || STOM.on || STOM.done || MERM.held) return;
@@ -10636,6 +10749,7 @@ window.__pgBoot = () => {
       else if (KR.lock === tg) { if (Math.hypot(tg.x - P.pos.x, tg.z - P.pos.z) < 700) toast('The kraken drags the raider ship down to the depths!'); }
       else if (tg.galleon) { addGold(600, 'Sank a Blackwater galleon!'); addMat('steel', 4); }
       else { addGold(250, 'Sank a Blackwater raider!'); addMat('steel', 2); }
+      if (!(KR.lock === tg && KR.ally <= 0) && !tg.tut) try { lootRoll(tg.galleon ? 'galleon' : 'brig'); } catch (e) {}
       try { shipBark('fight', ['Huzzah! She\'s going down!', 'That\'s one for Davy Jones!', 'Ha! Sink, ye dogs!'][Math.floor(Math.random() * 3)]); SHIPLIFE.barkT = 6; } catch (e) {}
     }
   }
@@ -16981,7 +17095,7 @@ window.__pgBoot = () => {
         if (r.state !== 'sinking' && r.state !== 'gone') { r.state = 'sinking'; r.sinkT = 0; r.hp = 0; try { SFX.crash(r); } catch (e) {} }
         if (d.by === MP.me) { try { if (!d.kr) { bountyClaim(r, 'sink'); noteWrath(); factionGain(nearestIsle(r.x, r.z, 2500), d.gal ? 8 : 5); } } catch (e) {} } else try { bountyVoid(r); } catch (e) {}
         if (d.by !== MP.me) { if (Math.hypot(r.x - P.pos.x, r.z - P.pos.z) < 700) toast(`${(MP.peers.get(d.by)?.name || 'Another captain')} sank a Blackwater ${d.gal ? 'galleon' : 'raider'}!`); return; }
-        questEvent('raider', d.gal ? 'galleon' : 'brig'); STATE.raiderKills = (STATE.raiderKills || 0) + 1;
+        questEvent('raider', d.gal ? 'galleon' : 'brig'); STATE.raiderKills = (STATE.raiderKills || 0) + 1; try { lootRoll(d.gal ? 'galleon' : 'brig'); } catch (e) {}
         if (d.kr) { addGold(d.gal ? 600 : 250, `Yer kraken sank a Blackwater ${d.gal ? 'galleon' : 'raider'}!`); addMat('steel', d.gal ? 4 : 2); }
         else if (d.gal) { addGold(600, 'Sank a Blackwater galleon!'); addMat('steel', 4); }
         else { addGold(250, 'Sank a Blackwater raider!'); addMat('steel', 2); }
