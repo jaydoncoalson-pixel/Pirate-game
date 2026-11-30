@@ -2433,7 +2433,7 @@ window.__pgBoot = () => {
         const tip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 5, 4), tipM); tip.position.set(0.22 * Math.cos(1.55) - 0.22 * Math.cos(0.78), 0.22 * Math.sin(1.55) - 0.22 * Math.sin(0.78), 0); b.add(tip); }
       colliders.push({ x: X0 + px, z: Z0 + pz, r: 1.0 }); }
     // Monke: a simple, chunky little monkey (a few round shapes, like the crew), the same tricorn the pirates wear, and a twig for a sword
-    { const mx = 2.4, mz = 0.6, m = new THREE.Group(); m.position.set(mx, H(mx, mz), mz); m.rotation.y = Math.PI / 2; g.add(m); MK.mon = m;
+    { const mx = 2.4, mz = 0.6, m = new THREE.Group(); m.position.set(mx, H(mx, mz), mz); m.rotation.order = 'YXZ'; m.rotation.y = Math.PI / 2; g.add(m); MK.mon = m; MK.baseY = m.position.y; MK.baseX = mx; MK.baseZ = mz;
       const fur = lam(0x6b4423), skin = lam(0xd8b08a), black = lam(0x141414);
       const ball = (r, mat, x, y, z, par, sx = 1, sy = 1, sz = 1) => { const q = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat); q.position.set(x, y, z); q.scale.set(sx, sy, sz); par.add(q); return q; };
       const body = new THREE.Group(); m.add(body); MK.body = body;
@@ -2452,6 +2452,7 @@ window.__pgBoot = () => {
         const f = ball(0.05, lam(0xf3f3f3), 0.2, 0.38, -0.1, hat, 0.6, 3.2, 0.6); f.rotation.z = -0.6; }
       const limb = (len, r, mat) => { const p = new THREE.Group(); const l = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 6), mat); l.position.y = -len / 2; p.add(l); return p; };
       const armL = limb(0.4, 0.055, fur); armL.position.set(-0.21, 0.7, 0); body.add(armL); MK.armL = armL;
+      MK.bullet = ball(0.03, lam(0x8a8a90), 0, -0.44, 0.03, armL); MK.bullet.visible = false;   // a caught pistol ball
       const armR = limb(0.4, 0.055, fur); armR.position.set(0.21, 0.7, 0); body.add(armR); MK.armR = armR;
       [-1, 1].forEach(s => { const lg = limb(0.3, 0.065, fur); lg.position.set(s * 0.11, 0.3, 0); m.add(lg); });
       // the twig: a crooked stick with a little cross-twig and a leaf on the end
@@ -2468,22 +2469,81 @@ window.__pgBoot = () => {
   const monkeWorld = () => MK.mon.getWorldPosition(new THREE.Vector3());
   function nearMonke() { if (!MK.mon || sailing || inInterior || DUN.on) return false; const w = MK.mon.parent.position; return Math.hypot(P.pos.x - (w.x + MK.mon.position.x), P.pos.z - (w.z + MK.mon.position.z)) < 3.4; }
   function talkMonke() { talk = { npc: MONKE_NPC, line: 0 }; showLine(); MK.swish = 0.01; try { SFX.blip(); } catch (e) {} }
+  // Monke can't be hurt. Swing at him and he parries every blow; shoot at him and he catches the ball in his paw or
+  // ducks it; fire a broadside at him and the shot locks on to him, then he backflips out of the way or bats it back.
+  const mkWorld = () => new THREE.Vector3(MONKE.x + MK.mon.position.x, MK.mon.parent.position.y + MK.mon.position.y + 0.8, MONKE.z + MK.mon.position.z);
+  const mkAct = (k, dur) => { MK.act = k; MK.actT = 0; MK.actDur = dur; };
+  const mkSay = (txt, pos) => { try { dmgNum(pos || mkWorld(), txt, 'heavy'); } catch (e) {} };
+  function monkeParry() {
+    const w = mkWorld(); mkAct('parry', 0.4); try { SFX.parry(w); } catch (e) {}
+    for (let k = 0; k < 8; k++) puff(w.x + (Math.random() - 0.5) * 0.4, w.y + 0.3, w.z + (Math.random() - 0.5) * 0.4, { color: 0xffe08a, size: 0.15, life: 0.3, grow: 0.2, vx: (Math.random() - 0.5) * 6, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 6, op: 1 });
+    mkSay(['PARRY', 'OOK!', 'PARRIED', 'NOPE'][Math.floor(Math.random() * 4)], w);
+    P.vy = Math.max(P.vy || 0, 3); const dx = P.pos.x - w.x, dz = P.pos.z - w.z, d = Math.hypot(dx, dz) || 1; CMB.lungeT = 0; P.pos.x += dx / d * 0.5; P.pos.z += dz / d * 0.5;   // and nudges ye back a step
+    if (!MK.toldParry) { MK.toldParry = true; toast('Monke parries yer blade with his twig. He does not seem impressed.'); }
+  }
+  // a pistol shot: returns true if Monke was in the line of fire (he takes the shot, one way or another)
+  function monkeShot(mz, fx, fz, G) {
+    if (!MK.mon || !MK.g.visible) return false; const w = mkWorld(), dx = w.x - mz.x, dz = w.z - mz.z, d = Math.hypot(dx, dz);
+    if (d > Math.max(30, G.range || 30) || (dx * fx + dz * fz) / Math.max(d, 0.01) < 0.94) return false;
+    try { tracer(mz, w, 0xd8e8ff, 1); } catch (e) {}
+    if (Math.random() < 0.5) { mkAct('catch', 2.2); mkSay('CAUGHT IT', w); try { SFX.clang(w); } catch (e) {} if (!MK.toldCatch) { MK.toldCatch = true; toast('Monke snatches yer pistol ball out of the air and looks at it.'); } }
+    else { mkAct('dodge', 0.55); MK.dodgeSide = Math.random() < 0.5 ? -1 : 1; mkSay('MISSED', w); if (!MK.toldDodge) { MK.toldDodge = true; toast('Monke sways out of the way. Too slow, captain.'); } }
+    return true;
+  }
+  // a broadside: any ball fired roughly his way locks on to him
+  function monkeClaimBall(b, x, z, rx, rz) {
+    if (!MK.mon || !MK.g.visible) return false; const w = mkWorld(), dx = w.x - x, dz = w.z - z, d = Math.hypot(dx, dz);
+    if (d > 420 || d < 6 || (dx * rx + dz * rz) / d < 0.6) return false;
+    b.monke = true; b.life = Math.max(b.life, 8); return true;
+  }
+  function monkeBall(b, dt) {   // steer the ball onto him; when it arrives, he flips clear or bats it back at whoever fired it
+    const m = b.m, w = mkWorld(), dx = w.x - m.position.x, dy = w.y - m.position.y, dz = w.z - m.position.z, d = Math.hypot(dx, dy, dz), sp = Math.max(60, Math.hypot(b.vx, b.vy, b.vz));
+    const k = Math.min(1, dt * 4); b.vx += (dx / d * sp - b.vx) * k; b.vy += (dy / d * sp - b.vy) * k + 20 * dt; b.vz += (dz / d * sp - b.vz) * k;   // locked on (and gravity cancelled)
+    if (d > 5) return;
+    if (!(MK.volleyT > 0)) { MK.volley = Math.random() < 0.5 ? 'flip' : 'bat'; MK.volleyT = 1.6; if (MK.volley === 'flip') { mkAct('flip', 0.9); mkSay('OOK!', w); if (!MK.toldFlip) { MK.toldFlip = true; toast('Monke backflips clean over yer cannonballs.'); } } }
+    b.monke = false;
+    if (MK.volley === 'flip') { b.vy = Math.min(b.vy, 2); b.life = 2.5; }   // he's already in the air: it sails on under him
+    else {   // batted straight back at the ship that fired it
+      mkAct('bat', 0.35); try { SFX.clang(w); } catch (e) {} mkSay('BONK', w);
+      const tg = b.from && !b.from.sinking ? b.from : null;
+      if (tg) { const tx = tg.x, tz = tg.z, ty = (tg.group ? tg.group.position.y : 0) + 2; let tt = Math.hypot(tx - w.x, tz - w.z) / 140; tt = Math.max(0.3, Math.min(3, tt));
+        m.position.copy(w); b.vx = (tx - w.x) / tt; b.vz = (tz - w.z) / tt; b.vy = (ty - w.y) / tt + 10 * tt; b.life = tt + 1.5; b.enemy = true; b.monkeBack = true; }
+      else { b.vx = -b.vx; b.vz = -b.vz; b.vy = 12; }
+      if (!MK.toldBat) { MK.toldBat = true; toast('Monke bats yer cannonball straight back at ye with his twig!'); }
+    }
+  }
   function updateMonke(dt, t) {
     const g = MK.g; if (!g) return; const c = camera.position, far = Math.hypot(c.x - g.position.x, c.z - g.position.z); g.visible = far < 4000; if (!g.visible) { MK.tag.style.display = 'none'; return; }
     for (const L of MK.leaves) L.tilt.rotation.x = L.base + Math.sin(t * 1.3 + L.ph) * 0.06; MK.bunch.rotation.z = Math.sin(t * 0.9) * 0.05;
-    const m = MK.mon, wx = g.position.x + m.position.x, wz = g.position.z + m.position.z, dP = Math.hypot(P.pos.x - wx, P.pos.z - wz);
-    MK.body.position.y = Math.abs(Math.sin(t * 2.2)) * 0.015; MK.body.scale.y = 1 + Math.sin(t * 3) * 0.015;
+    const m = MK.mon, wx = g.position.x + MK.baseX, wz = g.position.z + MK.baseZ, dP = Math.hypot(P.pos.x - wx, P.pos.z - wz);
+    MK.volleyT = Math.max(0, (MK.volleyT || 0) - dt);
+    // a sword swing at him: he parries it just as it would land
+    if (PLAYER.slashT > (MK.lastSlash || 0) + 0.02 && dP < 4.5 && !sailing && !inInterior) MK.parryIn = Math.max(0.02, PLAYER.hitPending < 50 ? PLAYER.hitPending : 0.15);
+    MK.lastSlash = PLAYER.slashT;
+    if (MK.parryIn > 0) { MK.parryIn -= dt; if (MK.parryIn <= 0) monkeParry(); }
+    // the base pose: bobbing, breathing, tail swaying, watching ye
+    MK.body.position.y = Math.abs(Math.sin(t * 2.2)) * 0.015; MK.body.scale.y = 1 + Math.sin(t * 3) * 0.015; MK.body.rotation.set(0, 0, 0);
     MK.tail.rotation.z = Math.sin(t * 1.6) * 0.18;
-    // he turns to watch ye when ye come ashore, and waves his twig at ye now and then
     const want = dP < 30 ? Math.atan2(P.pos.x - wx, P.pos.z - wz) : Math.PI / 2;
     let d = want - m.rotation.y; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); m.rotation.y += d * Math.min(1, dt * 3);
     MK.head.rotation.y = Math.sin(t * 0.7) * (dP < 30 ? 0.1 : 0.4); MK.head.rotation.z = Math.sin(t * 1.1) * 0.06;
-    if (dP < 14) { MK.swishT -= dt; if (MK.swishT <= 0) { MK.swish = 0.01; MK.swishT = 2.2 + Math.random() * 2.5; } }
-    if (MK.swish > 0) { MK.swish += dt; const u = MK.swish / 0.7; MK.armR.rotation.set(-1.3 - Math.sin(u * Math.PI * 2) * 0.6, 0, 0.25 + Math.sin(u * Math.PI) * 0.4); if (u >= 1) MK.swish = 0; }
+    m.position.set(MK.baseX, MK.baseY, MK.baseZ); m.rotation.x = 0; m.rotation.z = 0; MK.bullet.visible = false;
+    if (!MK.act && dP < 14) { MK.swishT -= dt; if (MK.swishT <= 0) { MK.swish = 0.01; MK.swishT = 2.2 + Math.random() * 2.5; } }
+    if (!MK.act && MK.swish > 0) { MK.swish += dt; const u = MK.swish / 0.7; MK.armR.rotation.set(-1.3 - Math.sin(u * Math.PI * 2) * 0.6, 0, 0.25 + Math.sin(u * Math.PI) * 0.4); if (u >= 1) MK.swish = 0; }
     else MK.armR.rotation.set(-0.9 + Math.sin(t * 2) * 0.05, 0, 0.2);   // twig held out en garde
     MK.armL.rotation.set(0.2, 0, -0.35 - (dP < 14 ? 0.5 + Math.sin(t * 5) * 0.25 : 0));   // and his other paw up, ready
+    // the actions
+    if (MK.act) { MK.actT += dt; const u = Math.min(1, MK.actT / MK.actDur), e = Math.sin(u * Math.PI);
+      if (MK.act === 'parry') { MK.armR.rotation.set(-1.6 + e * 0.3, 0.9 * e, 0.2 - 1.3 * e); MK.body.rotation.y = -0.4 * e; m.position.y += 0.08 * e; }   // twig whipped across to meet the blade
+      else if (MK.act === 'bat') { MK.armR.rotation.set(-1.2 - 1.6 * e, 0, 0.3 + 0.8 * e); MK.body.rotation.y = 0.7 * e; }   // a big swing, like a bat
+      else if (MK.act === 'flip') { m.position.y += 2.2 * Math.sin(u * Math.PI); m.rotation.x = -u * Math.PI * 2; MK.armL.rotation.z = -1.6; }   // a backflip, high and clean
+      else if (MK.act === 'dodge') { const sd = MK.dodgeSide || 1, c2 = Math.cos(m.rotation.y), s2 = Math.sin(m.rotation.y); m.position.x += c2 * sd * 0.7 * e; m.position.z += -s2 * sd * 0.7 * e; m.rotation.z = -sd * 0.5 * e; }   // a quick sway to the side
+      else if (MK.act === 'catch') { const up = Math.min(1, MK.actT / 0.12); MK.armL.rotation.set(-1.5 * up, 0, -0.2); MK.bullet.visible = true;
+        if (MK.actT > 0.6) { MK.head.rotation.x = 0.35; MK.head.rotation.y = 0.5; MK.armL.rotation.set(-1.1, 0.4, -0.1); } }   // and then he inspects it
+      if (u >= 1) { if (MK.act === 'catch') { const w = mkWorld(); puff(w.x, w.y - 0.5, w.z, { color: 0x8a8a90, size: 0.06, life: 0.4, grow: 0, vy: -3, op: 1 }); } MK.act = null; MK.head.rotation.x = 0; } }
     if (dP < 22 && !inInterior) { tmp2.set(wx, MK.mon.parent.position.y + m.position.y + 1.7, wz).project(camera); if (tmp2.z < 1) { MK.tag.style.display = 'block'; MK.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; } else MK.tag.style.display = 'none'; } else MK.tag.style.display = 'none';
   }
+
   const CURSED_ALTAR = { x: 600, z: -(EDGE + 4500) };
   function claimCursed(fromAdmin) {
     if (!cursedOk()) { toast("The blade's whispers turn to screams. It will not be held by ye, captain."); return false; }
@@ -9041,6 +9101,7 @@ window.__pgBoot = () => {
     for (let k = 0; k < (big ? 3 : 1); k++) puff(mz.x + fx * k * 0.5, mz.y, mz.z + fz * k * 0.5, { color: 0xcfcfcf, size: big ? 1.5 : 1.0, life: 1.5, grow: 2.4, vy: 0.5, vx: fx * 1.5, vz: fz * 1.5, op: 0.65 });
     CMB.shake = Math.max(CMB.shake, big ? 0.35 : 0.12);
     if (player.props.pistol && player.props.pistol.userData.drum) player.props.pistol.userData.drum.rotation.y += Math.PI / 2;   // the pepperbox turns to the next barrel
+    if (monkeShot(mz, fx, fz, G)) return;   // Monke takes the shot (and is fine)
     const all = pistolTargets(), inCone = (t, cone, range) => { const dx = t.pos.x - mz.x, dz = t.pos.z - mz.z, d = Math.hypot(dx, dz); return d < range && Math.abs(t.pos.y - P.pos.y) < 6 && (dx * fx + dz * fz) / Math.max(d, 0.01) > cone ? d : -1; };
     const chest = t => new THREE.Vector3(t.pos.x, t.pos.y + 1.3, t.pos.z);
     if (G.pellets) {   // the blunderbuss: a cone of shot, more pellets for the nearer foe
@@ -11050,7 +11111,8 @@ window.__pgBoot = () => {
     if (b.ammo === 'fire') { m.material = FIRE_BALL; } else if (b.ammo === 'chain') m.scale.set(1.5, 0.7, 0.7);
     else if (b.ammo === 'grape') { m.scale.setScalar(0.6); b.dmg *= 0.5; b.life = 1.6; }
     const tg = aimTarget(ent, p.side, x, z, rx, rz);
-    if (tg) aimShot(b, x, y, z, tg, p.lz / T.L);
+    if (!p.enemy && ent === ship && !(tg && Math.hypot(tg.x - x, tg.z - z) < Math.hypot(MONKE.x - x, MONKE.z - z)) && monkeClaimBall(b, x, z, rx, rz)) {}   // shot fired at Monke locks on to him
+    else if (tg) aimShot(b, x, y, z, tg, p.lz / T.L);
     if (p.enemy && SMOKE.t > 0 && ship && Math.hypot(ship.x - SMOKE.x, ship.z - SMOKE.z) < 160) { b.vx += (Math.random() - 0.5) * 50; b.vz += (Math.random() - 0.5) * 50; b.vy += (Math.random() - 0.5) * 6; }   // firing blind into the smoke
     balls.push(b);
     puff(x + rx * 2, y, z + rz * 2, { color: 0xffb04a, size: 3, life: 0.15, grow: 0.5, op: 1 });
@@ -11109,6 +11171,7 @@ window.__pgBoot = () => {
     for (let i = balls.length - 1; i >= 0; i--) {
       const b = balls[i], m = b.m; b.life -= dt;
       if (b.mortar && b.tg) { b.tLeft -= dt; if (b.tLeft > 0.15) { b.vx = (b.tg.x - m.position.x) / b.tLeft; b.vz = (b.tg.z - m.position.z) / b.tLeft; } }   // the mortar's spotter walks the shells onto her
+      if (b.monke) monkeBall(b, dt);
       b.vy -= 20 * dt; m.position.x += b.vx * dt; m.position.y += b.vy * dt; m.position.z += b.vz * dt;
       const x = m.position.x, y = m.position.y, z = m.position.z;
       let hit = false;
