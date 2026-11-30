@@ -6645,11 +6645,10 @@ window.__pgBoot = () => {
     ] };   // (the story comes first in the quest list)
   // ---- quests of the wider sea ----
   QUESTS.greyghost = { title: 'The Grey Ghost', reward: 3500, giver: 'Captain Inez', hint: 'Captain Inez, on the Port Coral dock, has lost ships to something in the deep.',
-    start: ["Three ships lost in the Grey Reach this season. No storm, no raiders. Just bite marks.", "The Reach is wherever that shark says it is: it's marked on yer chart. When one dies, another claims a new stretch of sea.", "The old hands call it the Grey Ghost. A shark, captain, longer than my whole ship.", "Kill it, and every captain in Port Coral will drink to yer name."],
+    start: ["Three ships lost in the Grey Reach this season. No storm, no raiders. Just bite marks.", "Nobody knows where it hunts. Somewhere in deep open sea, far from any island. Keep a lookout for a fin as tall as a sail.", "And when one dies, another claims a new stretch of sea.", "The old hands call it the Grey Ghost. A shark, captain, longer than my whole ship.", "Kill it, and every captain in Port Coral will drink to yer name."],
     done: ["The Grey Ghost, dead. I still dream about that fin. But less now."],
     stages: [
-      { type: 'sail', at: () => MEGZ, r: 1800, text: 'Sail into the Grey Reach (the dashed ring on yer chart)' },
-      { type: 'kill', what: 'megalodon', n: 1, at: () => MEGZ, text: 'Slay the Megalodon of the Grey Reach' },
+      { type: 'kill', what: 'megalodon', n: 1, text: 'Find the Megalodon somewhere in the deep open sea, and slay it' },
       { type: 'talk', npc: 'Captain Inez', text: 'Tell Captain Inez on the Port Coral dock that the Grey Ghost is dead', lines: ["Ye killed it? Ye actually killed it!", "Keep that tooth, captain. And take this: the Reach is safe to fish again, and Port Coral pays its debts."] },
     ] };
   const N_ = k => () => NISL[k];
@@ -7364,8 +7363,6 @@ window.__pgBoot = () => {
       ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI - r.heading); ctx.fillStyle = r.admiral ? '#141414' : r.bountied ? '#e8c44a' : '#c0392b'; ctx.strokeStyle = r.admiral ? '#e8c44a' : '#1c1c1c'; ctx.lineWidth = r.admiral ? 2.5 : 1.5;
       ctx.beginPath(); ctx.moveTo(0, -7 * sz); ctx.lineTo(4 * sz, 5 * sz); ctx.lineTo(-4 * sz, 5 * sz); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     }
-    try { const [x, y] = S(MEGZ.x, MEGZ.z), [x2] = S(MEGZ.x + MEGZ.r, MEGZ.z), rr = Math.max(6, Math.abs(x2 - x)); ctx.strokeStyle = 'rgba(200,215,225,.5)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, rr, 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
-      if (big) { ctx.fillStyle = '#d8e4ec'; ctx.font = 'italic 12px Georgia'; ctx.textAlign = 'center'; ctx.fillText('The Grey Reach', x, y + rr + 13); } } catch (e) {}
     try { if (ABY.built) { const [x, y] = S(ABY.x, ABY.z), [x2] = S(ABY.x + 600, ABY.z), rr = Math.max(5, Math.abs(x2 - x)); ctx.fillStyle = 'rgba(2,10,14,.75)'; ctx.strokeStyle = '#3ff2ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.stroke(); if (big) { ctx.fillStyle = '#bff8ff'; ctx.font = 'italic 13px Georgia'; ctx.textAlign = 'center'; ctx.fillText('The Abyssal Trench', x, y - rr - 6); } } } catch (e) {}
     try { if (isleOwned()) { const I = isleI(), [x, y] = S(I.c.x, I.c.y); ctx.fillStyle = '#2b4a7a'; ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 7, y - 1); ctx.lineTo(x + 5, y - 1); ctx.lineTo(x + 5, y + 6); ctx.lineTo(x - 5, y + 6); ctx.lineTo(x - 5, y - 1); ctx.lineTo(x - 7, y - 1); ctx.closePath(); ctx.fill(); ctx.stroke(); } } catch (e) {}
     try { drawFactions(ctx, S); } catch (e) {}
