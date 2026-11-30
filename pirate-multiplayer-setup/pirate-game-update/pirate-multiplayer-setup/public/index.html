@@ -14005,13 +14005,18 @@ window.__pgBoot = () => {
       const gm = new THREE.Mesh(new THREE.SphereGeometry(0.6 * s * 0.85, 6, 4), gumM); gm.scale.set(1, 0.35, 0.5); gm.position.set(x, y, z); par.add(gm);
       if (rnd() < 0.07) return;   // lost long ago
       const broken = rnd() < 0.2, c = new THREE.Mesh(broken ? stumpGeo : toothGeo, toothMs[Math.floor(rnd() * toothMs.length)]);
-      const w = 0.6 * s * (0.8 + rnd() * 0.4), h = 2.2 * s * (0.75 + rnd() * 0.5) * (broken ? 0.38 + rnd() * 0.2 : 1);
-      c.scale.set(w, h, w); c.position.set(x, y, z); c.rotation.set(down ? Math.PI : 0, a + (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.5); c.rotateX((down ? -0.2 : 0.2) + (rnd() - 0.5) * 0.3); par.add(c); };
-    for (let k = -9; k <= 9; k++) { const a = k / 9 * 1.45, s = 1.3 - Math.abs(k) * 0.045;
-      { const z = 13.0 + Math.cos(a) * 7.2; tooth(body, Math.sin(a) * Math.min(5.5, headW(z, HB) - 0.35), HB - 0.05, z, a, s * 1.25, true); }   // the upper row, hanging from the palate
-      if (Math.abs(k) < 8) { const z = 13.4 + Math.cos(a) * 5.4; tooth(body, Math.sin(a) * Math.min(3.8, headW(z, HB) - 1.4), HB - 0.05, z, a, s * 0.6, true); }   // the row behind, waiting its turn
-      tooth(jaw, Math.sin(a) * 4.3, 0.21, 5.2 + Math.cos(a) * 5.7, a, s * 0.95, false);   // the lower row, pointing up
-      if (Math.abs(k) < 8) tooth(jaw, Math.sin(a) * 3.4, 0.21, 5.2 + Math.cos(a) * 4.6, a, s * 0.55, false); }
+      const w = 0.5 * s * (0.85 + rnd() * 0.3), h = 2.2 * s * (0.85 + rnd() * 0.3) * (broken ? 0.38 + rnd() * 0.2 : 1);
+      c.scale.set(w, h, w); c.position.set(x, y, z); c.rotation.set(down ? Math.PI : 0, a + (rnd() - 0.5) * 0.2, (rnd() - 0.5) * 0.25); c.rotateX((down ? -0.15 : 0.15) + (rnd() - 0.5) * 0.15); par.add(c); };
+    // each row of teeth is spaced evenly along the curve of its jaw (the snout narrows, so spacing by angle would crowd
+    // the front ones together), biggest at the front and smaller toward the corners of the mouth
+    const row = (par, curve, n, y, size, down) => { const P = [], L = [0]; for (let k = 0; k <= 240; k++) { P.push(curve(-1.45 + k / 240 * 2.9)); if (k) L.push(L[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1])); }
+      for (let k = 0; k < n; k++) { const want = (k + 0.5) / n * L[240]; let j = 1; while (j < 240 && L[j] < want) j++; const [x, z] = P[j], t = Math.abs(k - (n - 1) / 2) / ((n - 1) / 2);
+        const tx = P[Math.min(240, j + 1)][0] - P[j - 1][0], tz = P[Math.min(240, j + 1)][1] - P[j - 1][1];   // along the jaw: the tooth's flat face turns to follow it
+        tooth(par, x, y, z, Math.atan2(-tz, tx), size * (1.1 - t * 0.45), down); } };   // facing straight out from the jaw
+    row(body, a => { const z = 13.0 + Math.cos(a) * 7.2; return [Math.sin(a) * Math.min(5.5, headW(z, HB) - 0.35), z]; }, 19, HB - 0.05, 1.25, true);   // the upper row, hanging from the palate
+    row(body, a => { const z = 13.4 + Math.cos(a) * 5.4; return [Math.sin(a) * Math.max(0.5, Math.min(3.8, headW(z, HB) - 1.4)), z]; }, 15, HB - 0.05, 0.62, true);   // the row behind, waiting its turn
+    row(jaw, a => [Math.sin(a) * 4.3, 5.2 + Math.cos(a) * 5.7], 19, 0.21, 1.0, false);   // the lower row, pointing up
+    row(jaw, a => [Math.sin(a) * 3.4, 5.2 + Math.cos(a) * 4.6], 15, 0.21, 0.55, false);
     const onBarrel = z => BX * Math.sqrt(Math.max(0, 1 - ((z - BC) / BZ) ** 2));   // how wide the body is at z
     for (const sd of [-1, 1]) {
       // the eyes: solid black almonds set flush into the side of the head, following its curve, tilted down toward the
