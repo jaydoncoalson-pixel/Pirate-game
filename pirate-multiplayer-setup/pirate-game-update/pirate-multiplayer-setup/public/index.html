@@ -2467,6 +2467,7 @@ window.__pgBoot = () => {
         const pts = []; for (let k = 0; k <= 10; k++) { const u = k / 10; pts.push(new THREE.Vector3(0, u * 0.5, -u * 0.34 - u * u * 0.08)); }
         tail.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 0.03, 6), fur));
         const curl = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.028, 6, 12, Math.PI * 1.4), fur); curl.rotation.y = Math.PI / 2; curl.rotation.x = 0; curl.position.set(0, 0.5, -0.48); tail.add(curl); }
+      MK.hipY = 0.32; body.children.forEach(c => { c.position.y -= MK.hipY; }); body.position.y = MK.hipY;   // his body bends and leans from the hips, not from his feet
       m.scale.setScalar(1.15);
       colliders.push({ x: X0 + mx, z: Z0 + mz, r: 0.6 });
       const tag = document.createElement('div'); tag.className = 'tag'; tag.textContent = 'Monke'; tag.style.display = 'none'; document.getElementById('tags').appendChild(tag); MK.tag = tag; }
@@ -2489,7 +2490,7 @@ window.__pgBoot = () => {
   function monkeParry() {
     const w = mkWorld(); try { SFX.parry(w); } catch (e) {}
     for (let k = 0; k < 8; k++) puff(w.x + (Math.random() - 0.5) * 0.4, w.y + 0.3, w.z + (Math.random() - 0.5) * 0.4, { color: 0xffe08a, size: 0.15, life: 0.3, grow: 0.2, vx: (Math.random() - 0.5) * 6, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 6, op: 1 });
-    const kinds = [['parry', 0.4, ['PARRY', 'NOPE', 'OOK!']], ['parryYawn', 0.8, ['*yawn*', '*not even looking*']], ['parryBanana', 1.1, ['*munch*', '*still eating*']], ['parryTail', 0.6, ['TAIL BLOCK', 'with my TAIL']], ['bonk', 0.7, ['BONK', 'BONK!']], ['parryFinger', 0.7, ['ONE FINGER', '*blocks it with one finger*']]];
+    const kinds = [['parry', 0.78, ['PARRY', 'NOPE', 'OOK!']], ['parryYawn', 0.8, ['*yawn*', '*not even looking*']], ['parryBanana', 1.1, ['*munch*', '*still eating*']], ['parryTail', 0.6, ['TAIL BLOCK', 'with my TAIL']], ['bonk', 0.7, ['BONK', 'BONK!']], ['parryFinger', 0.7, ['ONE FINGER', '*blocks it with one finger*']]];
     let k = kinds[Math.floor(Math.random() * kinds.length)]; if (k[0] === MK.lastParry) k = kinds[(kinds.indexOf(k) + 1) % kinds.length]; MK.lastParry = k[0];
     mkAct(k[0], k[1]); mkSay(k[2][Math.floor(Math.random() * k[2].length)], w);
     P.vy = Math.max(P.vy || 0, 3); const dx = P.pos.x - w.x, dz = P.pos.z - w.z, d = Math.hypot(dx, dz) || 1; CMB.lungeT = 0; P.pos.x += dx / d * 0.5; P.pos.z += dz / d * 0.5;   // and nudges ye back a step
@@ -2552,13 +2553,13 @@ window.__pgBoot = () => {
     MK.lastSlash = PLAYER.slashT;
     if (MK.parryIn > 0) { MK.parryIn -= dt; if (MK.parryIn <= 0) monkeParry(); }
     // the base pose: bobbing, breathing, tail swaying, watching ye
-    MK.body.position.y = Math.abs(Math.sin(t * 2.2)) * 0.015; MK.body.scale.y = 1 + Math.sin(t * 3) * 0.015; MK.body.rotation.set(0, 0, 0);
+    MK.body.position.y = MK.hipY + Math.abs(Math.sin(t * 2.2)) * 0.015; MK.body.scale.y = 1 + Math.sin(t * 3) * 0.015; MK.body.rotation.set(0, 0, 0);
     MK.tail.rotation.z = Math.sin(t * 1.6) * 0.18;
     const want = dP < 30 ? Math.atan2(P.pos.x - wx, P.pos.z - wz) : Math.PI / 2;
     if (MK.yaw === undefined) MK.yaw = m.rotation.y; let d = want - MK.yaw; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); MK.yaw += d * Math.min(1, dt * 3); m.rotation.y = MK.yaw;
     MK.guard = (MK.guard || 0) + ((dP < 14 ? 1 : 0) - (MK.guard || 0)) * Math.min(1, dt * 3); MK.watch = (MK.watch || 0) + ((dP < 30 ? 1 : 0) - (MK.watch || 0)) * Math.min(1, dt * 2);   // ease into his guard as ye come near
     MK.head.rotation.y = Math.sin(t * 0.7) * (0.4 - 0.3 * MK.watch); MK.head.rotation.z = Math.sin(t * 1.1) * 0.06;
-    m.position.set(MK.baseX, MK.baseY, MK.baseZ); m.rotation.x = 0; m.rotation.z = 0; MK.bullet.visible = false; MK.banana.visible = false; MK.toothBall.visible = false; MK.tail.rotation.x = 0; MK.body.rotation.x = 0; MK.head.rotation.x = 0; MK.legs.forEach(l => l.rotation.set(0, 0, 0));
+    m.position.set(MK.baseX, MK.baseY, MK.baseZ); m.rotation.x = 0; m.rotation.z = 0; MK.bullet.visible = false; MK.banana.visible = false; MK.toothBall.visible = false; MK.tail.rotation.x = 0; MK.body.rotation.x = 0; MK.twig.rotation.set(0, 0, 0); MK.head.rotation.x = 0; MK.legs.forEach(l => l.rotation.set(0, 0, 0));
     if (!MK.act && dP < 14) { MK.swishT -= dt; if (MK.swishT <= 0) { MK.swish = 0.01; MK.swishT = 2.2 + Math.random() * 2.5; } }
     if (!MK.act && MK.swish > 0) { MK.swish += dt; const u = MK.swish / 0.7; const en = Math.sin(u * Math.PI); MK.armR.rotation.set(-0.9 - en * (0.4 + Math.sin(u * Math.PI * 2) * 0.6), 0, 0.2 + en * 0.45); /* starts and ends in his guard, no snap */ if (u >= 1) MK.swish = 0; }
     else MK.armR.rotation.set(-0.9 + Math.sin(t * 2) * 0.05, 0, 0.2);   // twig held out en garde
@@ -2566,9 +2567,15 @@ window.__pgBoot = () => {
     // the actions
     if (MK.act) { MK.actT += dt; const u = Math.min(1, MK.actT / MK.actDur), uS = u * u * (3 - 2 * u), e = Math.sin(u * Math.PI);
       const objs = [m, MK.body, MK.head, MK.armL, MK.armR, MK.tail, MK.legs[0], MK.legs[1]], s0 = poseSnap(objs);
-      if (MK.act === 'parry') { MK.armR.rotation.set(-1.6 + e * 0.3, 0.9 * e, 0.2 - 1.3 * e); MK.body.rotation.y = -0.4 * e; m.position.y += 0.08 * e; }   // twig whipped across to meet the blade
+      if (MK.act === 'parry') {   // snap the twig across to block, rock back with the hit, twirl it, settle back to guard
+        const T = MK.actT, blk = sstep(0, 0.08, T), rec = sstep(0.08, 0.16, T) * (1 - sstep(0.16, 0.32, T)), tw = sstep(0.24, 0.62, T);
+        MK.armR.rotation.set(-1.55 - 0.25 * rec + 0.6 * tw, 0.5 * blk * (1 - tw), -0.95 * blk * (1 - tw) + 0.5 * tw);
+        MK.twig.rotation.set(-0.5 * blk * (1 - tw), 0, 0); MK.twig.rotation.y = tw * Math.PI * 2;   // twig angled up to catch the blade, then a twirl
+        MK.body.rotation.y = 0.35 * blk * (1 - tw) - 0.2 * tw * (1 - sstep(0.62, 0.75, T)); MK.body.rotation.x = -0.18 * rec;
+        MK.armL.rotation.set(0.2, 0, -0.9 - 0.3 * rec); MK.head.rotation.x = -0.1 * rec; MK.head.rotation.z = 0.25 * tw;   // free paw up for balance; a smug tilt at the end
+        m.position.y -= 0.05 * blk * (1 - tw); }
       else if (MK.act === 'bat') { MK.armR.rotation.set(-1.2 - 1.6 * e, 0, 0.3 + 0.8 * e); MK.body.rotation.y = 0.7 * e; }   // a big swing, like a bat
-      else if (MK.act === 'flip') { m.position.y += 2.2 * Math.sin(u * Math.PI); m.rotation.x = -uS * Math.PI * 2; MK.armL.rotation.z = -1.6; }   // a backflip, high and clean
+      else if (MK.act === 'flip') { const th = -uS * Math.PI * 2, c = 0.6 * 1.15; m.rotation.x = th; m.position.y += 2.2 * Math.sin(u * Math.PI) + c * (1 - Math.cos(th)); m.position.x -= c * Math.sin(th) * Math.sin(m.rotation.y); m.position.z -= c * Math.sin(th) * Math.cos(m.rotation.y); MK.armL.rotation.z = -1.6; MK.legs.forEach(l => { l.rotation.x = -0.9 * Math.sin(u * Math.PI); }); }   // a tucked backflip, spinning round his middle
       else if (MK.act === 'parryYawn') { MK.armR.rotation.set(-1.5, 0.8 * e, -1.0 * e); MK.head.rotation.y = 1.3; MK.armL.rotation.set(-2.5, 0, -0.3); MK.head.rotation.x = -0.25; }   // looking the other way, paw over a yawn
       else if (MK.act === 'parryBanana') { MK.banana.visible = true; MK.armR.rotation.set(-1.6 + e * 0.3, 0.9 * e, 0.2 - 1.3 * e); MK.armL.rotation.set(-2.3 + Math.sin(MK.actT * 12) * 0.15, 0, -0.5); MK.head.rotation.y = -0.3; }   // munching away
       else if (MK.act === 'parryTail') { m.rotation.y += Math.PI * sstep(0, 0.55, u); MK.tail.rotation.x = -1.2 * e; MK.head.rotation.y = 1.1; MK.armR.rotation.set(-0.3, 0, 0.3); }   // back turned, tail up, glancing over his shoulder
@@ -2588,7 +2595,7 @@ window.__pgBoot = () => {
       else if (MK.act === 'dodge') { const sd = MK.dodgeSide || 1, c2 = Math.cos(m.rotation.y), s2 = Math.sin(m.rotation.y); m.position.x += c2 * sd * 0.7 * e; m.position.z += -s2 * sd * 0.7 * e; m.rotation.z = -sd * 0.5 * e; }   // a quick sway to the side
       else if (MK.act === 'catch') { const up = Math.min(1, MK.actT / 0.12); MK.armL.rotation.set(-1.5 * up, 0, -0.2); MK.bullet.visible = true;
         const k2 = sstep(0.5, 0.8, MK.actT); MK.head.rotation.x = 0.35 * k2; MK.head.rotation.y += (0.5 - MK.head.rotation.y) * k2; MK.armL.rotation.set(-1.5 + 0.4 * k2, 0.4 * k2, -0.2 + 0.1 * k2); }   // and then he inspects it
-      if (MK.act !== 'flip') poseBlend(objs, s0, easeEnv(u, MK.actDur));   // ease in and out of the move (a flip is a flip, start to finish)
+      if (MK.act !== 'flip') poseBlend(objs, s0, easeEnv(u, MK.actDur, /^parry|^bonk/.test(MK.act) ? 0.05 : 0.2));   // ease in and out of the move (a flip is a flip, start to finish)
       if (u >= 1) { if (MK.act === 'catch') { const w = mkWorld(); puff(w.x, w.y - 0.5, w.z, { color: 0x8a8a90, size: 0.06, life: 0.4, grow: 0, vy: -3, op: 1 }); } MK.act = null; MK.head.rotation.x = 0; if (MK.next) { const T = MK.next; MK.next = null; mkAct(T[0], T[1]); try { mkSay(T[2]); } catch (e) {} } } }
     if (dP < 22 && !inInterior) { tmp2.set(wx, MK.mon.parent.position.y + m.position.y + 1.7, wz).project(camera); if (tmp2.z < 1) { MK.tag.style.display = 'block'; MK.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; } else MK.tag.style.display = 'none'; } else MK.tag.style.display = 'none';
   }
@@ -3418,7 +3425,7 @@ window.__pgBoot = () => {
     if (MKP.cd > 0) return; MKP.cd = 0.35;   // (a flurry of hits gets one show; he still takes none of them)
     let foe = null, fd = 5; try { for (const t of pistolTargets()) { const d = Math.hypot(t.pos.x - P.pos.x, t.pos.z - P.pos.z); if (d < fd) { fd = d; foe = t; } } } catch (e) {}
     const at = { x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, say = t => { try { dmgNum(at, t, 'heavy'); } catch (e) {} };
-    const melee = [['parry', 0.4, 'PARRY'], ['parryYawn', 0.8, '*yawn*'], ['parryBanana', 1.0, '*munch*'], ['parryFinger', 0.6, 'ONE FINGER'], ['bonk', 0.6, 'BONK'], ['parry', 0.4, 'NOPE']];
+    const melee = [['parry', 0.78, 'PARRY'], ['parryYawn', 0.8, '*yawn*'], ['parryBanana', 1.0, '*munch*'], ['parryFinger', 0.6, 'ONE FINGER'], ['bonk', 0.6, 'BONK'], ['parry', 0.78, 'NOPE']];
     const ranged = [['flip', 0.9, 'OOK!'], ['dodge', 0.5, 'MISSED'], ['lean', 1.2, '*leans back, very slowly*'], ['catch', 1.4, 'CAUGHT IT'], ['teeth', 1.2, 'CHOMP'], ['tink', 0.4, 'TINK']];
     const L = foe ? melee : ranged; let k = L[Math.floor(Math.random() * L.length)]; if (k[0] === MKP.lastKind) k = L[(L.indexOf(k) + 1) % L.length]; MKP.lastKind = k[0];
     MKP.act = k[0]; MKP.t = 0; MKP.dur = k[1]; MKP.side = Math.random() < 0.5 ? -1 : 1; say(k[2]);
@@ -3428,16 +3435,19 @@ window.__pgBoot = () => {
     if (Math.random() < 0.35) MKP.next = [['laugh', 1.0, 'HOO HOO HA HA'], ['beckon', 0.9, '*beckons* come on then'], ['scratch', 1.0, '*scratches his armpit*'], ['wiggle', 1.0, '*wiggles*']][Math.floor(Math.random() * 4)];
   }
   function monkePose(ch, dt) {   // laid over the normal animation, after it's posed the skeleton
-    MKP.cd = Math.max(0, MKP.cd - dt); ch.body.position.x = 0; ch.head.rotation.z = 0; if (!MKP.act) return;
+    MKP.cd = Math.max(0, MKP.cd - dt); ch.body.position.x = 0; ch.body.position.z = 0; ch.head.rotation.z = 0; if (!MKP.act) return;
     MKP.t += dt; const u = Math.min(1, MKP.t / MKP.dur), uS = u * u * (3 - 2 * u), e = Math.sin(u * Math.PI), A = ch.arms, F = ch.forearms;
     const objs = [ch.body, ch.upper, ch.head, A[0], A[1], F[0], F[1]], s0 = poseSnap(objs);
     switch (MKP.act) {
-      case 'parry': A[1].rotation.x = -1.7 + 0.3 * e; A[1].rotation.z = 0.7 * e; ch.upper.rotation.y -= 0.5 * e; break;
+      case 'parry': { const T = MKP.t, blk = sstep(0, 0.08, T), rec = sstep(0.08, 0.16, T) * (1 - sstep(0.16, 0.32, T)), tw = sstep(0.24, 0.62, T);
+        A[1].rotation.x = -1.5 - 0.25 * rec + 0.6 * tw; A[1].rotation.z = 0.9 * blk * (1 - tw) - 0.5 * tw; F[1].rotation.x = -0.7 * blk * (1 - tw) - 0.2;
+        ch.upper.rotation.y += 0.45 * blk * (1 - tw); ch.upper.rotation.x -= 0.2 * rec; A[0].rotation.z = -0.9 - 0.3 * rec; ch.head.rotation.z = 0.25 * tw;
+        if (ch.props.blade) ch.props.blade.rotation.y += tw * Math.PI * 2; break; }
       case 'parryYawn': A[1].rotation.x = -1.6; A[1].rotation.z = 0.6 * e; A[0].rotation.x = -2.7; F[0].rotation.x = -1.4; ch.head.rotation.y = 1.2; break;
       case 'parryBanana': A[1].rotation.x = -1.6; A[1].rotation.z = 0.7 * e; A[0].rotation.x = -1.2; F[0].rotation.x = -1.6 + Math.sin(MKP.t * 12) * 0.2; break;
       case 'parryFinger': A[0].rotation.x = -1.6; F[0].rotation.x = 0; A[1].rotation.x = 0.2; break;
       case 'bonk': A[1].rotation.x = -1.6 - 1.4 * sstep(0.3, 0.5, u) + 2.6 * sstep(0.5, 0.85, u); ch.body.position.y += 0.25 * Math.max(0, Math.sin((u - 0.4) * Math.PI / 0.6)); break;
-      case 'flip': ch.body.rotation.x -= uS * Math.PI * 2; ch.body.position.y += 1.4 * e; A[0].rotation.z = -1.4; A[1].rotation.z = 1.4; break;
+      case 'flip': { const th = -uS * Math.PI * 2, c = 1.0 * ch.body.scale.y; ch.body.rotation.x += th; ch.body.position.y += 1.4 * e + c * (1 - Math.cos(th)); ch.body.position.z = -c * Math.sin(th); A[0].rotation.z = -1.4; A[1].rotation.z = 1.4; ch.legs.forEach(l => { l.rotation.x = -1.0 * e; }); ch.knees.forEach(k => { k.rotation.x = 1.4 * e; }); break; }   // tucked, spinning round the middle
       case 'dodge': ch.body.position.x = MKP.side * 0.5 * e; ch.body.rotation.z += MKP.side * 0.45 * e; break;
       case 'lean': ch.upper.rotation.x -= 1.15 * Math.min(1, u * 1.6) * (u > 0.75 ? (1 - u) / 0.25 : 1); A[0].rotation.z = -1.4 + Math.sin(MKP.t * 9) * 0.3; A[1].rotation.z = 1.4 - Math.sin(MKP.t * 9) * 0.3; break;
       case 'catch': { const k2 = sstep(0.3, 0.55, u); A[0].rotation.x = -1.6; F[0].rotation.x = -0.1 - 1.1 * k2; ch.head.rotation.x = 0.35 * k2; ch.head.rotation.y = 0.4 * k2; break; }
@@ -3448,7 +3458,7 @@ window.__pgBoot = () => {
       case 'scratch': A[0].rotation.z = -2.4 + Math.sin(MKP.t * 20) * 0.2; F[0].rotation.x = -1.8; ch.head.rotation.z = 0.3; break;
       case 'wiggle': ch.body.rotation.z += Math.sin(MKP.t * 18) * 0.25; ch.upper.rotation.y += 0.6; ch.head.rotation.y = 1.0; break;
     }
-    if (MKP.act !== 'flip') poseBlend(objs, s0, easeEnv(u, MKP.dur));
+    if (MKP.act !== 'flip') poseBlend(objs, s0, easeEnv(u, MKP.dur, /^parry|^bonk/.test(MKP.act) ? 0.05 : 0.2));
     if (u >= 1) { MKP.act = null; if (MKP.next) { const T = MKP.next; MKP.next = null; MKP.act = T[0]; MKP.t = 0; MKP.dur = T[1]; try { dmgNum({ x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, T[2], 'heavy'); } catch (e) {} } }
   }
   function makeCharacter(o) {
