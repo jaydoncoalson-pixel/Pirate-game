@@ -18,6 +18,8 @@ function mistSpot() {
 const KST = ['roam', 'hunt', 'engaged', 'drown', 'leaving', 'dying', 'dead'];
 const SST = ['roam', 'hunt', 'circle', 'strike', 'escort', 'dying', 'gone', 'bow'];
 const BWST = ['caged', 'rise', 'hunt', 'attack', 'return', 'dying', 'dead'];
+const MST = ['patrol', 'stalk', 'charge', 'bite', 'dive', 'breachIn', 'breach', 'stun', 'dying', 'dead'];
+const MEG_HP = 7000, MEG_R = 2400;   // the Megalodon: one for everyone, the same strength whatever ship ye sail
 
 function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornOwns }) {
   // ---------------------------------------------------------------- the Kraken
@@ -361,23 +363,119 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
     if (BW.hp <= 0) { BW.hp = 0; BW.st = 'dying'; BW.t = 0; BW.tg = null; broadcast('bwdead', { by: from }); }
   }
 
+
+  // ---------------------------------------------------------------- the Megalodon
+  // One great shark shared by every captain, holding a territory of open sea (the Grey Reach) placed at random somewhere
+  // on the chart; when it's slain, the next one claims a new Reach somewhere else. It cruises its Reach with the fin up,
+  // and hunts whoever sails (or swims) into it: circling, charging, biting, and once hurt, breaching onto their deck.
+  // Browsers draw it from this and send their hits; the server tells the victim when it bites or lands.
+  function megZone() {
+    for (let i = 0; i < 600; i++) {
+      const x = (Math.random() * 2 - 1) * (W.EDGE - MEG_R - 2500), z = (Math.random() * 2 - 1) * (W.EDGE - MEG_R - 2500);
+      if (W.heightAt(x, z) > -6.9) continue;
+      if (ISL.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r * 1.9 + MEG_R + 800)) continue;
+      if (Math.hypot(x - W.MIST.x, z - W.MIST.z) < W.MIST.r + MEG_R + 1000) continue;
+      let ok = true; for (let k = 0; k < 16 && ok; k++) { const a = k / 16 * 6.28; for (const f of [0.5, 1]) if (W.heightAt(x + Math.cos(a) * MEG_R * f, z + Math.sin(a) * MEG_R * f) > -6.9) ok = false; }
+      if (ok) return { x: Math.round(x), z: Math.round(z), r: MEG_R };
+    }
+    return { x: 4800 * W.WS, z: -3000 * W.WS, r: MEG_R };
+  }
+  const M = { st: 'patrol', t: 0, x: 0, z: 0, y: -9, h: 0, vy: 0, bv: 0, pitch: 0, roll: 0, open: 0, hp: MEG_HP, max: MEG_HP, zone: megZone(), tg: null, rad: 300, ang: 0, hit: false, rs: 0, home: false, hurt: new Map(), stalkFor: 10, pang: 0, rate: new Map() };
+  M.x = M.zone.x; M.z = M.zone.z;
+  const mSet = st => { M.st = st; M.t = 0; M.hit = false; };
+  function megWhere(q) { if (!q || !q.p) return null; if (q.p.sh && q.p.sh.a === 1) return { k: 'ship', x: q.p.sh.x, z: q.p.sh.z }; if (q.p.swm === 1) return { k: 'swim', x: q.p.x, z: q.p.z }; return null; }
+  function megTgPos(players) { if (!M.tg) return null; const w = megWhere(players.get(M.tg.id)); return w && w.k === M.tg.k ? w : null; }
+  function megPick(players) {
+    let best = null, bd = 1e9;
+    for (const [id, q] of players) { const w = megWhere(q); if (!w || Math.hypot(w.x - M.zone.x, w.z - M.zone.z) > M.zone.r) continue;
+      const d = Math.hypot(w.x - M.x, w.z - M.z) * (0.6 + Math.random() * 0.8); if (d < bd) { bd = d; best = { k: w.k, id }; } }
+    return best;
+  }
+  function megSteer(tx, tz, spd, turn, dt) { const want = Math.atan2(tx - M.x, tz - M.z); M.h += angDiff(M.h, want) * Math.min(1, dt * turn); M.x += Math.sin(M.h) * spd * dt; M.z += Math.cos(M.h) * spd * dt; }
+  function updateMeg(dt, players) {
+    M.t += dt;
+    if (M.st === 'dead') { M.rs -= dt; if (M.rs <= 0) { M.zone = megZone(); M.x = M.zone.x; M.z = M.zone.z; M.y = -30; M.hp = M.max; M.tg = null; M.roll = 0; mSet('patrol'); } return; }
+    let tp = megTgPos(players);
+    const active = M.st !== 'patrol' && M.st !== 'dying';
+    if (active && (!tp || Math.hypot(tp.x - M.zone.x, tp.z - M.zone.z) > M.zone.r + 1600)) {   // lost them: hunt someone else in the Reach, or go home
+      M.tg = megPick(players); tp = megTgPos(players);
+      if (!tp && M.st !== 'dive') { M.home = true; mSet('dive'); }
+    }
+    const sx = tp ? tp.x : M.x + 100, sz = tp ? tp.z : M.z, d = Math.hypot(sx - M.x, sz - M.z), reach = tp && tp.k === 'ship' ? 30 : 16, frenzy = M.hp < M.max * 0.4;
+    let wantY = -9, wantPitch = 0, wantRoll = 0, open = 0;
+    switch (M.st) {
+      case 'patrol': {   // cruising its Reach, fin up
+        M.pang += dt * 14 / 900; megSteer(M.zone.x + Math.sin(M.pang) * 900, M.zone.z + Math.cos(M.pang) * 900, 14, 1, dt);
+        if ((M.scan = (M.scan || 0) - dt) <= 0) { M.scan = 1; const tg = megPick(players); if (tg) { M.tg = tg; const w = megTgPos(players); M.ang = Math.atan2(M.x - w.x, M.z - w.z); M.rad = Math.min(340, Math.max(160, Math.hypot(w.x - M.x, w.z - M.z))); M.stalkFor = 5 + 6 * (M.hp / M.max); mSet('stalk'); broadcast('mhunt', { to: tg.id }); } }
+        break; }
+      case 'stalk':   // the fin circles, tighter and tighter
+        M.rad = Math.max(100, M.rad - dt * 12); M.ang += dt * (30 / M.rad); megSteer(sx + Math.sin(M.ang) * M.rad, sz + Math.cos(M.ang) * M.rad, 30, 1.8, dt);
+        if (M.t > M.stalkFor) mSet(M.hp < M.max * 0.85 && Math.random() < 0.55 ? 'breachIn' : 'charge');
+        break;
+      case 'charge': megSteer(sx, sz, 50, 2.8, dt); wantY = d < 150 ? -15 : -9;
+        if (d < reach + 12) { M.h = Math.atan2(sx - M.x, sz - M.z); mSet('bite'); }
+        if (M.t > 14) mSet('stalk');
+        break;
+      case 'bite': {   // erupts beside the hull, jaws wide, and bites
+        const ax = (M.x - sx) / Math.max(d, 1), az = (M.z - sz) / Math.max(d, 1);
+        M.x += (sx + ax * reach - M.x) * Math.min(1, dt * 3); M.z += (sz + az * reach - M.z) * Math.min(1, dt * 3); M.h += angDiff(M.h, Math.atan2(sx - M.x, sz - M.z)) * Math.min(1, dt * 5);
+        wantY = -4; wantPitch = -0.55; open = M.t < 0.65 ? Math.min(1, M.t / 0.45) : Math.max(0, 0.15 - (M.t - 0.65));
+        if (M.t > 0.65 && !M.hit && M.tg) { M.hit = true; broadcast('mbite', { to: M.tg.id, sw: M.tg.k === 'swim' ? 1 : 0 }); }
+        if (M.t > 0.7) wantRoll = Math.sin(M.t * 14) * 0.25;
+        if (M.t > 2.3) { if (frenzy && Math.random() < 0.5) { M.x -= Math.sin(M.h) * 60; M.z -= Math.cos(M.h) * 60; mSet('charge'); } else mSet('dive'); }   // in a frenzy it comes straight back for more
+        break; }
+      case 'breachIn': wantY = -30; { const a = Math.atan2(M.x - sx, M.z - sz); megSteer(sx + Math.sin(a) * 110, sz + Math.cos(a) * 110, 32, 1.5, dt); }
+        if (M.t > 2.8 && tp) { M.h = Math.atan2(sx - M.x, sz - M.z); M.bv = (Math.max(60, d) + 12) / 2.4; M.vy = 0.5 * 30 * 2.4; M.y = -3; mSet('breach'); }
+        break;
+      case 'breach':   // clean out of the sea, in an arc across their deck
+        M.x += Math.sin(M.h) * M.bv * dt; M.z += Math.cos(M.h) * M.bv * dt; M.vy -= 30 * dt; M.y += M.vy * dt; M.pitch = -Math.atan2(M.vy, M.bv) * 0.9; open = M.vy > 0 ? 1 : 0.3;
+        if (!M.hit && tp && M.tg && Math.hypot(sx - M.x, sz - M.z) < 22 + (tp.k === 'ship' ? 10 : 0) && M.y < 17 && M.vy < 0) { M.hit = true; broadcast('mslam', { to: M.tg.id, sw: M.tg.k === 'swim' ? 1 : 0 }); }
+        if (M.y < -2 && M.vy < 0) mSet('stun');
+        break;
+      case 'stun': wantY = -3.5; wantRoll = 0.35; if (M.t > 1.8) mSet('dive'); break;   // dazed a moment: a target!
+      case 'dive': wantY = -34; megSteer(M.home ? M.zone.x : M.x + (M.x - sx), M.home ? M.zone.z : M.z + (M.z - sz), 32, 1.4, dt);
+        if (M.t > 4) { if (M.home || !tp) { M.home = false; M.tg = null; mSet('patrol'); } else { M.ang = Math.random() * 6.28; M.rad = 280; M.x = sx + Math.sin(M.ang) * 300; M.z = sz + Math.cos(M.ang) * 300; M.y = -34; M.stalkFor = 4 + 6 * (M.hp / M.max); mSet('stalk'); } }
+        break;
+      case 'dying': wantY = M.t < 7 ? -1 : -1 - (M.t - 7) * 3; wantRoll = Math.PI;
+        if (M.t > 12) { broadcast('mdead', { who: [...M.hurt.keys()] }); M.hurt.clear(); M.rs = 360; mSet('dead'); }
+        break;
+    }
+    if (M.st !== 'breach') { M.y += (wantY - M.y) * Math.min(1, dt * (M.st === 'bite' ? 6 : 2)); M.pitch += (wantPitch - M.pitch) * Math.min(1, dt * 5); }
+    M.roll += (wantRoll - M.roll) * Math.min(1, dt * (M.st === 'dying' ? 0.8 : 6)); M.open += (open - M.open) * Math.min(1, dt * 10);
+  }
+  function megHandle(from, d, players) {
+    const q = players.get(from); if (!q || !q.p || M.st === 'dying' || M.st === 'dead') return;
+    const px = q.p.sh ? q.p.sh.x : q.p.x, pz = q.p.sh ? q.p.sh.z : q.p.z;
+    if (Math.min(Math.hypot(px - M.x, pz - M.z), Math.hypot(q.p.x - M.x, q.p.z - M.z)) > 700) return;
+    const now = Date.now(), rt = M.rate.get(from) || { t: now, n: 0 }; if (now - rt.t > 1000) { rt.t = now; rt.n = 0; }   // no more than so much a second from one captain
+    let n = Math.max(0, Math.min(160, +d.dmg || 0)); n = Math.min(n, 900 - rt.n); if (n <= 0) return; rt.n += n; M.rate.set(from, rt);
+    const exposed = M.st === 'bite' || M.st === 'breach' || M.st === 'stun';
+    n *= exposed ? 1.4 : M.st === 'stalk' || M.st === 'patrol' ? 0.7 : 1;   // a fin is a small target
+    M.hp -= n; M.hurt.set(from, (M.hurt.get(from) || 0) + n);
+    if (M.st === 'patrol') { const w = megWhere(q); if (w) { M.tg = { k: w.k, id: from }; M.ang = Math.atan2(M.x - w.x, M.z - w.z); M.rad = 260; M.stalkFor = 4; mSet('stalk'); } }
+    else if (M.st === 'stalk' && Math.random() < 0.12) mSet(M.hp < M.max * 0.85 && Math.random() < 0.5 ? 'breachIn' : 'charge');
+    if (M.hp <= 0) { M.hp = 0; mSet('dying'); broadcast('mkill', { by: from }); }
+  }
+  function megSnap() { return [r1(M.x), r1(M.z), r1(M.y), r2(Math.atan2(Math.sin(M.h), Math.cos(M.h))), r2(M.pitch), r2(M.roll), r2(M.open), MST.indexOf(M.st), Math.max(0, Math.round(M.hp)), M.max, M.zone.x, M.zone.z, M.zone.r, M.tg ? M.tg.id : 0]; }
+
   return {
-    tick(dt, players) { updateKraken(dt, players); updateSerpents(dt, players); updateBeast(dt, players); },
+    tick(dt, players) { updateKraken(dt, players); updateSerpents(dt, players); updateBeast(dt, players); updateMeg(dt, players); },
     beastRelease, beastRecall,
     snapshot() {
       BW.h = Math.atan2(Math.sin(BW.h), Math.cos(BW.h));
-      return { bwsnap: [r1(BW.x), r1(BW.z), r2(BW.h), BWST.indexOf(BW.st), Math.max(0, Math.round(BW.hp)), BW.max, BW.tg || 0, r1(Math.min(BW.pk, 99)), r1(BW.sp), BW.deep ? 1 : 0], ksnap: krakenSnap(), ssnap: SERP.map((s, i) => [i, r1(s.x), r1(s.z), r2(s.h), Math.max(0, Math.round(s.hp)), SST.indexOf(s.st), r2(s.sk), r1(s.speed), s.tg || 0]) };
+      return { bwsnap: [r1(BW.x), r1(BW.z), r2(BW.h), BWST.indexOf(BW.st), Math.max(0, Math.round(BW.hp)), BW.max, BW.tg || 0, r1(Math.min(BW.pk, 99)), r1(BW.sp), BW.deep ? 1 : 0], ksnap: krakenSnap(), msnap: megSnap(), ssnap: SERP.map((s, i) => [i, r1(s.x), r1(s.z), r2(s.h), Math.max(0, Math.round(s.hp)), SST.indexOf(s.st), r2(s.sk), r1(s.speed), s.tg || 0]) };
     },
     handle(from, topic, d, players) {
       if (!d || typeof d !== 'object') d = {};
       if (topic === 'kdmg' || topic === 'kclash' || topic === 'kslay' || topic === 'kcall' || topic === 'kpick' || topic === 'kquest' || topic === 'kadmin') { krakenHandle(from, topic, d, players); return true; }
       if (topic === 'sdmg') { serpentHandle(from, d, players); return true; }
       if (topic === 'bwdmg') { beastHandle(from, d, players); return true; }
+      if (topic === 'mdmg') { megHandle(from, d, players); return true; }
       return false;
     },
-    removePlayer(id) { if (BW.tg === id) BW.tg = null; if (K.ally && K.ally.owner === id) K.ally = null; prevSh.delete(id); for (const s of SERP) if (s.tg === id) s.tg = null; },
-    _state: { K, SERP, BW },
+    removePlayer(id) { if (M.tg && M.tg.id === id) M.tg = null; M.rate.delete(id); if (BW.tg === id) BW.tg = null; if (K.ally && K.ally.owner === id) K.ally = null; prevSh.delete(id); for (const s of SERP) if (s.tg === id) s.tg = null; },
+    _state: { K, SERP, BW, M },
   };
 }
 
-module.exports = { createMonsters, KST, SST, BWST, krDeep };
+module.exports = { createMonsters, KST, SST, BWST, MST, krDeep };

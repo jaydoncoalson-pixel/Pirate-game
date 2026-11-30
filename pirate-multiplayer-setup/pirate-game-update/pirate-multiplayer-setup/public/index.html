@@ -6644,11 +6644,11 @@ window.__pgBoot = () => {
         end: () => { if (!STATE.swords.includes('emberbrand')) STATE.swords.push('emberbrand'); save(); setTimeout(() => { SFX.fanfare(); try { tutCard('EMBERBRAND', 'LEGENDARY BLADE EARNED', 3.5); } catch (e) {} toast('Ye received the Emberbrand! Equip it from the Swords panel (I).'); }, 900); } },
     ] };   // (the story comes first in the quest list)
   // ---- quests of the wider sea ----
-  QUESTS.greyghost = { title: 'The Grey Ghost', reward: 3500, giver: 'Captain Inez', hint: 'Captain Inez, on the Port Coral dock, has lost ships to something in the east.',
-    start: ["Three ships lost in the Grey Reach this season, east of Skull Isle. No storm, no raiders. Just bite marks.", "The old hands call it the Grey Ghost. A shark, captain, longer than my whole ship.", "Kill it, and every captain in Port Coral will drink to yer name."],
+  QUESTS.greyghost = { title: 'The Grey Ghost', reward: 3500, giver: 'Captain Inez', hint: 'Captain Inez, on the Port Coral dock, has lost ships to something in the deep.',
+    start: ["Three ships lost in the Grey Reach this season. No storm, no raiders. Just bite marks.", "The Reach is wherever that shark says it is: it's marked on yer chart. When one dies, another claims a new stretch of sea.", "The old hands call it the Grey Ghost. A shark, captain, longer than my whole ship.", "Kill it, and every captain in Port Coral will drink to yer name."],
     done: ["The Grey Ghost, dead. I still dream about that fin. But less now."],
     stages: [
-      { type: 'sail', at: () => MEGZ, r: 1800, text: 'Sail into the Grey Reach, far east of Skull Isle' },
+      { type: 'sail', at: () => MEGZ, r: 1800, text: 'Sail into the Grey Reach (the dashed ring on yer chart)' },
       { type: 'kill', what: 'megalodon', n: 1, at: () => MEGZ, text: 'Slay the Megalodon of the Grey Reach' },
       { type: 'talk', npc: 'Captain Inez', text: 'Tell Captain Inez on the Port Coral dock that the Grey Ghost is dead', lines: ["Ye killed it? Ye actually killed it!", "Keep that tooth, captain. And take this: the Reach is safe to fish again, and Port Coral pays its debts."] },
     ] };
@@ -11454,7 +11454,7 @@ window.__pgBoot = () => {
     try {
       if (LEV.on && levNear()) return 0;
       if (STB.on) return 0;
-      if (MEG.on && MEG.st !== 'leave' && MEG.st !== 'dying') return 0;
+      if (MEG.on && (MEG.netOn ? MEG.engaged : MEG.st !== 'leave' && MEG.st !== 'dying')) return 0;
       if (VOID.st !== 'none') return 0;
       if (bwLive() && Math.hypot(BWS.m.B.position.x - P.pos.x, BWS.m.B.position.z - P.pos.z) < 2600) return 0;
       if (KR.lock && KR.lock === ship && (KR.st === 'attack' || KR.st === 'grip')) return 0.15;
@@ -13957,7 +13957,12 @@ window.__pgBoot = () => {
   // badly and it starts to breach, hurling itself clean out of the sea to crash down across yer deck. Cannonballs hurt
   // it whenever it's near the surface (more when it's out of the water), and blades and pistols reach it when it bites.
   // It's yer own fight (each captain meets their own, online too). Once slain it's a while before another finds the Reach.
-  const MEGZ = { x: 4800 * WS, z: -3000 * WS, r: 2400, name: 'The Grey Reach' };
+  const MEGZ = { x: 4800 * WS, z: -3000 * WS, r: 2400, name: 'The Grey Reach' };   // online the server says where the Reach is; offline it's picked at random below
+  const MEG_HP = 7000;   // the same for every captain, whatever they sail
+  { for (let i = 0; i < 600; i++) { const x = (Math.random() * 2 - 1) * (EDGE - MEGZ.r - 2500), z = (Math.random() * 2 - 1) * (EDGE - MEGZ.r - 2500);
+      if (heightAt(x, z) > -6.9 || ISLANDS.some(I => Math.hypot(x - I.c.x, z - I.c.y) < I.r * 1.9 + MEGZ.r + 800) || Math.hypot(x - MIST.x, z - MIST.z) < MIST.r + MEGZ.r + 1000) continue;
+      let ok = true; for (let k = 0; k < 16 && ok; k++) { const a = k / 16 * 6.28; for (const f of [0.5, 1]) if (heightAt(x + Math.cos(a) * MEGZ.r * f, z + Math.sin(a) * MEGZ.r * f) > -6.9) ok = false; }
+      if (ok) { MEGZ.x = x; MEGZ.z = z; break; } } }
   const MEG_S = 1.3;   // the model's scale: about 70 m from snout to tail
   const MEG = { on: false, st: '', t: 0, hp: 0, max: 0, x: 0, z: 0, y: -40, h: 0, vy: 0, pitch: 0, roll: 0, ang: 0, rad: 240, m: null, tag: null, bar: null, cool: 0, hitDone: false, wt: 0, told: {} };
   function makeMeg() {
@@ -14120,26 +14125,40 @@ window.__pgBoot = () => {
   function megStart() {
     if (!MEG.m) { MEG.m = makeMeg(); const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = 'The Megalodon<div class="ehp"><div></div></div>'; tag.style.display = 'none'; tagLayer.appendChild(tag); MEG.tag = tag; MEG.bar = tag.querySelector('.ehp div'); }
     const tg = megTarget(); if (!tg) return;
-    const fire = ship ? Math.max(12, gunCount(ship) * shotDamage(ship, false)) : 60;
-    MEG.max = MEG.hp = Math.round(Math.min(8000, Math.max(1400, fire * 14)));
+    MEG.max = MEG.hp = MEG_HP;
     MEG.on = true; MEG.ang = Math.random() * 6.28; MEG.rad = 300; MEG.x = tg.x + Math.sin(MEG.ang) * MEG.rad; MEG.z = tg.z + Math.cos(MEG.ang) * MEG.rad; MEG.y = -30; MEG.pitch = MEG.roll = 0; MEG.h = MEG.ang + Math.PI / 2;
     MEG.m.G.visible = true; MEG.told = {}; megSt('stalk');
     try { tutCard('THE MEGALODON', 'A FIN BREAKS THE WATER', 3.4); } catch (e) {}
     toast(tg.ship ? 'A fin, tall as a sail, cuts the water and begins to circle yer ship...' : 'Something huge is circling ye in the water. Swim. NOW.');
   }
   function megSt(st) { MEG.st = st; MEG.t = 0; MEG.hitDone = false; }
+  function megBiteMe(sw) {   // its jaws close on yer hull (or on ye)
+    SFX.crash({ x: P.pos.x, z: P.pos.z }); SEACTL.shake = Math.max(SEACTL.shake, 1.1);
+    if (!sw && ship && !ship.sinking) { damageShip(ship, Math.max(25, ship.maxHp * 0.14)); ship.krJolt = 2.2; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.2; if (onShip && Math.random() < 0.6) hurtPlayer(15);
+      if (!MEG.told.bite) { MEG.told.bite = true; toast('Its jaws close on the hull! Cut at its head from the rail, and pour shot into it while it\'s up!'); } }
+    else { hurtPlayer(55); toast(PLAYER.hp > 0 ? 'The Megalodon\'s jaws close on ye! Get out of the water!' : 'The Megalodon drags ye down into the grey...'); }
+  }
+  function megSlamMe(sw) {   // the whole weight of it, landing across yer deck
+    SFX.crash({ x: P.pos.x, z: P.pos.z }); SEACTL.shake = Math.max(SEACTL.shake, 1.5); CMB.shake = Math.max(CMB.shake, 1.1);
+    if (!sw && ship && !ship.sinking) { damageShip(ship, Math.max(35, ship.maxHp * 0.2)); ship.krJolt = 2.8; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.32; if (onShip || sailing) hurtPlayer(25); toast('The Megalodon comes crashing down across yer deck!'); }
+    else { hurtPlayer(60); toast('The Megalodon comes down on top of ye!'); }
+  }
+  function megReward() {
+    STATE.megKills = (STATE.megKills || 0) + 1; save();
+    addGold(2500, 'The Megalodon'); addMat('pearl', 4); questEvent('meg', 'megalodon');
+    toast(`The Megalodon is dead! Yer crew hack a tooth the size of a cutlass from its jaw. (${STATE.megKills} slain)`);
+  }
   function megEnd(won) {
     MEG.on = false; if (MEG.tag) MEG.tag.style.display = 'none'; if (MEG.m) MEG.m.G.visible = false;
-    if (won) { MEG.cool = performance.now() + 6 * 60 * 1000; STATE.megKills = (STATE.megKills || 0) + 1; save();
-      addGold(2500, 'The Megalodon'); addMat('pearl', 4); questEvent('meg', 'megalodon');
-      toast(`The Megalodon is dead! Yer crew hack a tooth the size of a cutlass from its jaw. (${STATE.megKills} slain)`); }
+    if (won) { MEG.cool = performance.now() + 6 * 60 * 1000; megReward(); }
     else MEG.cool = performance.now() + 25 * 1000;   // (it lost ye: it'll find ye again soon enough if ye linger)
   }
   function megHurt(n, pos) {
     if (!MEG.on || MEG.st === 'dying') return;
+    if (MEG.netOn) { window.__mpKrSend && window.__mpKrSend('mdmg', { dmg: Math.round(n) }); dmgNum(pos, `${Math.round(n)}`, 'heavy'); puff(pos.x, pos.y, pos.z, { color: 0x8a1010, size: 3, life: 1.2, grow: 1.8, vy: 1, op: 0.85 }); return; }   // the shared one: the server keeps its health
     MEG.hp -= n; dmgNum(pos, `${Math.round(n)}`, 'heavy'); puff(pos.x, pos.y, pos.z, { color: 0x8a1010, size: 3, life: 1.2, grow: 1.8, vy: 1, op: 0.85 });
     if (MEG.hp <= 0) { MEG.hp = 0; megSt('dying'); SFX.crash({ x: MEG.x, z: MEG.z }); CMB.shake = Math.max(CMB.shake, 0.8); }
-    else if (MEG.st === 'stalk' && Math.random() < 0.12) megSt(MEG.hp < MEG.max * 0.7 && Math.random() < 0.5 ? 'breachIn' : 'charge');   // stung, it comes for ye
+    else if (MEG.st === 'stalk' && Math.random() < 0.12) megSt(MEG.hp < MEG.max * 0.85 && Math.random() < 0.5 ? 'breachIn' : 'charge');   // stung, it comes for ye
   }
   // where its head and tail are in the world (for hits)
   const megPt = (along, up) => { const k = MEG_S; return { x: MEG.x + Math.sin(MEG.h) * along * k * Math.cos(MEG.pitch), y: MEG.y + (up + along * Math.sin(-MEG.pitch)) * k, z: MEG.z + Math.cos(MEG.h) * along * k * Math.cos(MEG.pitch) }; };
@@ -14149,7 +14168,7 @@ window.__pgBoot = () => {
     const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (y - a.y) * aby + (z - a.z) * abz) / L2)), d = Math.hypot(x - (a.x + abx * t), y - (a.y + aby * t), z - (a.z + abz * t));
     if (d > 12 + (MEG.st === 'stalk' ? 5 : 0)) return false;
     const exposed = MEG.st === 'bite' || MEG.st === 'breach' || MEG.st === 'stun';
-    megHurt(dmg * (exposed ? 1.6 : 1), { x, y: Math.max(y, 1), z }); return true;
+    megHurt(MEG.netOn ? dmg : dmg * (exposed ? 1.4 : MEG.st === 'stalk' ? 0.7 : 1), { x, y: Math.max(y, 1), z }); return true;   // (online the server weighs it)
   }
   function megSwordHit(sw) {   // only when its head is up beside the hull, or ye're in the water with it
     if (!MEG.on || (MEG.st !== 'bite' && MEG.st !== 'stun')) return;
@@ -14157,6 +14176,9 @@ window.__pgBoot = () => {
     if (Math.hypot(P.pos.x - hp.x, P.pos.z - hp.z) < sw.reach + 10 && Math.abs(P.pos.y - hp.y) < 12) megHurt(sw.dmg * 1.2, hp);
   }
   function updateMeg(dt, t) {
+    if (MEG.net && performance.now() - MEG.net.at < 4000) { megNet(dt, t); return; }   // the shared one
+    MEG.netOn = false;
+    if (window.__mpOnline && window.__mpOnline()) { if (MEG.on) { MEG.on = false; if (MEG.m) MEG.m.G.visible = false; if (MEG.tag) MEG.tag.style.display = 'none'; } return; }   // online but no word from the server yet
     if (!MEG.on) {
       if (performance.now() < MEG.cool || TUT.on || inInterior || DUN.on || STB.on) return;
       const tg = megTarget(); if (tg && Math.hypot(tg.x - MEGZ.x, tg.z - MEGZ.z) < MEGZ.r) megStart();
@@ -14168,12 +14190,12 @@ window.__pgBoot = () => {
     let spd = 0, tx = sx, tz = sz, wantY = -6, open = 0, swim = 1, turn = 1.5, wantPitch = 0, wantRoll = 0;
     switch (MEG.st) {
       case 'stalk':   // the fin circles, tighter and tighter
-        MEG.rad = Math.max(110, MEG.rad - dt * 9); MEG.ang += dt * (24 / MEG.rad); tx = sx + Math.sin(MEG.ang) * MEG.rad; tz = sz + Math.cos(MEG.ang) * MEG.rad; spd = 26; wantY = MEG.t < 2 ? -34 + 25 * (MEG.t / 2) : -9;
+        MEG.rad = Math.max(100, MEG.rad - dt * 12); MEG.ang += dt * (30 / MEG.rad); tx = sx + Math.sin(MEG.ang) * MEG.rad; tz = sz + Math.cos(MEG.ang) * MEG.rad; spd = 30; wantY = MEG.t < 2 ? -34 + 25 * (MEG.t / 2) : -9;
         if (!MEG.told.stalk && MEG.t > 4) { MEG.told.stalk = true; toast('Keep yer guns on that fin! Shoot it while it circles.'); }
-        if (MEG.t > 12 + Math.random() * 6 * dt * 60 / 60 + (MEG.hp / MEG.max) * 5) megSt(MEG.hp < MEG.max * 0.7 && Math.random() < 0.45 ? 'breachIn' : 'charge');
+        if (MEG.t > 5 + 6 * (MEG.hp / MEG.max)) megSt(MEG.hp < MEG.max * 0.85 && Math.random() < 0.55 ? 'breachIn' : 'charge');
         break;
       case 'charge':   // straight for the hull, dropping under as it closes
-        spd = 44; swim = 1.8; turn = 2.6; wantY = d < 150 ? -15 : -9;
+        spd = 50; swim = 1.8; turn = 2.8; wantY = d < 150 ? -15 : -9;
         if (d < (tg ? tg.r : 4) + 32) { megSt('bite'); MEG.h = Math.atan2(sx - MEG.x, sz - MEG.z); }
         if (MEG.t > 14) megSt('stalk');
         break;
@@ -14182,27 +14204,23 @@ window.__pgBoot = () => {
         MEG.x += (sx + ax * reach - MEG.x) * Math.min(1, dt * 3); MEG.z += (sz + az * reach - MEG.z) * Math.min(1, dt * 3);
         wantY = -4; wantPitch = -0.55; open = MEG.t < 0.75 ? Math.min(1, MEG.t / 0.5) : Math.max(0, 0.15 - (MEG.t - 0.75)); swim = 0.4; turn = 5;
         if (MEG.t < 0.1) { for (let k = 0; k < 14; k++) wSplash(MEG.x + (Math.random() - 0.5) * 20, 1, MEG.z + (Math.random() - 0.5) * 20, true); SFX.splash({ x: MEG.x, z: MEG.z }, true); }
-        if (MEG.t > 0.75 && !MEG.hitDone && tg) { MEG.hitDone = true; SFX.crash({ x: sx, z: sz }); SEACTL.shake = Math.max(SEACTL.shake, 1);
-          if (tg.ship) { damageShip(ship, Math.max(14, ship.maxHp * 0.09)); ship.krJolt = 2; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.18; if (onShip && Math.random() < 0.5) hurtPlayer(10);
-            if (!MEG.told.bite) { MEG.told.bite = true; toast('Its jaws close on the hull! Cut at its head from the rail, and pour shot into it while it\'s up!'); } }
-          else { hurtPlayer(45); toast(PLAYER.hp > 0 ? 'The Megalodon\'s jaws close on ye! Get out of the water!' : 'The Megalodon drags ye down into the grey...'); } }
+        if (MEG.t > 0.65 && !MEG.hitDone && tg) { MEG.hitDone = true; megBiteMe(!tg.ship); }
         if (MEG.t > 0.8) wantRoll = Math.sin(MEG.t * 14) * 0.25;   // shaking its head, teeth in the timber
-        if (MEG.t > 2.6) megSt('dive');
+        if (MEG.t > 2.3) { if (MEG.hp < MEG.max * 0.4 && Math.random() < 0.5) { MEG.x -= Math.sin(MEG.h) * 60; MEG.z -= Math.cos(MEG.h) * 60; megSt('charge'); } else megSt('dive'); }   // in a frenzy it comes straight back for more
         break; }
       case 'breachIn':   // sinking deep, out to one side, ready to launch
         wantY = -30; spd = 30; swim = 1.6; { const a = Math.atan2(MEG.x - sx, MEG.z - sz); tx = sx + Math.sin(a) * 110; tz = sz + Math.cos(a) * 110; }
-        if (MEG.t > 3.2 && tg) { const dir = Math.atan2(sx - MEG.x, sz - MEG.z), dd = Math.max(60, d); MEG.h = dir; MEG.bv = (dd + 12) / 2.4; MEG.vy = 0.5 * 30 * 2.4; MEG.y = -3;   /* an arc that comes down right across the deck */ megSt('breach');
+        if (MEG.t > 2.8 && tg) { const dir = Math.atan2(sx - MEG.x, sz - MEG.z), dd = Math.max(60, d); MEG.h = dir; MEG.bv = (dd + 12) / 2.4; MEG.vy = 0.5 * 30 * 2.4; MEG.y = -3;   /* an arc that comes down right across the deck */ megSt('breach');
           for (let k = 0; k < 24; k++) wSplash(MEG.x + (Math.random() - 0.5) * 24, 1, MEG.z + (Math.random() - 0.5) * 24, true); SFX.splash({ x: MEG.x, z: MEG.z }, true);
           if (!MEG.told.breach) { MEG.told.breach = true; toast('It\'s breaching! Brace!'); } }
         break;
       case 'breach': {   // clean out of the sea, in an arc across yer deck
         MEG.x += Math.sin(MEG.h) * MEG.bv * dt; MEG.z += Math.cos(MEG.h) * MEG.bv * dt; MEG.vy -= 30 * dt; MEG.y += MEG.vy * dt;
         MEG.pitch = -Math.atan2(MEG.vy, MEG.bv) * 0.9; open = MEG.vy > 0 ? 1 : 0.3; swim = 2.2;
-        if (!MEG.hitDone && tg && tg.ship && Math.hypot(sx - MEG.x, sz - MEG.z) < 20 + tg.r && MEG.y < 17 && MEG.vy < 0) { MEG.hitDone = true; damageShip(ship, Math.max(18, ship.maxHp * 0.12)); ship.krJolt = 2.6; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.3;
-          SFX.crash({ x: sx, z: sz }); SEACTL.shake = Math.max(SEACTL.shake, 1.4); CMB.shake = Math.max(CMB.shake, 1); if (onShip || sailing) hurtPlayer(16); toast('The Megalodon comes crashing down across yer deck!'); }
+        if (!MEG.hitDone && tg && Math.hypot(sx - MEG.x, sz - MEG.z) < 22 + tg.r && MEG.y < 17 && MEG.vy < 0) { MEG.hitDone = true; megSlamMe(!tg.ship); }
         if (MEG.y < -2 && MEG.vy < 0) { for (let k = 0; k < 30; k++) wSplash(MEG.x + (Math.random() - 0.5) * 30, 1, MEG.z + (Math.random() - 0.5) * 30, true); SFX.splash({ x: MEG.x, z: MEG.z }, true); megSt('stun'); }
         break; }
-      case 'stun': wantY = -3.5; swim = 0.3; wantRoll = 0.35; if (MEG.t > 2.2) megSt('dive'); break;   // dazed a moment after hitting the water: a target!
+      case 'stun': wantY = -3.5; swim = 0.3; wantRoll = 0.35; if (MEG.t > 1.8) megSt('dive'); break;   // dazed a moment after hitting the water: a target!
       case 'dive': wantY = -34; spd = 30; swim = 1.4; tx = MEG.x + (MEG.x - sx); tz = MEG.z + (MEG.z - sz);
         if (MEG.t > 4.5) { MEG.ang = Math.random() * 6.28; MEG.rad = 280; MEG.x = sx + Math.sin(MEG.ang) * 320; MEG.z = sz + Math.cos(MEG.ang) * 320; MEG.y = -34; megSt('stalk'); }
         break;
@@ -14218,6 +14236,10 @@ window.__pgBoot = () => {
       MEG.y += (wantY - MEG.y) * Math.min(1, dt * (MEG.st === 'bite' ? 6 : 2)); MEG.pitch += (wantPitch - MEG.pitch) * Math.min(1, dt * 5);
     }
     MEG.roll += (wantRoll - MEG.roll) * Math.min(1, dt * (MEG.st === 'dying' ? 0.8 : 6));
+    megDraw(dt, t, open, swim, spd);
+  }
+  function megDraw(dt, t, open, swim, spd) {
+    const C = MEG.m;
     const G = C.G; G.position.set(MEG.x, MEG.y + (MEG.st === 'breach' ? 0 : waveHeight(MEG.x, MEG.z, t) * 0.4), MEG.z);
     G.rotation.set(0, 0, 0); G.rotateY(MEG.h); G.rotateX(MEG.pitch); G.rotateZ(MEG.roll);
     MEG.wt += dt * (2.2 + swim * 3.2);
@@ -14231,6 +14253,35 @@ window.__pgBoot = () => {
     if (camD < 2200 && MEG.y > -16 && MEG.st !== 'dying' && !inInterior) { tmp2.set(MEG.x, MEG.y + 30, MEG.z).project(camera);
       if (tmp2.z < 1) { MEG.tag.style.display = 'block'; MEG.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; MEG.bar.style.width = Math.max(0, MEG.hp / MEG.max * 100) + '%'; } else MEG.tag.style.display = 'none'; }
     else MEG.tag.style.display = 'none';
+  }
+  // ---- the shared Megalodon (online): the server runs it; this browser draws it, fights its corner and takes its bites ----
+  const MEG_NS = ['patrol', 'stalk', 'charge', 'bite', 'dive', 'breachIn', 'breach', 'stun', 'dying', 'dead'];
+  const MEG_SWIM = { patrol: 0.8, stalk: 1, charge: 1.8, bite: 0.4, dive: 1.4, breachIn: 1.6, breach: 2.2, stun: 0.3, dying: 0.2, dead: 0 };
+  window.__megNet = {
+    snap: e => { MEG.net = { x: e[0], z: e[1], y: e[2], h: e[3], pitch: e[4], roll: e[5], open: e[6], st: MEG_NS[e[7]] || 'patrol', hp: e[8], max: e[9], zx: e[10], zz: e[11], zr: e[12], tg: e[13], at: performance.now() }; },
+    bite: d => { if (d.to === (window.__mpMe && window.__mpMe())) megBiteMe(d.sw === 1); },
+    slam: d => { if (d.to === (window.__mpMe && window.__mpMe())) megSlamMe(d.sw === 1); },
+    hunt: d => { if (d.to !== (window.__mpMe && window.__mpMe())) return; try { tutCard('THE MEGALODON', 'A FIN BREAKS THE WATER', 3.4); } catch (e) {} toast(krSwimming() ? 'Something huge is circling ye in the water. Swim. NOW.' : 'A fin, tall as a sail, cuts the water and begins to circle yer ship...'); MEG.told = {}; },
+    kill: d => { if (MEG.near) toast('The Megalodon thrashes... and rolls over.'); },
+    dead: d => { const me = window.__mpMe && window.__mpMe(); if (Array.isArray(d.who) && d.who.includes(me)) megReward(); },
+  };
+  function megNet(dt, t) {
+    const S = MEG.net; MEG.netOn = true;
+    MEGZ.x = S.zx; MEGZ.z = S.zz; MEGZ.r = S.zr;
+    if (!MEG.m) { MEG.m = makeMeg(); const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = 'The Megalodon<div class="ehp"><div></div></div>'; tag.style.display = 'none'; tagLayer.appendChild(tag); MEG.tag = tag; MEG.bar = tag.querySelector('.ehp div'); }
+    const camD = Math.hypot(S.x - camera.position.x, S.z - camera.position.z); MEG.near = camD < 3000;
+    if (S.st === 'dead' || camD > 8000) { MEG.on = false; MEG.m.G.visible = false; MEG.tag.style.display = 'none'; MEG.engaged = false; MEG.prevSt = S.st; return; }
+    if (!MEG.on || Math.hypot(S.x - MEG.x, S.z - MEG.z) > 250) { MEG.x = S.x; MEG.z = S.z; MEG.y = S.y; MEG.h = S.h; }   // (snap on first sight)
+    MEG.on = true; const k = Math.min(1, dt * 8);
+    MEG.x += (S.x - MEG.x) * k; MEG.z += (S.z - MEG.z) * k; MEG.y += (S.y - MEG.y) * k; MEG.h += angDiff(MEG.h, S.h) * k; MEG.pitch += (S.pitch - MEG.pitch) * k; MEG.roll += (S.roll - MEG.roll) * k;
+    MEG.st = S.st; MEG.hp = S.hp; MEG.max = S.max;
+    MEG.engaged = MEG.st !== 'patrol' && MEG.st !== 'dying' && camD < 1600;
+    if (S.st !== MEG.prevSt) {   // splashes where it breaks the surface
+      const big = n => { for (let q = 0; q < n; q++) wSplash(MEG.x + (Math.random() - 0.5) * 26, 1, MEG.z + (Math.random() - 0.5) * 26, true); SFX.splash({ x: MEG.x, z: MEG.z }, true); };
+      if (MEG.near) { if (S.st === 'bite') big(14); else if (S.st === 'breach') { big(24); if (S.tg === (window.__mpMe && window.__mpMe())) toast('It\'s breaching! Brace!'); } else if (S.st === 'stun' && MEG.prevSt === 'breach') big(30); }
+      MEG.prevSt = S.st;
+    }
+    megDraw(dt, t, S.open, MEG_SWIM[S.st] || 1, S.st === 'charge' || S.st === 'stalk' || S.st === 'patrol' ? 26 : 0);
   }
   window.__meg = { MEG, MEGZ, ship: () => ship, start: () => megStart(), st: s => megSt(s), hurt: n => megHurt(n, megPt(10, 2)) };
   // the raid banner: how long the raid has left and which wave is coming
@@ -16777,6 +16828,8 @@ window.__pgBoot = () => {
       // Tell the server when our kraken grabs or lets go of a raider, so it stops sailing her.
       // ---- The shared Kraken and sea serpents: the server runs them; this browser draws them and fights its own corner ----
       MP.k = null;
+      MP.room.on('msnap', m => { if (m.peer !== 'server' || !Array.isArray(m.data)) return; window.__megNet.snap(m.data); });   // the shared Megalodon
+      for (const [tp, fn] of [['mbite', 'bite'], ['mslam', 'slam'], ['mhunt', 'hunt'], ['mkill', 'kill'], ['mdead', 'dead']]) MP.room.on(tp, m => { if (m.peer !== 'server' || !m.data) return; try { window.__megNet[fn](m.data); } catch (e) {} });
       MP.room.on('ksnap', m => { if (m.peer !== 'server' || !m.data || typeof m.data.x !== 'number') return; MP.k = Object.assign({}, m.data, { at: performance.now() }); });
       window.__mpKraken = () => (online() && MP.k && performance.now() - MP.k.at < 3000) ? MP.k : null;
       window.__mpKrSend = (topic, data) => { if (!online()) return false; MP.room.emit(topic, data || {}).catch(() => {}); return true; };

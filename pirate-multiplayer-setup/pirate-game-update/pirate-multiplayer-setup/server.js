@@ -195,7 +195,7 @@ wss.on('connection', ws => {
       players.set(id, { ws, name, acct, p: {} });
       send(ws, { t: 'welcome', id, peers, build: BUILD });
       const snap = sim.snapshot();   // so the newcomer sees the world right away
-      for (const k of ['bsnap', 'rsnap', 'ksnap', 'ssnap', 'bwsnap', 'raid']) send(ws, serverEmit(k === 'raid' ? 'raidsnap' : k, snap[k]));
+      for (const k of ['bsnap', 'rsnap', 'ksnap', 'msnap', 'ssnap', 'bwsnap', 'raid']) send(ws, serverEmit(k === 'raid' ? 'raidsnap' : k, snap[k]));
       send(ws, serverEmit('env', env.snapshot()));
       send(ws, hornMsg(players.get(id)));
       send(ws, cursedMsg(players.get(id)));
@@ -285,7 +285,7 @@ setInterval(() => {
   if (snapAcc >= SNAP_MS && players.size) {
     snapAcc = 0;
     const snap = sim.snapshot();
-    for (const k of ['bsnap', 'rsnap', 'ksnap', 'ssnap', 'bwsnap', 'raid']) broadcastRaw(serverEmit(k === 'raid' ? 'raidsnap' : k, snap[k]));
+    for (const k of ['bsnap', 'rsnap', 'ksnap', 'msnap', 'ssnap', 'bwsnap', 'raid']) broadcastRaw(serverEmit(k === 'raid' ? 'raidsnap' : k, snap[k]));
     const lv = abyss.snapshot(); if (lv.on || (lvAcc = (lvAcc || 0) + 1) % 20 === 0) broadcastRaw(serverEmit('lvsnap', lv));   // the Leviathan: every snapshot while it's up, every 2 s otherwise
   }
 }, TICK_MS);
