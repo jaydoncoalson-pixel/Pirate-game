@@ -4632,7 +4632,7 @@ window.__pgBoot = () => {
     for (let i = 0; i <= NU; i++) { const u = i / NU, a = -ARC / 2 + u * ARC, cx = Math.sin(a) * R, cy = -Math.cos(a) * R + R;   // the spine, a gentle arc
       const tx = Math.cos(a), ty = Math.sin(a), r = rad * (0.28 + 0.72 * Math.pow(Math.sin(Math.PI * (0.08 + u * 0.86)), 0.7));
       for (let j = 0; j < NV; j++) { const t = j / NV * Math.PI * 2, nx = -ty * Math.cos(t), ny = tx * Math.cos(t), nz = Math.sin(t); pos.push(cx + nx * r, cy + ny * r, nz * r); } }
-    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * NV + j, b = i * NV + (j + 1) % NV, c = a + NV, d = b + NV; idx.push(a, c, b, b, c, d); }
+    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * NV + j, b = i * NV + (j + 1) % NV, c = a + NV, d = b + NV; idx.push(a, b, c, b, d, c); }   // (wound so the faces point outward)
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     return BANANA_GEO = g;
   }
