@@ -7525,11 +7525,50 @@ window.__pgBoot = () => {
   window.__god = false;
   if (isAdmin) { document.getElementById('adminBtn').style.display = ''; document.getElementById('adminWho').textContent = accCur().name; }
   const ADMIN_GIFT = { to: 'all', amount: 1000 };
+  // ---- Admin: teleport to any island, the charted ones and the ones the chart doesn't show ----
+  const ADMIN_TP = { mode: 'ship' };
+  const tpSpots = () => ISLANDS.map(I => ({ name: I.name, x: I.c.x, z: I.c.y, r: I.r })).concat([
+    { name: "Monke's island", x: MONKE.x, z: MONKE.z, r: MONKE.R + 10, unmarked: true },
+    { name: 'The black altar', x: CURSED_ALTAR.x, z: CURSED_ALTAR.z, r: 40, unmarked: true, sea: true }]);
+  function adminTeleport(sp) {
+    if (RIDE.on) { toast('Climb down off yer serpent first.'); return; }
+    if (DUN.on || STOM.on) { toast("Can't teleport from in here."); return; }
+    if (inInterior) goUp();
+    try { if (autoRoute) { restoreAutopilotCrew(autoRoute); autoRoute = null; } } catch (e) {}
+    SAIL_LOCK.on = false;
+    const byShip = (ADMIN_TP.mode === 'ship' || sp.sea) && ship && !ship.sinking;
+    if (byShip) {   // the ship, anchored in clear water just off the island, bow toward it, ye at the wheel
+      let best = null;
+      for (let d = sp.r + 30; d < sp.r * 3 + 600 && !best; d += 20) for (let k = 0; k < 24 && !best; k++) { const a = k / 24 * Math.PI * 2, x = sp.x + Math.sin(a) * d, z = sp.z + Math.cos(a) * d, h = Math.atan2(sp.x - x, sp.z - z);
+        if (heightAt(x, z) < -6 && !shipBlocked(x, z, h)) best = { x, z, h }; }
+      if (!best) { toast(`Couldn't find clear water by ${sp.name}.`); return; }
+      ship.x = best.x; ship.z = best.z; ship.heading = best.h; ship.speed = 0; ship.steer = 0; ship.sailTarget = ship.sailSet = 0.12;
+      if (!onShip && !sailing) attachToShip(0, 0, 0, 0); if (!sailing) takeWheel(); yaw = best.h + Math.PI; snapCam = true;   // looking over the bow at the island
+      toast(`Teleported to ${sp.name}.`); return;
+    }
+    // on foot: ashore on the island, a little way up from the water's edge
+    if (sp.sea) { toast('Nothing to stand on there: switch to "By ship".'); return; }
+    if (sailing || onShip || GUEST.on) detach(GUEST.on ? GUEST.S : ship);
+    let spot = null;
+    for (let k = 0; k < 24 && !spot; k++) { const a = k / 24 * Math.PI * 2; let edge = -1;
+      for (let d = 0; d < sp.r * 1.6; d += 4) if (heightAt(sp.x + Math.sin(a) * d, sp.z + Math.cos(a) * d) > 1.2) edge = d;
+      if (edge < 0) continue; const d = Math.max(0, edge - 12), x = sp.x + Math.sin(a) * d, z = sp.z + Math.cos(a) * d, h = heightAt(x, z);
+      if (h > 1.2 && Math.abs(heightAt(x + 2, z) - h) < 2 && Math.abs(heightAt(x, z + 2) - h) < 2) spot = { x, z, f: a + Math.PI }; }
+    if (!spot) spot = { x: sp.x, z: sp.z, f: 0 };
+    P.pos.set(spot.x, heightAt(spot.x, spot.z) + 0.6, spot.z); P.vy = 0; P.facing = spot.f; yaw = spot.f + Math.PI; snapCam = true;
+    toast(`Teleported ashore on ${sp.name}.`);
+  }
   function renderAdmin() {
     const body = document.getElementById('adminBody'); body.innerHTML = '';
     const sec = t => { const h = document.createElement('div'); h.className = 'lab'; h.style.cssText = 'width:auto;margin:12px 0 6px;font-weight:bold'; h.textContent = t; body.appendChild(h); const c = document.createElement('div'); c.className = 'ctl'; body.appendChild(c); return c; };
     const btn = (c, label, fn, on) => { const x = document.createElement('button'); x.textContent = label; x.className = 'ch' + (on ? ' on' : ''); x.onclick = () => { fn(); renderAdmin(); }; c.appendChild(x); };
-    let c = sec('Resources');
+    let c = sec('Teleport');
+    btn(c, 'By ship', () => { ADMIN_TP.mode = 'ship'; }, ADMIN_TP.mode === 'ship'); btn(c, 'On foot', () => { ADMIN_TP.mode = 'foot'; }, ADMIN_TP.mode === 'foot');
+    { const note = document.createElement('div'); note.style.cssText = 'width:100%;font-size:12px;opacity:.75;margin:4px 0 2px'; note.textContent = ADMIN_TP.mode === 'ship' ? 'Yer ship is moved to clear water just off the island, with ye at the wheel.' : 'Ye are set ashore on the island (yer ship stays where it is).'; c.appendChild(note); }
+    for (const sp of tpSpots().filter(q => !q.unmarked)) btn(c, sp.name, () => { closeUI(); adminTeleport(sp); });
+    c = sec('Teleport: unmarked');
+    for (const sp of tpSpots().filter(q => q.unmarked)) btn(c, sp.name, () => { closeUI(); adminTeleport(sp); });
+    c = sec('Resources');
     btn(c, '+1,000 gold', () => addGold(1000, 'Admin gift'));
     btn(c, '+10 of every material', () => Object.keys(MATS).forEach(k => addMat(k, 10)));
     c = sec('Blackwater Admiral');
