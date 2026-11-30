@@ -4672,11 +4672,11 @@ window.__pgBoot = () => {
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.4), logM[2]); blade.position.y = -2.6; oar.add(blade);
     // bananas: a big bunch lashed to the mast, a heap on deck, and a crate
     { // the bunch: hands of bananas round a thick stalk, each banana curving up and away from it, greener at the top
-      const bunch = new THREE.Group(); bunch.position.set(0.3, dy + 1.5, mz - 0.25); R.add(bunch);
+      const bunch = new THREE.Group(); bunch.position.set(0.3, dy + 0.75, mz - 0.25); bunch.rotation.x = Math.PI; R.add(bunch);   // hung by its stem from the mast, the bananas hanging down and curling out
       const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.3, 6), lam2(0x6a7a2a)); stalk.position.y = -0.45; bunch.add(stalk);
-      const ties = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 5, 12), rope); ties.position.set(-0.3, 0.12, 0.25); ties.rotation.x = Math.PI / 2; bunch.add(ties);
+      const ties = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 5, 12), rope); ties.position.set(-0.3, -1.0, 0.25); ties.rotation.x = Math.PI / 2; bunch.add(ties);
       const a0 = -0.575, stemL = new THREE.Vector3(Math.sin(a0) * 0.33, -Math.cos(a0) * 0.33 + 0.33, 0);   // where the stem is on a banana
-      for (let row = 0; row < 5; row++) for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + row * 0.5, bn = makeBanana(row < 1 ? 0 : row < 2 ? 0.5 : 1), sc = 1.5;
+      for (let row = 0; row < 5; row++) for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + row * 0.5, bn = makeBanana(row > 3 ? 0.5 : 1), sc = 1.5;
         bn.scale.setScalar(sc); bn.rotation.order = 'YXZ'; bn.rotation.set(0, -a, 0.95);   // each one points outward and curves up, as they grow
         const st = stemL.clone().multiplyScalar(sc).applyEuler(bn.rotation);
         bn.position.set(Math.cos(a) * 0.06 - st.x, -row * 0.2 - st.y, Math.sin(a) * 0.06 - st.z); bunch.add(bn); } }
@@ -11391,10 +11391,17 @@ window.__pgBoot = () => {
     if (RAFTGUN.cd > 0) { toast(`The great gun's still reloadin'! (${RAFTGUN.cd.toFixed(1)}s)`); return; }
     RAFTGUN.cd = 2.5; RAFTGUN.recoil = 1;
     const mw = ship.raftMuzzle.getWorldPosition(new THREE.Vector3()), q = new THREE.Vector3(0, 0, 1).transformDirection(ship.raftMuzzle.matrixWorld);
-    const rx = q.x / (Math.hypot(q.x, q.z) || 1), rz = q.z / (Math.hypot(q.x, q.z) || 1), spd = 170;
+    const rx = q.x / (Math.hypot(q.x, q.z) || 1), rz = q.z / (Math.hypot(q.x, q.z) || 1), spd = 260, RANGE = 1600;
     const m = new THREE.Mesh(ballGeo, ballMat); m.scale.setScalar(2.4); m.position.copy(mw); scene.add(m);
-    const b = { m, vx: rx * spd + Math.sin(ship.heading) * ship.speed, vy: 6, vz: rz * spd + Math.cos(ship.heading) * ship.speed, enemy: false, from: ship, life: 7, dmg: 1000, ammo: null, big: true };
-    const tg = aimTarget(ship, 1, mw.x, mw.z, rx, rz); if (tg) aimShot(b, mw.x, mw.y, mw.z, tg, 0);
+    // it flies flat and true (no drop) for 1.6 km, so it reaches whatever ye can see
+    m.position.y += 2.5; const b = { m, vx: rx * spd, vy: 0.6, vz: rz * spd, enemy: false, from: ship, life: RANGE / spd, dmg: 1000, ammo: null, big: true, flat: true };   // (a touch of lift so the swell can't swallow it)
+    { // lock on to the nearest thing worth shooting in the direction ye're looking, out to the full range, and lead it
+      let list = raiders.filter(r => r.state === 'patrol' || r.state === 'attack'); try { if (window.__mpShips) list = list.concat(window.__mpShips()); list = list.concat(serpTargets()).concat(extraTargets()); } catch (e) {}
+      let best = null, bs = 1e9; for (const e of list) { const dx = e.x - mw.x, dz = e.z - mw.z, d = Math.hypot(dx, dz); if (d > RANGE || d < 8) continue; const dot = (dx * rx + dz * rz) / d; if (dot < Math.cos(25 * Math.PI / 180)) continue; const sc = d * (2 - dot); if (sc < bs) { bs = sc; best = e; } }
+      if (best) { const ev = best === ship || !best.remote ? [Math.sin(best.heading || 0) * (best.speed || 0), Math.cos(best.heading || 0) * (best.speed || 0)] : [best.vx || 0, best.vz || 0];
+        let t = Math.hypot(best.x - mw.x, best.z - mw.z) / spd; for (let k = 0; k < 3; k++) t = Math.hypot(best.x + ev[0] * t - mw.x, best.z + ev[1] * t - mw.z) / spd;
+        const ty = (best.group && best.group.position ? best.group.position.y : 0) + (best.T && best.T.H ? best.T.H * 0.35 : 3), tx = best.x + ev[0] * t, tz = best.z + ev[1] * t, D = Math.hypot(tx - mw.x, ty - mw.y, tz - mw.z) || 1;
+        b.vx = (tx - mw.x) / D * spd; b.vy = (ty - mw.y) / D * spd; b.vz = (tz - mw.z) / D * spd; b.life = t + 2.5; b.homeOn = best; } }   // and it stays locked on, steering after it
     balls.push(b);
     try { SFX.cannon({ x: mw.x, z: mw.z }); SFX.cannon({ x: mw.x, z: mw.z }); } catch (e) {}
     CMB.shake = Math.max(CMB.shake || 0, 0.45); ship.roll -= 0.08; ship.pitch = (ship.pitch || 0) + 0.05;
@@ -11479,7 +11486,11 @@ window.__pgBoot = () => {
       const b = balls[i], m = b.m; b.life -= dt;
       if (b.mortar && b.tg) { b.tLeft -= dt; if (b.tLeft > 0.15) { b.vx = (b.tg.x - m.position.x) / b.tLeft; b.vz = (b.tg.z - m.position.z) / b.tLeft; } }   // the mortar's spotter walks the shells onto her
       if (b.monke) monkeBall(b, dt);
-      b.vy -= 20 * dt; m.position.x += b.vx * dt; m.position.y += b.vy * dt; m.position.z += b.vz * dt;
+      window.__bigShot = !!b.big;
+      if (b.homeOn) { const e = b.homeOn; if (e.sinking || e.state === 'sinking' || e.state === 'gone') b.homeOn = null; else {   // the great gun's shot, locked on
+        const ty = (e.group && e.group.position ? e.group.position.y : 0) + (e.T && e.T.H ? e.T.H * 0.35 : 3), dx = e.x - m.position.x, dy = ty - m.position.y, dz = e.z - m.position.z, d = Math.hypot(dx, dy, dz) || 1, sp = Math.hypot(b.vx, b.vy, b.vz), k = Math.min(1, dt * 3);
+        b.vx += (dx / d * sp - b.vx) * k; b.vy += (dy / d * sp - b.vy) * k; b.vz += (dz / d * sp - b.vz) * k; } }
+      if (!b.flat) b.vy -= 20 * dt; m.position.x += b.vx * dt; m.position.y += b.vy * dt; m.position.z += b.vz * dt;
       const x = m.position.x, y = m.position.y, z = m.position.z;
       let hit = false;
       if (b.visual) {   // another captain's escort firing: just for show (their own game deals the damage)
@@ -11507,7 +11518,7 @@ window.__pgBoot = () => {
       if (!hit && !b.enemy && serpentBallHit(x, y, z, b.dmg || 11)) { hit = true; SFX.crash({ x, z }); }
       if (!hit && !b.enemy && (bwBallHit(x, y, z, b.dmg || 11) || stbBallHit(x, y, z, b.dmg || 11) || megBallHit(x, y, z, b.dmg || 11))) { hit = true; SFX.crash({ x, z }); }
       if (!hit && !b.enemy && BALL_HOOKS.some(f => f(x, y, z, b))) { hit = true; SFX.crash({ x, z }); }
-      if (!hit && y < waveHeight(x, z, t)) {
+      if (!hit && y < waveHeight(x, z, t) - (b.flat ? 3 : 0)) {   // (the great gun's shot skims over the swells)
         hit = true; if (b.mortar) mortarBurst(x, z, b);
         if (heightAt(x, z) < -1) { SFX.splash({ x, z }, true); puff(x, y + 1.5, z, { color: 0xffffff, size: 4, life: 0.9, grow: 1.2, vy: 9, op: 0.9 }); puff(x, y + 0.5, z, { color: 0xeaf6ff, size: 6, life: 1.4, grow: 1.5, op: 0.6 }); }
         else puff(x, y + 1, z, { color: 0xb59a6a, size: 4, life: 1, grow: 1.5, vy: 2, op: 0.8 });
@@ -14238,7 +14249,7 @@ window.__pgBoot = () => {
   // ---- damage ----
   // online the one shared Kraken lives on the server: send it the hurt, don't take it off locally
   const krNet = () => !!(window.__mpKraken && window.__mpKraken());
-  function krHurt(n) { if (krNet()) window.__mpKrSend('kdmg', { dmg: Math.round(n * 10) / 10 }); else KR.hp -= n; }
+  function krHurt(n) { if (krNet()) window.__mpKrSend('kdmg', { dmg: Math.round(n * 10) / 10, big: window.__bigShot ? 1 : 0 }); else KR.hp -= n; }
   // hull damage from the Kraken: yer own ship takes it here; a raider's is worked out on the server
   function krDamage(e, n) { if (krNet() && e !== ship && !e.remote) return; damageShip(e, n); }
   function krHurtTent(q, n, at, loud, src) {
@@ -14912,7 +14923,7 @@ window.__pgBoot = () => {
     if (!serpAlive(s)) return;
     SFX.hit(at || { x: s.x, z: s.z });
     puff(at ? at.x : s.x, at ? at.y : 2, at ? at.z : s.z, { color: 0x3a6e3a, size: 1.6, life: 0.6, grow: 1.4, vy: 1.5, op: 0.85 });
-    if (serpNet()) { window.__mpKrSend('sdmg', { i: SERP.indexOf(s), dmg: Math.round(Math.min(n, 60) * 10) / 10, el: n >= 9999 ? 1 : 0 }); return; }   // online the server keeps its health (el: the Elder Serpent's killing bite)
+    if (serpNet()) { window.__mpKrSend('sdmg', { i: SERP.indexOf(s), dmg: Math.round(Math.min(n, window.__bigShot ? 1000 : 60) * 10) / 10, el: n >= 9999 ? 1 : 0, big: window.__bigShot ? 1 : 0 }); return; }   // online the server keeps its health (el: the Elder Serpent's killing bite)
     s.hp -= n;
     if (s.st === 'roam') s.st = 'hunt';
     if (s.hp <= 0) {
@@ -15320,7 +15331,7 @@ window.__pgBoot = () => {
   }
   function megHurt(n, pos) {
     if (!MEG.on || MEG.st === 'dying') return;
-    if (MEG.netOn) { window.__mpKrSend && window.__mpKrSend('mdmg', { dmg: Math.round(n) }); dmgNum(pos, `${Math.round(n)}`, 'heavy'); puff(pos.x, pos.y, pos.z, { color: 0x8a1010, size: 3, life: 1.2, grow: 1.8, vy: 1, op: 0.85 }); return; }   // the shared one: the server keeps its health
+    if (MEG.netOn) { window.__mpKrSend && window.__mpKrSend('mdmg', { dmg: Math.round(n), big: window.__bigShot ? 1 : 0 }); dmgNum(pos, `${Math.round(n)}`, 'heavy'); puff(pos.x, pos.y, pos.z, { color: 0x8a1010, size: 3, life: 1.2, grow: 1.8, vy: 1, op: 0.85 }); return; }   // the shared one: the server keeps its health
     MEG.hp -= n; dmgNum(pos, `${Math.round(n)}`, 'heavy'); puff(pos.x, pos.y, pos.z, { color: 0x8a1010, size: 3, life: 1.2, grow: 1.8, vy: 1, op: 0.85 });
     if (MEG.hp <= 0) { MEG.hp = 0; megSt('dying'); SFX.crash({ x: MEG.x, z: MEG.z }); CMB.shake = Math.max(CMB.shake, 0.8); }
     else if (MEG.st === 'stalk' && Math.random() < 0.12) megSt(MEG.hp < MEG.max * 0.85 && Math.random() < 0.5 ? 'breachIn' : 'charge');   // stung, it comes for ye
@@ -17937,7 +17948,7 @@ window.__pgBoot = () => {
         if (!online() || r.local) return false;   // the Admiral's flagship is sailed by yer own game
         const i = raiders.indexOf(r); if (i < 0) return false;
         r.hp = Math.max(0, r.hp - n); r.lastHit = 0;   // shown right away; the next snapshot corrects it
-        MP.room.emit('rdmg', { i, dmg: n, kr: KR.lock === r && KR.ally > 0 ? 1 : 0 }).catch(() => {});
+        MP.room.emit('rdmg', { i, dmg: n, kr: KR.lock === r && KR.ally > 0 ? 1 : 0, big: window.__bigShot ? 1 : 0 }).catch(() => {});
         return true;
       };
       window.__mpRaiderSync = (r, dt) => {
@@ -18036,7 +18047,7 @@ window.__pgBoot = () => {
               if (tmp2.z < 1) { e.tag.style.display = 'block'; e.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px,${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; e.bar.style.width = hpf + '%'; } else e.tag.style.display = 'none'; }
             else e.tag.style.display = 'none'; } }
       };
-      window.__mpLvDmg = n => { if (online()) MP.room.emit('lvdmg', { dmg: Math.round(n) }).catch(() => {}); };
+      window.__mpLvDmg = n => { if (online()) MP.room.emit('lvdmg', { dmg: Math.round(n), big: window.__bigShot ? 1 : 0 }).catch(() => {}); };
       window.__mpPeerShip = id => { const q = MP.peers.get(id); return q && q.ship && q.tgt && q.tgt.sh ? q.ship : null; };
       window.__mpFgain = (isl, pts, f) => { if (online()) MP.room.emit('fgain', { isl, pts, f }).catch(() => {}); };
       MP.room.on('fctl', m => { if (m.peer !== 'server' || !m.data) return; try { setFactionCtl(m.data.isles); } catch (e) {} });
@@ -18057,7 +18068,7 @@ window.__pgBoot = () => {
       MP.room.on('bwdead', m => { const d = m.data; if (m.peer !== 'server' || !d) return;
         if (d.by === MP.me) { addGold(5000, 'Ye slew the Blackwater Beast!'); addMat('gem', 3); addMat('pearl', 5); try { SFX.fanfare(); } catch (e) {} }
         else toast(`${(MP.peers.get(d.by)?.name || 'A captain')} has slain the Blackwater Beast!`); });
-      window.__mpBwDmg = dmg => { if (!online()) return; MP.room.emit('bwdmg', { dmg: Math.round(dmg) }).catch(() => {}); };
+      window.__mpBwDmg = dmg => { if (!online()) return; MP.room.emit('bwdmg', { dmg: Math.round(dmg), big: window.__bigShot ? 1 : 0 }).catch(() => {}); };
       window.__mpRaid = cmd => { let key = ''; try { key = localStorage.getItem('pg_admin_key') || ''; } catch (e) {} MP.lastRaid = cmd; MP.room.emit('raidadmin', { cmd, key }).catch(() => {}); };
       MP.room.on('sdead', m => { const d = m.data; if (m.peer !== 'server' || !d) return; try { serpentDied(d.i | 0, d.by === MP.me); } catch (e) {} });
       window.__mpSerpOnline = () => online();

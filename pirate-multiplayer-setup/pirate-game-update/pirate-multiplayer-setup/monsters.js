@@ -124,14 +124,15 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
   function krakenSnap() {
     return { x: r1(K.x), z: r1(K.z), h: r2(K.h), s: KST.indexOf(K.st), hp: Math.max(0, Math.round(K.hp)), max: K.max, tg: K.tg, ally: K.ally ? K.ally.owner : 0, aT: K.ally ? r1(K.ally.t) : 0 };
   }
+  const bigOk = (q, d) => !!(d && d.big && q && (q.acct || '').toLowerCase() === 'bob3' && q.p && q.p.sw === 'twig');   // Monke's great gun (admin only): up to 1000 a shot
   function krakenHandle(from, topic, d, players) {
     const q = players.get(from); if (!q || !q.p) return;
     const px = q.p.sh ? q.p.sh.x : q.p.x, pz = q.p.sh ? q.p.sh.z : q.p.z;
     if (topic === 'kdmg') {
       const el = Array.isArray(q.p.el) ? q.p.el : null, elNear = !!(d.el && el && Math.hypot(el[0] - K.x, el[1] - K.z) < 700);   // an Elder Serpent can tear into it anywhere
-      if (elNear ? (K.st === 'dying' || K.st === 'dead') : ((K.st !== 'engaged') || Math.min(Math.hypot(px - K.x, pz - K.z), Math.hypot(q.p.x - K.x, q.p.z - K.z)) > 400)) return;
+      if (elNear ? (K.st === 'dying' || K.st === 'dead') : ((K.st !== 'engaged') || Math.min(Math.hypot(px - K.x, pz - K.z), Math.hypot(q.p.x - K.x, q.p.z - K.z)) > (bigOk(q, d) ? 1700 : 400))) return;
       if (K.ally && K.ally.owner === from) return;   // its caller can't hurt it
-      K.hp -= Math.max(0, Math.min(100, +d.dmg || 0));
+      K.hp -= Math.max(0, Math.min(bigOk(q, d) ? 1000 : 100, +d.dmg || 0));
       if (K.hp <= 0) { K.hp = 0; K.st = 'dying'; K.t = 0; broadcast('kdead', { by: from }); }
     } else if (topic === 'kclash') {   // a serpent has met it: hold it in place for the fight
       const el = Array.isArray(q.p.el) ? q.p.el : null;
@@ -264,9 +265,9 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
     if (!s || !serpAlive(s) || !q || !q.p) return;
     const px = q.p.sh ? q.p.sh.x : q.p.x, pz = q.p.sh ? q.p.sh.z : q.p.z;
     const el = Array.isArray(q.p.el) ? q.p.el : null;
-    if (Math.min(Math.hypot(px - s.x, pz - s.z), Math.hypot(q.p.x - s.x, q.p.z - s.z), el ? Math.hypot(el[0] - s.x, el[1] - s.z) : 1e9) > 500) return;
+    if (Math.min(Math.hypot(px - s.x, pz - s.z), Math.hypot(q.p.x - s.x, q.p.z - s.z), el ? Math.hypot(el[0] - s.x, el[1] - s.z) : 1e9) > (bigOk(q, d) ? 1700 : 500)) return;
     if (d.el && el && hornOwns && hornOwns(q) && Math.hypot(el[0] - s.x, el[1] - s.z) < 700) s.hp = 0;   // the Elder Serpent kills one in a single bite
-    else s.hp -= Math.max(0, Math.min(60, +d.dmg || 0));
+    else s.hp -= Math.max(0, Math.min(bigOk(q, d) ? 1000 : 60, +d.dmg || 0));
     if (s.st === 'roam') { s.st = 'hunt'; s.tg = from; }
     if (s.hp <= 0) { s.hp = 0; s.st = 'dying'; s.deadT = 0; broadcast('sdead', { i: d.i | 0, by: from }); }
   }
@@ -408,8 +409,8 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
   function beastHandle(from, d, players) {
     const q = players.get(from); if (!q || !q.p || !bwAlive() || BW.st === 'rise') return;
     const px = q.p.sh ? q.p.sh.x : q.p.x, pz = q.p.sh ? q.p.sh.z : q.p.z, el = Array.isArray(q.p.el) ? q.p.el : null;
-    if (Math.min(Math.hypot(px - BW.x, pz - BW.z), Math.hypot(q.p.x - BW.x, q.p.z - BW.z), el ? Math.hypot(el[0] - BW.x, el[1] - BW.z) : 1e9) > 1200) return;
-    BW.hp -= d.el && el && hornOwns && hornOwns(q) && Math.hypot(el[0] - BW.x, el[1] - BW.z) < 700 ? 300 : Math.max(0, Math.min(60, +d.dmg || 0));   // the Elder Serpent's bite tears a great chunk out of it
+    if (Math.min(Math.hypot(px - BW.x, pz - BW.z), Math.hypot(q.p.x - BW.x, q.p.z - BW.z), el ? Math.hypot(el[0] - BW.x, el[1] - BW.z) : 1e9) > (bigOk(q, d) ? 1700 : 1200)) return;
+    BW.hp -= d.el && el && hornOwns && hornOwns(q) && Math.hypot(el[0] - BW.x, el[1] - BW.z) < 700 ? 300 : Math.max(0, Math.min(bigOk(q, d) ? 1000 : 60, +d.dmg || 0));   // the Elder Serpent's bite tears a great chunk out of it
     if (BW.st === 'hunt' && !BW.tg && q.p.sh && q.p.sh.a === 1) BW.tg = from;   // it turns on whoever hurts it
     if (BW.hp <= 0) { BW.hp = 0; BW.st = 'dying'; BW.t = 0; BW.tg = null; broadcast('bwdead', { by: from }); }
   }
@@ -497,9 +498,9 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
   function megHandle(from, d, players) {
     const q = players.get(from); if (!q || !q.p || M.st === 'dying' || M.st === 'dead') return;
     const px = q.p.sh ? q.p.sh.x : q.p.x, pz = q.p.sh ? q.p.sh.z : q.p.z;
-    if (Math.min(Math.hypot(px - M.x, pz - M.z), Math.hypot(q.p.x - M.x, q.p.z - M.z)) > 700) return;
+    if (Math.min(Math.hypot(px - M.x, pz - M.z), Math.hypot(q.p.x - M.x, q.p.z - M.z)) > (bigOk(q, d) ? 1700 : 700)) return;
     const now = Date.now(), rt = M.rate.get(from) || { t: now, n: 0 }; if (now - rt.t > 1000) { rt.t = now; rt.n = 0; }   // no more than so much a second from one captain
-    let n = Math.max(0, Math.min(160, +d.dmg || 0)); n = Math.min(n, 900 - rt.n); if (n <= 0) return; rt.n += n; M.rate.set(from, rt);
+    const big = bigOk(q, d); let n = Math.max(0, Math.min(big ? 1000 : 160, +d.dmg || 0)); if (!big) n = Math.min(n, 900 - rt.n); if (n <= 0) return; rt.n += n; M.rate.set(from, rt);
     const exposed = M.st === 'bite' || M.st === 'breach' || M.st === 'stun';
     n *= exposed ? 1.4 : M.st === 'stalk' || M.st === 'patrol' ? 0.7 : 1;   // a fin is a small target
     M.hp -= n; M.hurt.set(from, (M.hurt.get(from) || 0) + n);

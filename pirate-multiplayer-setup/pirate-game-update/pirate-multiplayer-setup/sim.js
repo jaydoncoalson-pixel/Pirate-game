@@ -95,11 +95,12 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
       }
     }
   }
-  function hitBandit(i, dmg, from, players) {
+  const bigOk = (players, from, big) => { const q = players && players.get(from); return !!(big && q && (q.acct || '').toLowerCase() === 'bob3' && q.p && q.p.sw === 'twig'); };   // Monke's great gun (admin only)
+  function hitBandit(i, dmg, from, players, big) {
     const b = bandits[i], q = players.get(from);
     if (!b || b.state === 'dead' || b.state === 'gone' || !q || !q.p) return;
     if (Math.hypot(q.p.x - b.x, q.p.z - b.z) > 70) return;   // cutlass reach or pistol range (60), plus lag slack
-    b.hp -= Math.max(0, Math.min(80, +dmg || 0)); b.state = 'chase';
+    b.hp -= Math.max(0, Math.min(bigOk(players, from, big) ? 1000 : 80, +dmg || 0)); b.state = 'chase';
     if (b.hp <= 0) { b.hp = 0; b.state = 'dead'; b.deadT = 0; b.slashT = 0; }
   }
 
@@ -220,15 +221,15 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
       else { r.heading = nh; r.x = nx; r.z = nz; }
     }
   }
-  function hitRaider(i, dmg, kr, from, players, elKill) {
+  function hitRaider(i, dmg, kr, from, players, elKill, big) {
     const r = raiders[i], q = players.get(from);
     if (!r || (r.state !== 'patrol' && r.state !== 'attack') || !q || !q.p) return;
     const px = q.p.sh ? q.p.sh.x : q.p.x, pz = q.p.sh ? q.p.sh.z : q.p.z;
     const el = Array.isArray(q.p.el) ? q.p.el : null;   // their Elder Serpent bites too
-    if (Math.min(Math.hypot(px - r.x, pz - r.z), Math.hypot(q.p.x - r.x, q.p.z - r.z), el ? Math.hypot(el[0] - r.x, el[1] - r.z) : 1e9) > 1000) return;   // cannon, kraken or serpent range
+    if (Math.min(Math.hypot(px - r.x, pz - r.z), Math.hypot(q.p.x - r.x, q.p.z - r.z), el ? Math.hypot(el[0] - r.x, el[1] - r.z) : 1e9) > (bigOk(players, from, big) ? 1700 : 1000)) return;   // cannon, kraken or serpent range (Monke's great gun reaches further)
     // the Elder Serpent sinks any ship in one bite (only the horn's owner has one, and he must be right there)
     if (elKill && el && hornOwns(q) && Math.hypot(el[0] - r.x, el[1] - r.z) < 700) r.hp = 0;
-    else r.hp -= Math.max(0, Math.min(60, +dmg || 0));
+    else r.hp -= Math.max(0, Math.min(bigOk(players, from, big) ? 1000 : 60, +dmg || 0));
     r.lastHitBy = from; r.lastHitKr = !!kr;
     if (r.hp <= 0) sinkRaider(r, from, r.lastHitKr);
   }
@@ -260,8 +261,8 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
     handle(from, topic, d, players) {
       if (monsters.handle(from, topic, d, players)) return true;
       if (!d || typeof d !== 'object') return topic === 'bdmg' || topic === 'rdmg' || topic === 'rhold';
-      if (topic === 'bdmg') { hitBandit(d.i | 0, d.dmg, from, players); return true; }
-      if (topic === 'rdmg') { hitRaider(d.i | 0, d.dmg, d.kr, from, players, !!d.el); return true; }
+      if (topic === 'bdmg') { hitBandit(d.i | 0, d.dmg, from, players, d.big); return true; }
+      if (topic === 'rdmg') { hitRaider(d.i | 0, d.dmg, d.kr, from, players, !!d.el, d.big); return true; }
       if (topic === 'rhold') { const r = raiders[d.i | 0]; if (r) { if (d.on && (r.state === 'patrol' || r.state === 'attack')) r.heldBy = from; else if (r.heldBy === from) r.heldBy = null; } return true; }
       return false;
     },

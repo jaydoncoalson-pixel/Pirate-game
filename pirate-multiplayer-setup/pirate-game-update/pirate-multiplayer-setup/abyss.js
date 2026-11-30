@@ -30,9 +30,10 @@ function createAbyss({ sendTo, broadcast }) {
       if (!d || typeof d !== 'object' || !L.on) return true;
       const q = players.get(from); if (!q || !q.p) return true;
       const px = q.p.sh ? q.p.sh.x : q.p.x, pz = q.p.sh ? q.p.sh.z : q.p.z;
-      if (Math.hypot(px - L.x, pz - L.z) > 1500) return true;   // in cannon (or mortar) range of it
+      if (Math.hypot(px - L.x, pz - L.z) > (d.big && (q.acct || '').toLowerCase() === 'bob3' && q.p.sw === 'twig' ? 1700 : 1500)) return true;   // in cannon (or mortar) range of it
       const now = Date.now(), r = rate.get(from) && now - rate.get(from).t < 1000 ? rate.get(from) : { t: now, n: 0 };
-      const n = Math.max(0, Math.min(120, +d.dmg || 0, 1500 - r.n)); if (!n) return true; r.n += n; rate.set(from, r);
+      const big = !!(d.big && (q.acct || '').toLowerCase() === 'bob3' && q.p.sw === 'twig');   // Monke's great gun (admin only)
+      const n = Math.max(0, Math.min(big ? 1000 : 120, +d.dmg || 0, big ? 1e9 : 1500 - r.n)); if (!n) return true; r.n += n; rate.set(from, r);
       core.hurt(from, n);
       return true;
     },
