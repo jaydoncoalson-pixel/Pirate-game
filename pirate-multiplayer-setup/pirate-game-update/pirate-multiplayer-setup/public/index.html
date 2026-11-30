@@ -4663,9 +4663,29 @@ window.__pgBoot = () => {
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, mh, 8), logM[0]); mast.position.set(0, dy + mh / 2, mz); R.add(mast);
     const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.2, 6), logM[1]); yard.rotation.z = Math.PI / 2; yard.position.set(0, dy + mh - 0.4, mz + 0.12); R.add(yard);
     const sg = new THREE.PlaneGeometry(3.8, 3.9, 8, 8), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), y = sp.getY(i); sp.setZ(i, 0.45 * (1 - (x / 1.9) ** 2) * (1 - ((y + 0.2) / 2.2) ** 2)); } sg.computeVertexNormals();
-    const sail = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ color: 0xe8dcb8, side: THREE.DoubleSide })); sail.position.set(0, dy + mh - 2.4, mz + 0.18); R.add(sail); m.raftSail = sail;
-    [[-0.9, 0.6, 0xc8b890], [0.7, -0.9, 0xb8a878], [0.2, 1.1, 0xd0c090]].forEach(([x, y, c]) => { const pt = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.6), new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })); pt.position.set(x, y, 0.5 * (1 - (x / 1.9) ** 2) * (1 - ((y + 0.2) / 2.2) ** 2) + 0.02); sail.add(pt); });   // patches
-    { const ban = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.13, 8, 14, 1.7), lam2(0xf2d43a)); ban.position.set(0, -0.1, 0.62); ban.rotation.z = 1.5 - 0.85; sail.add(ban); }   // a banana painted on the sail
+    // the sail: old canvas, sun-bleached and stained, patched with odd scraps (stitched on with coarse thread), torn ragged at the foot and edges, with a few rips and holes right through
+    const sailTex = cached('raftSail', () => canvasTex(256, 256, (g, w, h) => {
+      let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      g.fillStyle = '#d9caa0'; g.fillRect(0, 0, w, h);
+      for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${120 + rnd() * 60 | 0},${100 + rnd() * 50 | 0},${60 + rnd() * 40 | 0},${0.04 + rnd() * 0.06})`; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 6, 1 + rnd() * 3); }   // weave and grime
+      for (let k = 0; k < 7; k++) { const x = rnd() * w, y = rnd() * h, r = 10 + rnd() * 28, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(110,85,45,0.35)'); gr.addColorStop(1, 'rgba(110,85,45,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }   // water stains
+      g.strokeStyle = 'rgba(120,95,60,0.35)'; g.lineWidth = 1; for (let y = 32; y < h; y += 42) { g.beginPath(); g.moveTo(0, y + rnd() * 3); g.lineTo(w, y + rnd() * 3); g.stroke(); }   // seams between the cloths
+      const patch = (x, y, pw, ph, col, rot) => { g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = col; g.fillRect(-pw / 2, -ph / 2, pw, ph);
+        for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(60,40,20,${0.05 + rnd() * 0.08})`; g.fillRect(-pw / 2 + rnd() * pw, -ph / 2 + rnd() * ph, 3, 1); }
+        g.strokeStyle = '#4a3420'; g.lineWidth = 1.4; g.setLineDash([4, 3]); g.strokeRect(-pw / 2 + 3, -ph / 2 + 3, pw - 6, ph - 6); g.setLineDash([]); g.restore(); };   // a scrap, stitched round the edge
+      patch(62, 70, 54, 40, '#b8a070', -0.12); patch(178, 52, 44, 50, '#a89a78', 0.2); patch(120, 150, 70, 34, '#c4ad7c', 0.05); patch(52, 190, 40, 44, '#9a8a64', -0.3);
+      patch(200, 170, 50, 38, '#8a6a4a', 0.15); patch(150, 92, 26, 28, '#b09060', 0.4); patch(98, 214, 34, 22, '#c8b88a', -0.1);
+      g.strokeStyle = '#3a2814'; g.lineWidth = 1.6; [[30, 120, 74, 132], [210, 110, 236, 140], [130, 30, 160, 24]].forEach(([a, b, c, d]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); for (let t = 0; t <= 1; t += 0.12) { const x = a + (c - a) * t, y = b + (d - b) * t; g.beginPath(); g.moveTo(x - 3, y - 4); g.lineTo(x + 3, y + 4); g.stroke(); } });   // old rips sewn up
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';   // and the damage that's never been mended
+      g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, h - 6 - rnd() * 26 - (Math.abs(x - 150) < 22 ? 30 : 0)); g.lineTo(w, h); g.closePath(); g.fill();   // the foot, torn in strips
+      g.beginPath(); g.moveTo(w, 0); for (let y = 0; y <= h; y += 10) g.lineTo(w - 2 - rnd() * 10, y); g.lineTo(w, h); g.closePath(); g.fill();   // a frayed edge
+      g.beginPath(); g.moveTo(0, 0); for (let y = 0; y <= h; y += 12) g.lineTo(2 + rnd() * 7, y); g.lineTo(0, h); g.closePath(); g.fill();
+      const hole = (x, y, r) => { g.beginPath(); for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI * 2, rr = r * (0.6 + rnd() * 0.6); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); };
+      hole(96, 108, 9); hole(214, 96, 6); hole(40, 150, 5); hole(168, 210, 8);
+      g.beginPath(); g.moveTo(110, 256); g.lineTo(128, 196); g.lineTo(134, 200); g.lineTo(124, 256); g.closePath(); g.fill();   // a long rip up from the foot
+      g.globalCompositeOperation = 'source-over';
+    }));
+    const sail = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ map: sailTex, side: THREE.DoubleSide, transparent: true, alphaTest: 0.5 })); sail.position.set(0, dy + mh - 2.4, mz + 0.18); R.add(sail); m.raftSail = sail;
     // a steering oar at the stern
     const oar = new THREE.Group(); oar.position.set(0.4, dy + 0.5, -L / 2 + 0.3); oar.rotation.x = -0.55; R.add(oar);
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 6), logM[2]); shaft.position.y = -1.0; oar.add(shaft);
