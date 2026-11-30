@@ -14010,7 +14010,7 @@ window.__pgBoot = () => {
       // snout for a cold, fixed stare, in a soft dark socket that fades into the hide
       { const ez = 16.2, ey = HB + 3.3, w = headW(ez, ey), slope = Math.atan2(headW(ez + 0.5, ey) - headW(ez - 0.5, ey), 1), lean = Math.atan2(headW(ez, ey - 0.5) - headW(ez, ey + 0.5), 1);   // how the head's side angles here
         const socket = new THREE.Group(); socket.position.set(sd * w, ey, ez); socket.rotation.set(0, sd * slope, sd * lean); body.add(socket);   // lying flat against the skin
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: 0x000000 })); eye.scale.set(0.16, 0.32, 1.0); eye.rotation.x = 0.28; socket.add(eye); }
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: 0x000000 })); eye.scale.set(0.16, 0.55, 0.55); socket.add(eye); }   // perfectly round and empty: a doll's eye, nothing behind it
       // pectoral fins: long, sickle-shaped, swept back; thick at the root and thinning to a sharp tip, dark above and
       // pale beneath, spread out and down from the flanks like a pair of wings
       { const base = new THREE.Shape(); base.moveTo(0, 3.4); base.bezierCurveTo(4, 3.2, 9, 0, 12.5, -6.5); base.bezierCurveTo(9.5, -4.6, 6, -3.2, 3.5, -3.6); base.quadraticCurveTo(1.2, -3.9, 0, -3.2); base.lineTo(0, 3.4);
