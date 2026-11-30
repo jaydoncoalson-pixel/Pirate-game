@@ -5326,6 +5326,7 @@ window.__pgBoot = () => {
     ship = Object.assign(m, { x: old.x, z: old.z, heading: old.heading, speed: Math.min(old.speed, m.T.speed), steer: old.steer, pitch: old.pitch, roll: old.roll, sailSet: old.sailSet, sailTarget: old.sailTarget, hp: Math.min(hp, Math.max(1, old.hp / old.maxHp * hp)), maxHp: hp, reload: { 1: 0, '-1': 0 } });
     spawnCrew(); enableShadows(m.group); scene.add(m.group);
     if (aboard) { m.group.add(player.root); player.root.scale.setScalar(1 / m.K); PL.copy(ship.helm); PS.vy = 0; PS.grounded = true; player.root.position.copy(PL); }
+    if (sailing) dist = Math.max(20, m.T.L * 1.3);   // frame the new ship (a raft up close, a galleon from further back)
     updateShip(0, clock.elapsedTime);
     for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; puff(ship.x + Math.sin(a) * ship.T.L * 0.4, 1, ship.z + Math.cos(a) * ship.T.L * 0.4, { color: m.wraith ? 0x9affc0 : 0xffffff, size: 6, life: 1.6, grow: 1.6, vy: 3, op: 0.8 }); }
     SFX.splash({ x: ship.x, z: ship.z }, true);
@@ -11877,6 +11878,7 @@ window.__pgBoot = () => {
   function envOverridden() { const n = window.__mpEnv && window.__mpEnv(); return n ? !!(n.ot || n.ow) : (timeOff !== 0 || !!wxLock); }
 
   const SKYFX = { sheet: 0, wet: 0, bow: 0 };
+  const CAMF = { mode: null, x: 0, z: 0 };
   function updateEnvironment(dt) {
     const net = window.__mpEnv ? window.__mpEnv() : null;
     if (net) {
@@ -19082,7 +19084,11 @@ window.__pgBoot = () => {
     if (promptHtml) { if (promptEl.innerHTML !== promptHtml) promptEl.innerHTML = promptHtml; promptEl.style.display = 'block'; }
     else promptEl.style.display = 'none';
 
-    // camera follows the player
+    // camera follows the player. It's carried along with whatever it's following (so it never trails behind at speed),
+    // and only the small wobbles are smoothed out
+    { const mode = sailing ? 's' : RIDE.on ? 'r' : 'f', fx = sailing ? ship.x : P.pos.x, fz = sailing ? ship.z : P.pos.z;
+      if (CAMF.mode === mode && !snapCam) { const dx = fx - CAMF.x, dz = fz - CAMF.z; if (Math.hypot(dx, dz) < 400) { camTarget.x += dx; camTarget.z += dz; } }
+      CAMF.mode = mode; CAMF.x = fx; CAMF.z = fz; }
     if (sailing) {
       // When submerged, keep the camera above the deck and below the surface.
       // A target inside the hull made the camera appear to clip through the ship.
