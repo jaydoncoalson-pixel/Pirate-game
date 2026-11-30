@@ -434,7 +434,7 @@ window.__pgBoot = () => {
     return { coat: L.coat, shirt: L.shirt, pants: L.pants, skin: L.skin, hair: L.hairStyle === 'bald' ? undefined : L.hair, hairStyle: L.hairStyle || 'short', longHair: L.hairStyle === 'long', beard: bs !== 'none' ? L.hair : undefined, beardStyle: bs, eyepatch: L.eyepatch,
       hat: L.hat === 'none' ? undefined : L.hat, hatColor: L.hatColor, feather: (L.hat === 'tricorn' || L.hat === 'cavalier' || L.hat === 'bicorne') ? L.feather : undefined, sword: true, belt: L.sash || 0x1e140c, boots: L.boots,
       earring: !!L.earring, hook: !!L.hook, scar: !!L.scar, coatTrim: !!L.coatTrim, parrot: L.parrot && L.parrot !== 'none' ? L.parrot : null,
-      eyeColor: L.eyeColor, brows: L.brows, nose: L.nose, mouth: L.mouth, faceShape: L.faceShape, freckles: !!L.freckles, tattoo: !!L.tattoo }; };
+      eyeColor: L.eyeColor, brows: L.brows, nose: L.nose, mouth: L.mouth, faceShape: L.faceShape, freckles: !!L.freckles, tattoo: !!L.tattoo, monke: !!L.monke }; };
   const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 1.0, 14000);
 
   const SUN_DIR = new THREE.Vector3(-0.45, 0.32, -0.83).normalize();
@@ -3363,6 +3363,43 @@ window.__pgBoot = () => {
       }
     }
   }
+  // ---- Playing as Monke (admin): the pirate's skeleton, so every animation still works, dressed as a monkey ----
+  function monkeTricorn(scale) {
+    const hat = new THREE.Group(); hat.scale.setScalar(scale); const hm = new THREE.MeshLambertMaterial({ color: 0x1c1c1c });
+    const bg = new THREE.CylinderGeometry(0.43, 0.43, 0.035, 36, 1), bp = bg.attributes.position;
+    for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), z = bp.getZ(i), r = Math.hypot(x, z); if (r > 0.2) { const th = Math.atan2(z, x); bp.setY(i, bp.getY(i) + 0.17 * ((r - 0.2) / 0.23) * (0.5 - 0.5 * Math.cos(3 * (th - Math.PI / 2)))); } }
+    bg.computeVertexNormals(); const brimM = new THREE.MeshLambertMaterial({ color: 0x1c1c1c, side: THREE.DoubleSide });
+    const brim = new THREE.Mesh(bg, brimM); brim.position.y = 0.17; hat.add(brim);
+    const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.235, 0.2, 16), hm); cr.position.y = 0.27; hat.add(cr);
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), hm); top.position.y = 0.36; top.scale.set(1, 0.35, 1); hat.add(top);
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshLambertMaterial({ color: 0xf3f3f3 })); f.position.set(0.2, 0.38, -0.1); f.scale.set(0.6, 3.2, 0.6); f.rotation.z = -0.6; hat.add(f);
+    return hat;
+  }
+  function monkeBody(root, body, upper, legs, knees, arms, forearms, head, keep) {
+    const gone = []; root.traverse(o => { if ((o.isMesh || o.isSprite) && !keep.has(o)) gone.push(o); }); gone.forEach(o => o.parent.remove(o));   // the pirate's clothes and face come off
+    const HIP = 0.95, fur = new THREE.MeshLambertMaterial({ color: 0x6b4423 }), skin = new THREE.MeshLambertMaterial({ color: 0xd8b08a }), black = new THREE.MeshLambertMaterial({ color: 0x141414 });
+    const ball = (r, mat, x, y, z, par, sx = 1, sy = 1, sz = 1) => { const q = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), mat); q.position.set(x, y, z); q.scale.set(sx, sy, sz); par.add(q); return q; };
+    const tube = (r0, r1, len, mat, y, par) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 8), mat); q.position.y = y; par.add(q); return q; };
+    ball(0.27, fur, 0, 0.95, 0, body, 1, 0.8, 0.85);                                   // hips
+    ball(0.34, fur, 0, 1.34 - HIP, 0, upper, 1, 1.15, 0.85); ball(0.25, skin, 0, 1.3 - HIP, 0.19, upper, 1, 1.25, 0.5);   // body and belly
+    ball(0.28, fur, 0, 0.04, 0, head); ball(0.21, skin, 0, -0.02, 0.15, head, 1.1, 0.9, 0.62);   // head and face
+    [-1, 1].forEach(s => { ball(0.042, black, s * 0.09, 0.03, 0.29, head); ball(0.1, fur, s * 0.28, 0.03, 0, head, 1, 1, 0.5); ball(0.065, skin, s * 0.3, 0.03, 0.03, head, 1, 1, 0.5); });
+    const hat = monkeTricorn(1.08); hat.position.y = 0.02; head.add(hat);
+    arms.forEach(g => tube(0.085, 0.08, 0.38, fur, -0.19, g)); forearms.forEach(fa => { ball(0.08, fur, 0, 0, 0, fa); tube(0.075, 0.07, 0.32, fur, -0.16, fa); ball(0.085, skin, 0, -0.37, 0, fa); });
+    legs.forEach(g => tube(0.11, 0.1, 0.47, fur, -0.225, g)); knees.forEach(kn => { ball(0.1, fur, 0, 0, 0, kn); tube(0.1, 0.09, 0.4, fur, -0.2, kn); ball(0.1, skin, 0, -0.42, 0.07, kn, 1, 0.5, 1.7); });
+    { const pts = []; for (let k = 0; k <= 10; k++) { const u = k / 10; pts.push(new THREE.Vector3(0, 0.9 + u * 0.75 + Math.sin(u * 3) * 0.05, -0.22 - u * 0.5 + (u > 0.7 ? (u - 0.7) * 1.2 : 0))); }
+      body.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.05, 6), fur));
+      const curl = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.045, 6, 12, Math.PI * 1.5), fur); curl.position.set(0, 1.72, -0.48); curl.rotation.y = Math.PI / 2; body.add(curl); }
+    body.scale.setScalar(0.86);   // a little shorter than a pirate
+  }
+  // his sword is a twig, whatever blade he really carries
+  function twigBlade(g) {
+    g.children.forEach(c => { c.visible = false; }); const st = new THREE.MeshLambertMaterial({ color: 0x7a5530 }), tw = new THREE.Group(); g.add(tw);
+    const s1 = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 1.0, 6), st); s1.rotation.x = Math.PI / 2; s1.position.z = 0.5; tw.add(s1);
+    const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.35, 5), st); s2.rotation.set(Math.PI / 2, 0, 0.5); s2.position.set(0.06, 0, 0.7); tw.add(s2);
+    const gd = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 5), st); gd.rotation.z = Math.PI / 2; gd.position.z = 0.1; tw.add(gd);
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshLambertMaterial({ color: 0x5aa040 })); lf.scale.set(0.5, 0.15, 1.3); lf.position.set(0.08, 0.02, 0.98); tw.add(lf);
+  }
   function makeCharacter(o) {
     const root = new THREE.Group(), body = new THREE.Group(), upper = new THREE.Group(), HIP = 0.95;
     root.add(body); root.scale.setScalar(o.scale || 1);
@@ -3796,6 +3833,7 @@ window.__pgBoot = () => {
       body.rotation.y = c.yaw;
       if (ch.props.blade) { ch.props.blade.rotation.x = c.wrX; ch.props.blade.rotation.y = c.wrY; }   // the wrist: cocked back on the wind-up, snapping through on the strike
     };
+    if (o.monke) { monkeBody(root, body, upper, legs, knees, arms, forearms, head, new Set([blob])); ch.monke = true; }
     root.userData.rig = true; bakeRig(root, new Set([blob]));   // dozens of little meshes per pirate become a handful: far fewer draw calls with a crowd about
     return ch;
   }
@@ -3824,6 +3862,7 @@ window.__pgBoot = () => {
       g.add(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.45), M(0xa57b4a)));
       g.position.set(0, 1.2 - 0.95, 0.45); ch.upper.add(g);
     }
+    if (kind === 'blade' && ch.monke) twigBlade(g);
     g.visible = false; ch.props[kind] = g;
   }
 
@@ -3852,7 +3891,7 @@ window.__pgBoot = () => {
   };
   const gear = () => (STATE.armor && ARMORS[STATE.armor] && (STATE.armors || []).includes(STATE.armor)) ? ARMORS[STATE.armor] : null;
   const gearDR = () => (gear() && gear().dr) || 1, gearDmg = () => (gear() && gear().dmg) || 1, gearGuns = () => (gear() && gear().guns) || 1;
-  const gearLook = () => gear() ? Object.assign({}, STATE.look, gear().look) : STATE.look;
+  const gearLook = () => { const L = gear() ? Object.assign({}, STATE.look, gear().look) : STATE.look; return STATE.monke ? Object.assign({}, L, { monke: true }) : L; };
   const playerLook = () => { if (STATE.sword !== 'seasword') return lookToChar(gearLook()); const c = lookToChar(Object.assign({}, STATE.look, MARINE_LOOK)); c.marine = true; c.tyrant = true; return c; };
   let player = makeCharacter(playerLook()); if (STATE.sword === 'ghost') ghostify(player, 0.45);
   scene.add(player.root);
@@ -7601,7 +7640,9 @@ window.__pgBoot = () => {
     const body = document.getElementById('adminBody'); body.innerHTML = '';
     const sec = t => { const h = document.createElement('div'); h.className = 'lab'; h.style.cssText = 'width:auto;margin:12px 0 6px;font-weight:bold'; h.textContent = t; body.appendChild(h); const c = document.createElement('div'); c.className = 'ctl'; body.appendChild(c); return c; };
     const btn = (c, label, fn, on) => { const x = document.createElement('button'); x.textContent = label; x.className = 'ch' + (on ? ' on' : ''); x.onclick = () => { fn(); renderAdmin(); }; c.appendChild(x); };
-    let c = sec('Teleport');
+    let c = sec('Play as Monke');
+    btn(c, STATE.monke ? 'Monke: ON (turn off)' : 'Become Monke', () => { STATE.monke = !STATE.monke; save(); try { rebuildPlayer(); } catch (e) {} toast(STATE.monke ? 'Ook. Ye are Monke now. Yer blade is a twig.' : 'Ye are a pirate again.'); }, !!STATE.monke);
+    c = sec('Teleport');
     btn(c, 'By ship', () => { ADMIN_TP.mode = 'ship'; }, ADMIN_TP.mode === 'ship'); btn(c, 'On foot', () => { ADMIN_TP.mode = 'foot'; }, ADMIN_TP.mode === 'foot');
     { const note = document.createElement('div'); note.style.cssText = 'width:100%;font-size:12px;opacity:.75;margin:4px 0 2px'; note.textContent = ADMIN_TP.mode === 'ship' ? 'Yer ship is moved to clear water just off the island, with ye at the wheel.' : 'Ye are set ashore on the island (yer ship stays where it is).'; c.appendChild(note); }
     for (const sp of tpSpots().filter(q => !q.unmarked)) btn(c, sp.name, () => { closeUI(); adminTeleport(sp); });
