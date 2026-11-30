@@ -4857,9 +4857,10 @@ window.__pgBoot = () => {
   const upgL = (key, k) => (STATE.upg && STATE.upg[key] && STATE.upg[key][k]) || 0;
   const upgCost = (key, k, L) => ({ gold: Math.round(UPG_GOLD[L] * (UPG_CLASS[key] || 1) * (k === 'crew' ? 0.8 : 1) / 50) * 50, mats: UPGRADES[k].mats(L) });   // L = the level being bought (0-based)
   const ownKey = () => STATE.shipKey || (ship && ship.key) || 'sloop';
-  const hullMul = key => 1 + 0.2 * upgL(key, 'hull'), speedMul = key => 1 + 0.08 * upgL(key, 'sails'), turnMul = key => 1 + 0.05 * upgL(key, 'sails');
+  const figOf = () => (STATE.shipStyle || {}).fig || 'none';   // each figurehead brings its own small blessing
+  const hullMul = key => (1 + 0.2 * upgL(key, 'hull')) * (figOf() === 'lion' ? 1.1 : 1), speedMul = key => (1 + 0.08 * upgL(key, 'sails')) * (figOf() === 'mermaid' ? 1.06 : 1), turnMul = key => (1 + 0.05 * upgL(key, 'sails')) * (figOf() === 'eagle' ? 1.1 : 1);
   const isTitan = () => ownKey() === 'titan';   // her guns hit two and a half times as hard, and her timbers shrug off most of what hits her
-  const gunMul = () => (1 + 0.15 * upgL(ownKey(), 'cannons')) * (isTitan() ? 2.5 : 1) * gearGuns(), reloadMul = () => 1 - 0.12 * upgL(ownKey(), 'crew'), armorMul = () => (1 - 0.1 * upgL(ownKey(), 'plating')) * (isTitan() ? 0.4 : 1);
+  const gunMul = () => (1 + 0.15 * upgL(ownKey(), 'cannons')) * (isTitan() ? 2.5 : 1) * gearGuns() * (figOf() === 'dragon' ? 1.08 : 1), reloadMul = () => 1 - 0.12 * upgL(ownKey(), 'crew'), armorMul = () => (1 - 0.1 * upgL(ownKey(), 'plating')) * (figOf() === 'skull' ? 0.92 : 1) * (isTitan() ? 0.4 : 1);
   const shipMaxHp = (m, key) => Math.round(SHIP_HP[m.key] * hullMul(key) * (STATE.mods && STATE.mods[key] && STATE.mods[key].keel ? 1.3 : 1));
   // build the player's ship: their chosen one, or the sea's wreck while they carry the Sword of the Sea
   { const baseMake = makeShip; makeShip = function (key, st) { const m = baseMake(key, st); if (key === 'revenant') addRevenantAura(m); return m; }; }
@@ -5063,7 +5064,8 @@ window.__pgBoot = () => {
     }
     ship.lastHit = (ship.lastHit ?? 99) + dt;
     { const tide = STATE.sword === 'tidecaller', sea = STATE.sword === 'seasword';   // Tidecaller: the hull mends three times as fast, and sooner after a hit; the Sword of the Sea, four times
-      if (ship.lastHit > (sea ? 3 : tide ? 4 : 10) && ship.hp < ship.maxHp) ship.hp = Math.min(ship.maxHp, ship.hp + (sea ? 8 : tide ? 6 : 2) * dt); }
+      if (ship.lastHit > (sea ? 3 : tide ? 4 : 10) && ship.hp < ship.maxHp) ship.hp = Math.min(ship.maxHp, ship.hp + (sea ? 8 : tide ? 6 : 2) * dt);
+      if (hasMod('carp') && ship.lastHit > 5 && ship.hp < ship.maxHp) { ship.hp = Math.min(ship.maxHp, ship.hp + ship.maxHp * 0.02 * dt); if (Math.random() < dt * 3) { SHIPLIFE.hammer = 0.3; } } }   // the carpenter's crew at work
     // Smoothly ease the ship toward its selected underwater depth and surface state.
     ship.diveTarget = ship.diveTarget ?? ship.diveDepth ?? -22;
     ship.diveDepth = ship.diveDepth ?? -22;
@@ -5143,7 +5145,8 @@ window.__pgBoot = () => {
       ship.sailSet += Math.max(-dt * 0.22, Math.min(dt * 0.22, ds));
       ship.hauling = Math.abs(ds) > 0.02 || Math.abs(ship.steer) > 0.3;
       if (Math.abs(ds) > 0.02 && (onShip || sailing)) { flapT -= dt; if (flapT <= 0) { flapT = 0.45 + Math.random() * 0.4; SFX.flap(); } }
-      for (const f of ship.furl) { const v = ship.sailSet; if (f.kind === 'sq') { f.pv.scale.y = Math.max(0.06, v); f.pv.scale.z = 0.2 + 0.8 * v; } else f.pv.scale.z = Math.max(0.1, v); }
+      { const fill = 0.8 + 0.35 * Math.min(1, Math.abs(ship.speed) / Math.max(1, T.speed)), tt = clock.elapsedTime;   // sails fill with the wind as she picks up speed, and flutter
+        for (let i = 0; i < ship.furl.length; i++) { const f = ship.furl[i], v = ship.sailSet, fl = fill * (1 + 0.04 * Math.sin(tt * 3.1 + i * 1.7) + 0.025 * Math.sin(tt * 7.3 + i)); if (f.kind === 'sq') { f.pv.scale.y = Math.max(0.06, v); f.pv.scale.z = (0.2 + 0.8 * v) * fl; } else f.pv.scale.z = Math.max(0.1, v) * fl; } }
     }
     if (KR.lock === ship) { ship.speed = 0; ship.heading = KR.lockH; ship.sailTarget = 0.12; }   // the kraken holds her fast
     const sx = Math.sin(ship.heading), sz = Math.cos(ship.heading);
@@ -7228,7 +7231,7 @@ window.__pgBoot = () => {
     { key: 'emblem', label: 'Sail design colour', type: 'swatch', set: 'emblem' },
     { key: 'ports', label: 'Gun ports', type: 'swatch', set: 'ports' },
     { key: 'deck', label: 'Deck planks', type: 'swatch', set: 'deck' },
-    { key: 'fig', label: 'Figurehead', type: 'choice', choices: [['none', 'Ship\'s own'], ['mermaid', 'Mermaid'], ['dragon', 'Dragon'], ['skull', 'Skull'], ['eagle', 'Eagle'], ['lion', 'Lion']] },
+    { key: 'fig', label: 'Figurehead', type: 'choice', choices: [['none', 'Ship\'s own'], ['mermaid', 'Mermaid (+6% speed)'], ['dragon', 'Dragon (+8% cannon damage)'], ['skull', 'Skull (8% less hull damage)'], ['eagle', 'Eagle (+10% turning)'], ['lion', 'Lion (+10% hull)']] },
     { key: 'lamps', label: 'Hull lanterns', type: 'toggle' },
     { key: 'flag', label: 'Flag', type: 'choice', choices: [['jolly', 'Jolly Roger'], ['skullswords', 'Skull & cutlasses'], ['redskull', 'Red skull'], ['hourglass', 'Hourglass'], ['red', 'Red banner'], ['black', 'Plain black'], ['white', 'White'], ['green', 'Green'], ['blue', 'Blue'], ['purple', 'Purple'], ['pale', 'Pale Ghost', 'flag_pale'], ['widow', 'Crimson Widow', 'flag_widow'], ['duke', 'Iron Duke', 'flag_duke'], ['bone', 'Bone Galleon', 'flag_bone'], ['legacy', 'Legacy', 'flag_legacy']] },
   ];
@@ -7517,6 +7520,7 @@ window.__pgBoot = () => {
     if ((k === 'e' || k === 'enter') && !e.repeat) interact();
     if (k === 'k' && !e.repeat && !talk && !uiOpen) cycleAmmo();
     if (k === 'l' && !e.repeat && !talk && !uiOpen) fireMortar();
+    if (k === 'j' && !e.repeat && !talk && !uiOpen) throwSmoke();
     if (k === 'u' && !e.repeat && !talk && !uiOpen) { const tp = nearTradePost(); if (tp) openTrade(tp); }
     if (talk && talk.options && k >= '1' && k <= '9') chooseShip(+k - 1);
     if (!talk && !(sailing && ship && ship.submerged) && !e.repeat && (k === 'c' || k === 'q' || k === 'm' || k === 'i')) toggleUI({ c: 'custom', q: 'quests', m: 'map', i: 'forge' }[k]);
@@ -9570,12 +9574,15 @@ window.__pgBoot = () => {
     chain: { name: 'Chain shot', desc: 'Two balls chained together that shred rigging: a ship hit by them is slowed to a crawl for 8 seconds. K switches shot.', gold: 9000, mats: { iron: 10, steel: 3 } },
     fire:  { name: 'Fire shot', desc: 'Heated shot that sets a hull burning for 6 seconds. K switches shot.', gold: 14000, mats: { steel: 4, gem: 2 } },
     mortar: { name: 'Mortar deck', desc: 'A heavy mortar amidships: L lobs three shells high over the waves onto the nearest enemy ship within 700 m (12 s to reload). Needs the Admiral beaten.', gold: 30000, mats: { steel: 10, gem: 3 }, need: () => (STATE.admiralBeat || 0) > 0, needTxt: 'Beat the Blackwater Admiral first' },
+    grape: { name: 'Grapeshot', desc: 'Canisters of musket balls for close work: half the damage to the hull, a short reach, but every hit cuts down her crew, and a ship short of gunners fires weaker broadsides (up to 60% weaker). K switches shot.', gold: 8000, mats: { iron: 12 } },
+    smoke: { name: 'Smoke pots', desc: 'J throws pots of black smoke over the side: for 10 seconds a cloud hangs round yer ship and enemy gunners fire blind. 30 s to restock.', gold: 10000, mats: { wood: 6, iron: 4, gem: 1 } },
+    carp:  { name: 'Carpenter\'s crew', desc: 'A ship\'s carpenter and his mates: once ye\'re 5 seconds out of the fight they patch the hull fast (2% a second).', gold: 15000, mats: { wood: 16, iron: 6 } },
     keel:  { name: 'Reinforced keel', desc: '+30% hull, and reefs and rocks do half the damage.', gold: 20000, mats: { wood: 14, iron: 8, steel: 4 } },
   };
   const hasMod = k => !!(STATE.mods && STATE.mods[ownKey()] && STATE.mods[ownKey()][k]);
-  const AMMO = { ball: 'Round shot', chain: 'Chain shot', fire: 'Fire shot' };
+  const AMMO = { ball: 'Round shot', chain: 'Chain shot', fire: 'Fire shot', grape: 'Grapeshot' };
   function cycleAmmo() {
-    const list = ['ball', ...['chain', 'fire'].filter(hasMod)]; if (list.length < 2) { toast('Ye only have round shot. Hal can fit chain shot or fire shot.'); return; }
+    const list = ['ball', ...['chain', 'fire', 'grape'].filter(hasMod)]; if (list.length < 2) { toast('Ye only have round shot. Hal can fit chain shot, fire shot or grapeshot.'); return; }
     STATE.ammo = list[(list.indexOf(STATE.ammo || 'ball') + 1) % list.length]; save(); toast(`Loading ${AMMO[STATE.ammo]}.`);
   }
   const ammoNow = () => hasMod(STATE.ammo) ? STATE.ammo : 'ball';
@@ -9647,6 +9654,9 @@ window.__pgBoot = () => {
     if (!b || b.from !== ship || !tg || tg === ship || tg.remote) return;
     if (b.ammo === 'chain') { tg.slowT = 8; }
     if (b.ammo === 'fire') { tg.burnT = 6; }
+    if (b.ammo === 'grape') { tg.crewLost = Math.min(10, (tg.crewLost || 0) + 1);   // her gun crews cut down: she fires weaker for the rest of the fight
+      const dc = (tg.deckCrew || []).filter(c => c.ch && c.ch.root.visible && c.st !== 'dead' && c.st !== 'gone' && !c.boss); if (dc.length && Math.random() < 0.6) { const c = dc[Math.floor(Math.random() * dc.length)]; c.ch.root.visible = false; c.st = 'gone'; }
+      for (let k = 0; k < 6; k++) puff(tg.x + (Math.random() - 0.5) * 12, tg.group.position.y + 6 + Math.random() * 4, tg.z + (Math.random() - 0.5) * 12, { color: 0xdedad2, size: 1.5, life: 0.5, grow: 1, vy: 2, op: 0.9 }); }
   }
 
   // ===================== Fleet escorts =====================
@@ -10507,8 +10517,10 @@ window.__pgBoot = () => {
     const m = new THREE.Mesh(ballGeo, ballMat); m.position.set(x, y, z); scene.add(m); SFX.cannon({ x, z });
     const b = { m, vx: rx * spd + s * ent.speed + (Math.random() - 0.5) * 6, vy: 7 + Math.random() * 4, vz: rz * spd + c * ent.speed + (Math.random() - 0.5) * 6, enemy: p.enemy, from: ent, life: 6, dmg: shotDamage(ent, p.enemy), ammo: ent === ship ? ammoNow() : null, visual: !!ent.visualOnly };
     if (b.ammo === 'fire') { m.material = FIRE_BALL; } else if (b.ammo === 'chain') m.scale.set(1.5, 0.7, 0.7);
+    else if (b.ammo === 'grape') { m.scale.setScalar(0.6); b.dmg *= 0.5; b.life = 1.6; }
     const tg = aimTarget(ent, p.side, x, z, rx, rz);
     if (tg) aimShot(b, x, y, z, tg, p.lz / T.L);
+    if (p.enemy && SMOKE.t > 0 && ship && Math.hypot(ship.x - SMOKE.x, ship.z - SMOKE.z) < 160) { b.vx += (Math.random() - 0.5) * 50; b.vz += (Math.random() - 0.5) * 50; b.vy += (Math.random() - 0.5) * 6; }   // firing blind into the smoke
     balls.push(b);
     puff(x + rx * 2, y, z + rz * 2, { color: 0xffb04a, size: 3, life: 0.15, grow: 0.5, op: 1 });
     puff(x + rx * 3, y, z + rz * 3, { color: 0xdedad2, size: 5, life: 3, grow: 2.2, vx: rx * 3 + s * ent.speed * 0.5, vy: 1.5, vz: rz * 3 + c * ent.speed * 0.5, op: 0.75 });
@@ -10557,8 +10569,9 @@ window.__pgBoot = () => {
     if (ent === ship) return (STATE.sword === 'seasword' ? 22 : 11) * gunMul();
     if (ent.remote) return (ent.sw === 'seasword' ? 12 : 6) * (ent.gm || 1);
     if (ent.admiral) return 16;   // the flagship's heavy guns
-    if (ent.legend) return ent.legend.gunDmg;
-    return ent.galleon ? 12 : 9;   // Blackwater shot: a galleon's guns hit hardest
+    const crewK = 1 - Math.min(0.6, (ent.crewLost || 0) * 0.06);   // grapeshot has cut down her gunners
+    if (ent.legend) return ent.legend.gunDmg * crewK;
+    return (ent.galleon ? 12 : 9) * crewK;   // Blackwater shot: a galleon's guns hit hardest
   }
   function updateBalls(dt, t) {
     for (let i = pendingShots.length - 1; i >= 0; i--) { const p = pendingShots[i]; p.delay -= dt; if (p.delay <= 0) { pendingShots.splice(i, 1); launchShot(p); } }
@@ -10583,7 +10596,7 @@ window.__pgBoot = () => {
         const dx = x - tg.x, dz = z - tg.z, hh = tg.heading;
         const lx = dx * Math.cos(hh) - dz * Math.sin(hh), lz = dx * Math.sin(hh) + dz * Math.cos(hh), gy = tg.group.position.y;
         if (Math.abs(lx) < tg.T.B / 2 + 0.6 && Math.abs(lz) < tg.T.L / 2 && y < gy + tg.T.H && y > gy - 3) {
-          hit = true; damageShip(tg, b.dmg || (b.enemy ? 6 : 11)); shotEffects(b, tg); SFX.crash({ x, z });
+          hit = true; damageShip(tg, b.dmg || (b.enemy ? 6 : 11)); shotEffects(b, tg); SFX.crash({ x, z }); if (tg === ship) { try { shipScar(x, y, z); } catch (e) {} }
           if (tg === ship && b.from && b.from.remote && b.from.peer) { ELD.threats.set(b.from.peer, clock.elapsedTime); ship.lastBy = { peer: b.from.peer, t: clock.elapsedTime }; }   // the Elder Serpent remembers who fired on ye
           puff(x, y, z, { color: 0x6b4423, size: 3, life: 0.8, grow: 1.5, vy: 3, op: 0.9 });
           puff(x, y + 1, z, { color: 0x888888, size: 4, life: 2, grow: 2, vy: 2, op: 0.6 });
@@ -10623,6 +10636,7 @@ window.__pgBoot = () => {
       else if (KR.lock === tg) { if (Math.hypot(tg.x - P.pos.x, tg.z - P.pos.z) < 700) toast('The kraken drags the raider ship down to the depths!'); }
       else if (tg.galleon) { addGold(600, 'Sank a Blackwater galleon!'); addMat('steel', 4); }
       else { addGold(250, 'Sank a Blackwater raider!'); addMat('steel', 2); }
+      try { shipBark('fight', ['Huzzah! She\'s going down!', 'That\'s one for Davy Jones!', 'Ha! Sink, ye dogs!'][Math.floor(Math.random() * 3)]); SHIPLIFE.barkT = 6; } catch (e) {}
     }
   }
   function sinkPlayerShip() {
@@ -12219,6 +12233,77 @@ window.__pgBoot = () => {
     else if (st === 'bile') { pitch = 0.1; C.mouth.forEach((m, i) => { m.rotation.x = -0.9 + Math.sin(stT * 30 + i) * 0.15; }); C.claws.forEach(c => { c.arm.rotation.x += (-0.9 - c.arm.rotation.x) * Math.min(1, dt * 3); });   // jaws wide, claws held up out of the way
       if (stT > 0.4 && stT < 3.4) bwFxJet(B, B.rotation.y); }
     B.rotation.x += (pitch - B.rotation.x) * Math.min(1, dt * 4);
+  }
+  // ===================== Life aboard yer ship =====================
+  // smoke pots, battle damage you can see (shot holes, smoke and fire on deck, leaks), gulls on the yards that scatter
+  // when the guns go, smoke from the galley stove, and the crew calling out to each other
+  const SMOKE = { t: 0, cd: 0, x: 0, z: 0 };
+  function throwSmoke() {
+    if (!hasMod('smoke')) { toast('Hal can fit ye with smoke pots.'); return; }
+    if (!ship || !(sailing || onShip)) return;
+    if (SMOKE.cd > 0) { toast(`Smoke pots restocking: ${Math.ceil(SMOKE.cd)} s.`); return; }
+    SMOKE.t = 10; SMOKE.cd = 30; SMOKE.x = ship.x; SMOKE.z = ship.z; SFX.splash({ x: ship.x, z: ship.z }, false); toast('Smoke pots over the side! Their gunners are firing blind.');
+  }
+  const SHIPLIFE = { m: null, scars: [], gulls: [], bark: null, barkT: 6, hammer: 0, fireT: 0 };
+  function shipScar(x, y, z) {   // a shot hole with splintered planks, where a ball struck her
+    if (!ship) return; const L = SHIPLIFE; if (L.scars.length > 24) { const o = L.scars.shift(); o.parent && o.parent.remove(o); }
+    const p = ship.group.worldToLocal(new THREE.Vector3(x, y, z)), sd = p.x >= 0 ? 1 : -1, g = new THREE.Group(); g.position.copy(p); g.rotation.y = sd * Math.PI / 2; ship.group.add(g); L.scars.push(g);
+    const r = 0.35 + Math.random() * 0.3, hole = new THREE.Mesh(new THREE.CircleGeometry(r, 7), new THREE.MeshBasicMaterial({ color: 0x120a06, side: THREE.DoubleSide })); hole.position.z = 0.05; g.add(hole);
+    const scorch = new THREE.Mesh(new THREE.CircleGeometry(r * 2.2, 9), new THREE.MeshBasicMaterial({ color: 0x2a1a10, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })); scorch.position.z = 0.03; g.add(scorch);
+    for (let k = 0; k < 4; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5 + Math.random() * 0.5, 0.06), lam(0xb89a6a)); const a = Math.random() * 6.28; sp.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.12); sp.rotation.set(0.4, 0.3, a + Math.PI / 2); g.add(sp); }
+  }
+  function shipLifeBuild() {   // once per ship: the galley chimney and the gulls on the yards
+    const L = SHIPLIFE; L.m = ship; L.scars = []; L.gulls.forEach(q => q.g.parent && q.g.parent.remove(q.g)); L.gulls = [];
+    const W = ship.walk; if (!W || !W.F) return;
+    { const z = -W.L * 0.05, y = W.F.deckY(z), ch = new THREE.Group(); ch.position.set(W.F.pt(z / (W.L / 2), 1)[0] * 0.35, y, z); ship.group.add(ch); L.chim = ch;
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 1.8, 8), lam(0x2a2a2c)); pipe.position.y = 0.9; ch.add(pipe); const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.2, 0.22, 8), lam(0x1a1a1c)); cap.position.y = 1.85; ch.add(cap); }
+    for (let i = 0; i < 4; i++) { const sd = i % 2 ? 1 : -1, u = -0.55 + i * 0.32 + Math.random() * 0.12, z = u * W.L / 2, rail = W.F.pt(u, 1); { const g = makeGull(); const home = new THREE.Vector3(sd * (rail[0] - 0.15), rail[1] + 0.05, z);   // perched along the rails
+        g.position.copy(home); g.scale.setScalar(0.75 / (ship.K || 1)); g.rotation.y = Math.random() * 6.28; ship.group.add(g); L.gulls.push({ g, home, st: 'perch', t: Math.random() * 5, v: null }); } }
+  }
+  const BARKS = {
+    sail: ['Wind\'s fair, Cap\'n!', 'Steady as she goes!', 'Trim that mains\'l!', 'Land ho! ...no, just a cloud.', 'Who\'s on the bilge pump?', 'Haul away, lads!', 'Smell that salt!'],
+    fight: ['Run out the guns!', 'Fire as she bears!', 'Powder! More powder!', 'Reload, ye dogs!', 'Here she comes!', 'Hold fast!', 'Give \'em another!'],
+    hurt: ['We\'re taking water!', 'Man the pumps!', 'She\'s holed below the line!', 'Fire on deck! Buckets!', 'She can\'t take much more, Cap\'n!'],
+    calm: ['Anyone seen me hat?', 'Rum ration\'s late again.', 'Cook\'s burnt the biscuits.', 'I\'ll swab it later.', 'Aye, aye.'],
+  };
+  function shipBark(kind, txt) {
+    const L = SHIPLIFE, onScr = c => { tmp2.set(c.pos.x, c.pos.y + 2, c.pos.z).project(camera); return tmp2.z < 1 && Math.abs(tmp2.x) < 0.8 && Math.abs(tmp2.y) < 0.8; };
+    let crew = (ship && ship.crew || []).filter(c => c.pos && Math.hypot(c.pos.x - P.pos.x, c.pos.z - P.pos.z) < 45); const seen = crew.filter(onScr); if (seen.length) crew = seen; if (!crew.length) return;   // someone ye can see, if there is one
+    const c = crew[Math.floor(Math.random() * crew.length)], list = BARKS[kind] || BARKS.calm;
+    if (!L.bark) { const el = document.createElement('div'); el.style.cssText = 'position:absolute;left:0;top:0;padding:5px 10px;border-radius:10px;background:rgba(250,244,228,.94);color:#2a1a0a;font:600 13px Georgia,serif;box-shadow:0 2px 6px rgba(0,0,0,.35);pointer-events:none;z-index:4;white-space:nowrap;display:none'; tagLayer.appendChild(el); L.bark = { el } }
+    L.bark.c = c; L.bark.t = 3; L.bark.el.textContent = txt || list[Math.floor(Math.random() * list.length)]; L.bark.el.style.display = 'block';
+  }
+  function updateShipLife(dt, t) {
+    const L = SHIPLIFE; SMOKE.cd = Math.max(0, SMOKE.cd - dt);
+    if (SMOKE.t > 0) { SMOKE.t -= dt; if (ship) { SMOKE.x += (ship.x - SMOKE.x) * Math.min(1, dt * 0.6); SMOKE.z += (ship.z - SMOKE.z) * Math.min(1, dt * 0.6); }   // the cloud drifts along with her, a little behind
+      for (let k = 0; k < 6; k++) { const a = Math.random() * 6.28, r = Math.random() * 120; puff(SMOKE.x + Math.cos(a) * r, 4 + Math.random() * 22, SMOKE.z + Math.sin(a) * r, { color: Math.random() < 0.5 ? 0x2a2a2c : 0x4a4a4c, size: 34 + Math.random() * 24, life: 4, grow: 1.8, vy: 2, op: 0.85 }); } }
+    if (!ship || ship.tutWreck || ship.sinking) return;
+    if (L.m !== ship) shipLifeBuild();
+    const W = ship.walk, frac = ship.hp / ship.maxHp, near = Math.hypot(ship.x - camera.position.x, ship.z - camera.position.z) < 900;
+    if (frac > 0.98 && L.scars.length) { L.scars.forEach(o => o.parent && o.parent.remove(o)); L.scars = []; }   // repaired: the holes are patched
+    if (near && W && W.F) {
+      const at = u => { const z = u * W.L / 2; return ship.group.localToWorld(new THREE.Vector3(W.F.pt(u, 1)[0] * 0.3 * Math.sin(u * 9), W.F.deckY(z) + 0.5, z)); };
+      if (frac < 0.6 && Math.random() < dt * (frac < 0.35 ? 10 : 4)) { const p = at([-0.45, 0.05, 0.4][Math.floor(Math.random() * 3)]); puff(p.x, p.y, p.z, { color: 0x3a3a3a, size: 3, life: 3, grow: 3, vy: 5, op: 0.6 }); }   // smoke from her wounds
+      if (frac < 0.35) { L.fireT -= dt; if (L.fireT <= 0) { L.fireT = 0.06; for (const u of [-0.4, 0.38]) { const p = at(u); puff(p.x + (Math.random() - 0.5) * 2, p.y, p.z + (Math.random() - 0.5) * 2, { color: Math.random() < 0.5 ? 0xff7a20 : 0xffc040, size: 1.6, life: 0.6, grow: 1.4, vy: 5, op: 0.95 }); } } }   // fires on deck
+      if (frac < 0.3 && Math.random() < dt * 4) { const u = (Math.random() - 0.5) * 1.4, sd = Math.random() < 0.5 ? -1 : 1, z = u * W.L / 2, p = ship.group.localToWorld(new THREE.Vector3(sd * W.F.pt(u, 1)[0] * 0.95, 0.6, z)); puff(p.x, p.y, p.z, { color: 0xeaf6ff, size: 1.2, life: 0.8, grow: 1.2, vx: (Math.random() - 0.5) * 3, vy: 3, op: 0.8 }); }   // water spurting from the holes
+      if (L.chim && Math.random() < dt * 2.5) { const p = L.chim.localToWorld(new THREE.Vector3(0, 2.1, 0)); puff(p.x, p.y, p.z, { color: 0x8a8a8a, size: 1.2, life: 2.6, grow: 2.2, vy: 2.2, vx: -Math.sin(ship.heading) * 1.5, vz: -Math.cos(ship.heading) * 1.5, op: 0.45 }); }   // the galley stove
+      if (L.hammer > 0) { L.hammer -= dt; if (L.hammer <= 0 && Math.random() < 0.5) { const p = at((Math.random() - 0.5) * 1.2); puff(p.x, p.y, p.z, { color: 0xd8c090, size: 0.8, life: 0.7, grow: 1, vy: 2, op: 0.8 }); } }   // sawdust from the carpenters
+    }
+    // the gulls: perched and preening; the guns send them up; they come back when it's quiet
+    const firing = pendingShots.length > 0 || (ship.lastHit < 0.2);
+    for (const q of L.gulls) { const ud = q.g.userData; q.t += dt;
+      if (q.st === 'perch') { ud.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * 0.1; }); ud.body.rotation.x = Math.sin(q.t * 0.7) * 0.05; if (Math.random() < dt * 0.2) q.g.rotation.y += (Math.random() - 0.5) * 1.2;
+        if (firing && near) { q.st = 'flee'; q.t = 0; q.v = new THREE.Vector3((Math.random() - 0.5) * 14, 9, (Math.random() - 0.5) * 14); } }
+      else if (q.st === 'flee') { q.g.position.addScaledVector(q.v, dt); q.v.y += dt * 1.5; ud.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * Math.sin(q.t * 18) * 0.9; }); q.g.lookAt(q.g.parent.localToWorld(q.g.position.clone().add(q.v)));
+        if (q.t > 6) { q.g.visible = false; } if (q.t > 30 && !firing) { q.g.visible = true; q.g.position.copy(q.home); q.g.rotation.set(0, Math.random() * 6.28, 0); q.st = 'perch'; q.t = 0; } } }
+    // the crew calling out
+    if (L.bark && L.bark.t > 0) { L.bark.t -= dt; const c = L.bark.c; tmp2.set(c.pos.x, c.pos.y + 3.4 * (c.def.look.scale || 1), c.pos.z).project(camera);
+      if (L.bark.t <= 0 || tmp2.z > 1 || inInterior) L.bark.el.style.display = 'none'; else { L.bark.el.style.display = 'block'; L.bark.el.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; } }
+    if ((sailing || onShip) && !inInterior && (L.barkT -= dt) <= 0) {
+      const fight = pendingShots.length > 0 || ship.lastHit < 6 || raiders.some(r => r.state === 'attack' && Math.hypot(r.x - ship.x, r.z - ship.z) < 600);
+      L.barkT = fight ? 5 + Math.random() * 4 : 12 + Math.random() * 10;
+      shipBark(frac < 0.4 ? 'hurt' : fight ? 'fight' : Math.abs(ship.speed) > 4 ? 'sail' : 'calm');
+    }
   }
   function updateBossBar() {   // the Beast's health across the top of the screen while ye're fighting it
     if (STB.on && STB.boss && STB.st !== 'dying') bossBar(true, STB.hp / STB.max, STB.hp < STB.max * 0.5 ? 'ENRAGED' : '');
@@ -18178,7 +18263,7 @@ window.__pgBoot = () => {
     updateSeaBeast(dt, t);
     try { updateStoryBeast(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     try { updateMeg(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
-    try { updateBossBar(); updateBwFx(dt); } catch (e) { if (tickErrs++ < 8) console.error(e); }
+    try { updateBossBar(); updateBwFx(dt); updateShipLife(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     updateEnvironment(dt);
     try { updateTut(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }   // the opening: its cutscenes take the camera
     try { applyAbyss(dt); } catch (e) { console.error(e); }
