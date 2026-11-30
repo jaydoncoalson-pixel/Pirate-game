@@ -5464,6 +5464,28 @@ window.__pgBoot = () => {
   }));
   // ---------- Life below deck: the galley, the mess, a sleeper, the magazine, rats, the ship's cat, light through the ports ----------
   const zTex = () => cached('zzz', () => canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#f4ead2'; g.font = 'bold 46px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('z', w / 2, h / 2); }));
+  // a hammock: canvas gathered to a point at each end and sagging into a cradle in the middle, roped up to the beams
+  function hammockGeo(hl, hw, sag, depth) {
+    const nu = 22, nv = 10, pos = [], idx = [];
+    for (let i = 0; i <= nu; i++) { const u = i / nu * 2 - 1, f = 1 - Math.pow(Math.abs(u), 6), w = hw * (0.12 + 0.88 * Math.sqrt(1 - u * u));
+      for (let j = 0; j <= nv; j++) { const v = j / nv * 2 - 1; pos.push(v * w, -(sag + depth * (1 - v * v)) * f, u * hl); } }
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  function makeHammock(mat, ropeMat, hl) {
+    const hm = new THREE.Mesh(hammockGeo(hl, 0.56, 0.16, 0.32), mat);
+    [-1, 1].forEach(e => { const a = new THREE.Vector3(0, 0, e * hl), b = new THREE.Vector3(0, 0.5, e * (hl + 0.2)), r = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, a.distanceTo(b), 4), ropeMat);
+      r.position.copy(a).add(b).multiplyScalar(0.5); r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); hm.add(r);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 4, 8), ropeMat); ring.position.set(0, 0.5, e * (hl + 0.2)); hm.add(ring); });
+    return hm;
+  }
+  // soft shafts of light: brightest face-on, fading at the edges and toward the far end, so they read as light in dusty air, not solid shapes
+  function shaftMat() {
+    return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { k: { value: 0 }, col: { value: new THREE.Color(0xffe8b8) } },
+      vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = uv.y; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform float k; uniform vec3 col; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float e = pow(abs(dot(normalize(vN), normalize(vV))), 2.5); float a = k * e * smoothstep(0.0, 0.35, vY) * smoothstep(1.0, 0.85, vY); gl_FragColor = vec4(col * a, a); }' });
+  }
   function dressInterior(I, C, big, add, cols, hams) {
     const { W, Lr, H } = C, root = I.root, dark = new THREE.MeshLambertMaterial({ map: woodTex(0x4e321e) });
     const L = c => new THREE.MeshLambertMaterial({ color: c }), B = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -5523,7 +5545,7 @@ window.__pgBoot = () => {
     // ---- a sailor asleep in a hammock, snoring
     if (hams.length > 2) { const hm = hams[2], ch = makeCharacter(Object.assign(crewLook('sailor'), { hat: null }));
       const g = new THREE.Group(); g.position.copy(hm.position); root.add(g); root.remove(hm); hm.position.set(0, 0, 0); g.add(hm);
-      ch.root.position.set(0, -0.36, 0.85); ch.root.rotation.x = -Math.PI / 2 + 0.08; hm.scale.z = 0.9; ch.root.scale.multiplyScalar(0.95); g.add(ch.root); T.sleeper = g;
+      ch.root.position.set(0, -0.29, 0.97); ch.root.rotation.x = -Math.PI / 2; ch.root.scale.multiplyScalar(0.92); ch.root.scale.multiplyScalar(0.95); g.add(ch.root); T.sleeper = g;
       for (let k = 0; k < 3; k++) { const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex(), transparent: true, opacity: 0, depthWrite: false })); z.userData.t = k / 3; root.add(z); T.zs.push(z); }
       T.zAt = new THREE.Vector3(g.position.x * 0.9, g.position.y + 0.25, g.position.z - 0.75); }
     hams.forEach(h => { if (h.parent === root) { const g = new THREE.Group(); g.position.copy(h.position); root.add(g); root.remove(h); h.position.set(0, 0, 0); g.add(h); g.userData.ph = Math.random() * 6; T.swing.push(g); } });
@@ -5545,11 +5567,17 @@ window.__pgBoot = () => {
       const wm = new THREE.MeshLambertMaterial({ color: 0x1a2a2a, emissive: 0x08130f }); const wtr = add(new THREE.PlaneGeometry(bw * 1.9, bw * 1.9), wm, -2.4, 0.02, bz, -Math.PI / 2); T.bilge = wtr;
       for (let k = -3; k <= 3; k++) { add(new THREE.BoxGeometry(bw * 2, 0.06, 0.08), dark, -2.4, 0.05, bz + k * bw * 0.28); add(new THREE.BoxGeometry(0.08, 0.06, bw * 2), dark, -2.4 + k * bw * 0.28, 0.07, bz); } }
     // ---- light: sunbeams slanting in through the gun ports and down the hatch, dust drifting in them
-    const shaftM = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    gunZ.forEach(z => [-1, 1].forEach(s => { const g = new THREE.Group(); g.position.set(s * (W - 0.05), 1.0, z + 0.25); root.add(g);
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 2.6, 4, 1, true).translate(0, -1.3, 0), shaftM); m.rotation.set(0, Math.PI / 4, 0); const p = new THREE.Group(); p.add(m); p.rotation.z = s * -1.05; p.rotation.x = 0.25; g.add(p); }));
-    { const g = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.25, H, 4, 1, true), shaftM); g.rotation.y = Math.PI / 4; g.position.set(0, H / 2, C.ladderZ - 0.6); root.add(g); }
-    T.shaftM = shaftM;
+    const sideM = { '-1': shaftMat(), '1': shaftMat() }, hatchM = shaftMat(), poolM = { '-1': null, '1': null };
+    const poolTex = cached('lightPool', () => canvasTex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,235,190,1)'); gr.addColorStop(1, 'rgba(255,235,190,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }));
+    [-1, 1].forEach(s => { poolM[s] = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }); });
+    // each port: a soft beam slanting in and down past the gun, and a pool of light on the planks behind it
+    gunZ.forEach(z => [-1, 1].forEach(s => { const x0 = s * (W - 0.05), y0 = 1.05, x1 = s * (W - 3.0), y1 = 0.02, len = Math.hypot(x1 - x0, y1 - y0);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.7, len, 16, 1, true), sideM[s]);   // narrow at the port (the top, uv.y = 1), spreading as it falls
+      beam.position.set((x0 + x1) / 2, (y0 + y1) / 2, z + 0.5); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x0 - x1, y0 - y1, 0).normalize()); root.add(beam);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.2), poolM[s]); pool.rotation.x = -Math.PI / 2; pool.position.set(x1 + s * 0.1, 0.015, z + 0.5); root.add(pool); }));
+    { const g = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, H, 16, 1, true), hatchM); g.position.set(0, H / 2, C.ladderZ - 0.6); root.add(g);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.012, C.ladderZ - 0.6); root.add(pool); T.hatchPool = pool.material; }
+    T.sideM = sideM; T.hatchM = hatchM; T.poolM = poolM;
     { const N = 140, pos = new Float32Array(N * 3); for (let k = 0; k < N; k++) { pos[k * 3] = (Math.random() - 0.5) * 2; pos[k * 3 + 1] = Math.random() * H; pos[k * 3 + 2] = C.ladderZ - 0.6 + (Math.random() - 0.5) * 2; }
       const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       const dot = cached('dustDot', () => canvasTex(32, 32, (g, w, h) => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }));
@@ -5584,7 +5612,11 @@ window.__pgBoot = () => {
       for (const z of T.zs) { const u = (z.userData.t = (z.userData.t + dt * 0.28) % 1); z.position.set(T.zAt.x + Math.sin(u * 4) * 0.15, T.zAt.y + u * 0.9, T.zAt.z); z.scale.setScalar(0.12 + u * 0.18); z.material.opacity = Math.sin(u * Math.PI) * 0.9; }
       if (T.sleeper) T.sleeper.children[1] && (T.sleeper.children[1].scale.y = 0.95 * (1 + 0.02 * Math.sin(t * 1.4)));
       // daylight through the ports
-      const day = Math.max(0, Math.min(1, SUN_DIR.y * 3 + 0.2)) * (1 - 0.7 * (Wx.cloud || 0)); T.shaftM.opacity = 0.1 * day;
+      const day = Math.max(0, Math.min(1, SUN_DIR.y * 3 + 0.2)) * (1 - 0.7 * (Wx.cloud || 0));
+      { // the sun only pours in through the ports on the side it's shining on
+        const h = ship ? ship.heading : 0, lat = SUN_DIR.x * Math.cos(h) - SUN_DIR.z * Math.sin(h);
+        for (const s of [-1, 1]) { const k = day * Math.max(0.12, Math.min(1, 0.15 + s * lat * 2.5)); T.sideM[s].uniforms.k.value = 0.16 * k; T.poolM[s].opacity = 0.22 * k; }
+        T.hatchM.uniforms.k.value = 0.13 * (0.3 + 0.7 * day); T.hatchPool.opacity = 0.3 * (0.3 + 0.7 * day); }
       { const a = T.dust.geometry.attributes.position; for (let k = 0; k < a.count; k++) { let y = a.getY(k) + dt * 0.05 * Math.sin(t * 0.3 + k); if (y > H) y = 0; if (y < 0) y = H; a.setXYZ(k, a.getX(k) + Math.sin(t * 0.5 + k * 1.7) * dt * 0.04, y, a.getZ(k) + Math.cos(t * 0.4 + k) * dt * 0.04); } a.needsUpdate = true; T.dust.material.opacity = 0.25 + 0.5 * day; }
       T.bilge.material.emissive.setRGB(0.03 + 0.02 * Math.sin(t * 2), 0.07 + 0.03 * Math.sin(t * 2.6 + 1), 0.06); T.bilge.position.y = 0.02 + Math.sin(t * 1.3) * 0.004;
       // rats scurry along the walls, stop to sniff, and bolt when ye come close
@@ -5649,8 +5681,7 @@ window.__pgBoot = () => {
     for (let i = 0; i < C.guns - 1; i++) {
       const z = C.cabinZ + 4.6 + i * (C.ladderZ - 4 - C.cabinZ - 3.5) / Math.max(1, C.guns - 1);
       [-1, 1].forEach(s => {
-        const hm = add(new THREE.CylinderGeometry(0.42, 0.42, 2.3, 10, 1, true, Math.PI * 1.5, Math.PI), canvasMat, s * (W - 1.9), H - 0.85, z, Math.PI / 2, 0, 0);
-        hm.scale.z = 0.55; hams.push(hm);
+        const hm = makeHammock(canvasMat, lam(0x8a7a58), big ? 1.45 : 1.3); hm.position.set(s * (W - 1.9), H - 0.85, z); root.add(hm); hams.push(hm);
       });
     }
     // barrels and crates
