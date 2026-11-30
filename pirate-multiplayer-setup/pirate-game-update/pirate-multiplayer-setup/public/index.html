@@ -13976,20 +13976,18 @@ window.__pgBoot = () => {
     const barrel = blob(BX, 6.2, BZ, 0, 0, BC, -1.2, body);                           // the great barrel of the body
     // the head: one long cone of a snout, flat underneath where the mouth is, tapering to a blunt point well ahead of
     // the jaws (a shark's mouth is slung underneath, behind the tip of its snout), and swelling back smoothly into the body
-    const HC = 12.5, HR = 11, HX = 5.9, HY = 7.2, HB = -2.8;   // centre, half-length, half-width, height, the flat underside
+    const HC = 12.5, HR = 11, HX = 5.9, HY = 8.2, HB = -2.8;   // centre, half-length, half-width, height, the flat underside
     const taper = nz => nz > 0 ? 1 - 0.45 * Math.pow(nz, 1.5) : 1;   // narrowing toward the tip
     { const g = new THREE.SphereGeometry(1, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2); const q = g.attributes.position;
-      for (let k = 0; k < q.count; k++) { const nz = q.getZ(k), t = taper(nz); q.setXYZ(k, q.getX(k) * HX * t, HB + q.getY(k) * HY * (nz > 0 ? 1 - 0.3 * Math.pow(nz, 1.4) : 1), HC + nz * HR); }   // (the top drops a little toward the tip too)
+      for (let k = 0; k < q.count; k++) { const nz = q.getZ(k), t = taper(nz); q.setXYZ(k, q.getX(k) * HX * t, HB + q.getY(k) * HY * (nz > 0 ? 1 - 0.42 * Math.pow(nz, 1.3) : 1) - (nz > 0.55 ? (nz - 0.55) * 1.6 * q.getY(k) : 0), HC + nz * HR); }   // (the top drops toward the tip, and the very tip droops a little)
       g.computeVertexNormals(); body.add(new THREE.Mesh(paint(g, -1.4), skin)); }
-    const headW = (z, y) => { const nz = (z - HC) / HR, ny = (y - HB) / (HY * (nz > 0 ? 1 - 0.3 * Math.pow(nz, 1.4) : 1)); return HX * taper(nz) * Math.sqrt(Math.max(0, 1 - nz * nz - ny * ny)); };   // half-width of the head at (z, y)
+    const headW = (z, y) => { const nz = (z - HC) / HR, ny = (y - HB) / (HY * (nz > 0 ? 1 - 0.42 * Math.pow(nz, 1.3) : 1)); return HX * taper(nz) * Math.sqrt(Math.max(0, 1 - nz * nz - ny * ny)); };   // half-width of the head at (z, y)
 
     const gulletM = new THREE.MeshBasicMaterial({ color: 0x14040a }), gumM = lam(0x8a2e34), tongueM = lam(0x6e2228);
     { const g = new THREE.CircleGeometry(1, 48), q = g.attributes.position;   // the palate: the head's flat underside, the same outline
       for (let k = 0; k < q.count; k++) { const nx = q.getX(k), nz = q.getY(k); q.setXYZ(k, nx * HX * taper(nz) * 0.98, HB - 0.02, HC + nz * HR * 0.98); }
-      g.computeVertexNormals(); body.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x5a1e22, side: THREE.DoubleSide }))); }
+      g.computeVertexNormals(); body.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x2e0e10, side: THREE.DoubleSide }))); }
     for (const sd of [-1, 1]) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), dark); n.scale.set(1.3, 0.3, 0.6); n.position.set(sd * 1.5, HB - 0.03, 21.4); n.rotation.y = sd * 0.5; body.add(n); }   // nostrils under the snout
-    for (let k = 0; k < 16; k++) { const sd = k % 2 ? 1 : -1, z = 17.5 + (k * 0.37 % 4.5), y = HB + 0.6 + ((k * 0.61) % 1.6), w = headW(z, y); if (w < 0.4) continue;
-      const pr = new THREE.Mesh(new THREE.SphereGeometry(0.055, 4, 3), lam(0x1e2226)); pr.position.set(sd * w, y, z); body.add(pr); }   // the little sensing pores freckling the snout
     { const gul = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), gulletM); gul.scale.set(3.4, 2.0, 1.2); gul.position.set(0, -3.6, 9.4); body.add(gul); }   // the black throat at the back
     const jaw = new THREE.Group(); jaw.position.set(0, -3.05, 9.2); body.add(jaw);   // hinged at the back of the mouth
     half(5.0, 2.6, 6.3, 0, 0.2, 5.2, 0.2, jaw, false);                 // the lower jaw, shorter than the snout and tucked under it, pale underneath
@@ -14008,7 +14006,8 @@ window.__pgBoot = () => {
       if (Math.abs(k) < 8) tooth(jaw, Math.sin(a) * 3.4, 0.21, 5.2 + Math.cos(a) * 4.6, a, s * 0.55, false); }
     const onBarrel = z => BX * Math.sqrt(Math.max(0, 1 - ((z - BC) / BZ) ** 2));   // how wide the body is at z
     for (const sd of [-1, 1]) {
-      { const ez = 16.6, ey = HB + 2.6; const eye = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), dark); eye.position.set(sd * (headW(ez, ey) - 0.15), ey, ez); body.add(eye); }   // small, dead, entirely black eyes on the sides of the head, ahead of the mouth
+      { const ez = 16.6, ey = HB + 2.6; const eye = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), dark); eye.position.set(sd * (headW(ez, ey) - 0.15), ey, ez); body.add(eye);
+        const ring = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), lam(0x1c2024)); ring.scale.set(0.25, 0.85, 1.15); ring.position.set(sd * (headW(ez, ey) - 0.18), ey, ez); ring.rotation.y = sd * 0.35; body.add(ring); }   // the eye sits in a dark socket   // small, dead, entirely black eyes on the sides of the head, ahead of the mouth
       // pectoral fins: long, sickle-shaped, swept back; thick at the root and thinning to a sharp tip, dark above and
       // pale beneath, spread out and down from the flanks like a pair of wings
       { const base = new THREE.Shape(); base.moveTo(0, 3.4); base.bezierCurveTo(4, 3.2, 9, 0, 12.5, -6.5); base.bezierCurveTo(9.5, -4.6, 6, -3.2, 3.5, -3.6); base.quadraticCurveTo(1.2, -3.9, 0, -3.2); base.lineTo(0, 3.4);
