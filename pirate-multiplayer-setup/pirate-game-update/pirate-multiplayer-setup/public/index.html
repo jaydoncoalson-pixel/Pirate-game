@@ -13973,7 +13973,7 @@ window.__pgBoot = () => {
     const half = (rx, ry, rz, x, y, z, cut, par, upper) => { const g = new THREE.SphereGeometry(1, 26, 12, 0, Math.PI * 2, upper ? 0 : Math.PI / 2, Math.PI / 2); g.scale(rx, ry, rz); g.translate(x, y, z); const m = new THREE.Mesh(paint(g, cut), skin); par.add(m); return m; };
     const plate = (rx, rz, x, y, z, mat, par, up) => { const g = new THREE.CircleGeometry(1, 28); g.scale(rx, rz, 1); const m = new THREE.Mesh(g, mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(x, y, z); par.add(m); return m; };
     const BX = 6.8, BZ = 14, BC = 0.5;   // the barrel of the body: half-width, half-length, centre
-    blob(BX, 6.2, BZ, 0, 0, BC, -1.2, body);                           // the great barrel of the body
+    const barrel = blob(BX, 6.2, BZ, 0, 0, BC, -1.2, body);                           // the great barrel of the body
     half(5.7, 5.6, 7.8, 0, -2.8, 13.4, -1.6, body, true);              // the head: a heavy wedge, flat underneath where the mouth is
     blob(3.6, 1.9, 4.6, 0, -0.6, 18.4, -0.4, body);                    // the snout: low, broad and pointed, like a battering ram
     const gulletM = new THREE.MeshBasicMaterial({ color: 0x14040a }), gumM = lam(0x8a2e34), tongueM = lam(0x6e2228);
@@ -14029,24 +14029,35 @@ window.__pgBoot = () => {
     }
     // the record of every fight it has won: pale scars raked along its flanks, a crescent of old bite marks, and
     // harpoons from ships that are no longer afloat, still stuck in its back with their ropes trailing
-    { const scarM2 = lam(0xb0aaa0), onSkin = (z, y) => BX * Math.sqrt(Math.max(0.02, 1 - ((z - BC) / BZ) ** 2 - (y / 6.2) ** 2));
-      // a scar is a thin, ragged welt that follows the curve of the body: a tube through points laid on the skin, a little
-      // wider in the middle and pinched at the ends, healed paler than the hide around it, with a faint pink edge
+    { // The scars are painted into the hide itself, not stuck on: two canvases wrapped round the body like its skin.
+      // One darkens (the groove down the middle of each old wound, the punctures of a bite), the other glows a little
+      // paler (the healed welt either side), so they catch the light as part of the skin.
+      const TW = 1024, TH = 512, dk = document.createElement('canvas'), lt = document.createElement('canvas'); dk.width = lt.width = TW; dk.height = lt.height = TH;
+      const D = dk.getContext('2d'), Lc = lt.getContext('2d'); D.fillStyle = '#fff'; D.fillRect(0, 0, TW, TH); Lc.fillStyle = '#000'; Lc.fillRect(0, 0, TW, TH);
+      // where a point on the flank lands on the skin texture (the body is a stretched sphere; its seam is down the left side)
+      const uvOf = (sd, z, y) => { const ny = Math.max(-0.99, Math.min(0.99, y / 6.2)), nz = (z - BC) / BZ, nx = sd * Math.sqrt(Math.max(0.0001, 1 - ny * ny - nz * nz));
+        let u = Math.atan2(nz, -nx) / (Math.PI * 2); if (u < 0) u += 1; return [u * TW, Math.acos(ny) / Math.PI * TH]; };
       let sr = 11; const srnd = () => (sr = (sr * 16807) % 2147483647) / 2147483647 - 0.5;
-      const welt = lam(0xa49890), weltEdge = lam(0x4e4446);
-      const scar = (sd, z0, y0, z1, y1, w = 0.16) => { const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10, z = z0 + (z1 - z0) * t + srnd() * 0.07, y = y0 + (y1 - y0) * t + srnd() * 0.07 + Math.sin(t * 3.14) * 0.3;
-          pts.push(new THREE.Vector3(sd * (onSkin(z, y) - 0.04), y, z)); }
-        const c = new THREE.CatmullRomCurve3(pts), mk = (r, m) => { const g = new THREE.TubeGeometry(c, 30, r, 5, false), q = g.attributes.position;
-          for (let i = 0; i < q.count; i++) { const t = Math.floor(i / 6) / 30, k = 0.35 + Math.sin(t * Math.PI) * 0.65; const ct = c.getPoint(Math.min(1, t)); q.setXYZ(i, ct.x + (q.getX(i) - ct.x) * k, ct.y + (q.getY(i) - ct.y) * k, ct.z + (q.getZ(i) - ct.z) * k); }   // pinch the ends
-          return new THREE.Mesh(g, m); };
-        body.add(mk(w * 1.5, weltEdge)); const m = mk(w, welt); m.position.x = sd * 0.04; body.add(m); };
+      const stroke = (ctx, pts, w, style, blur) => { for (const off of [-TW, 0, TW]) { ctx.save(); ctx.translate(off, 0); ctx.strokeStyle = style; ctx.shadowColor = style; ctx.shadowBlur = blur; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          for (let i = 1; i < pts.length; i++) { const t = i / (pts.length - 1); ctx.lineWidth = w * (0.3 + Math.sin(t * Math.PI) * 0.9); ctx.beginPath(); ctx.moveTo(pts[i - 1][0], pts[i - 1][1]); ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); } ctx.restore(); } };
+      const scar = (sd, z0, y0, z1, y1, w = 0.16) => { const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16, z = z0 + (z1 - z0) * t + srnd() * 0.08, y = y0 + (y1 - y0) * t + srnd() * 0.08 + Math.sin(t * 3.14) * 0.3; pts.push(uvOf(sd, z, y)); }
+        // fix a jump across the seam so the line doesn't streak round the whole body
+        for (let i = 1; i < pts.length; i++) { const dx = pts[i][0] - pts[i - 1][0]; if (dx > TW / 2) pts[i][0] -= TW; else if (dx < -TW / 2) pts[i][0] += TW; }
+        const px = w * 26;   // metres to pixels, roughly
+        stroke(Lc, pts, px * 3.2, 'rgba(78,70,68,0.9)', px * 1.6);    // the healed welt, paler than the hide, fading out at the edges
+        stroke(Lc, pts, px * 1.4, 'rgba(120,104,100,1)', px * 0.5);
+        stroke(D, pts, px * 0.7, 'rgba(70,58,58,1)', px * 0.4); };    // the groove down the middle
       for (const sd of [-1, 1]) {
         const o = sd > 0 ? 0 : 1.6;
         for (let k = 0; k < 4; k++) scar(sd, 8 - o + k * 1.6, 3.6 - k * 0.7, 0 - o + k * 1.6, -0.2 - k * 0.7, 0.15);   // a rake of four parallel gouges, from another monster's claws or teeth
         scar(sd, 10, -1.2, 3.5 + o, 2.6, 0.2);                 // a long, old slash across the flank
         scar(sd, -6 + o, 3.2, -11, 0.8, 0.13);                 // a shorter one near the tail
         scar(sd, 4, 4.6, 1 - o, 4.2, 0.1); }                    // a nick high on the back
-      for (let k = 0; k < 9; k++) { const a = -0.9 + k * 0.22, z = -1 + Math.cos(a) * 3.2, y = 1.5 + Math.sin(a) * 3.2, d = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 4), lam(0x15191c)); d.position.set(onSkin(z, y) - 0.05, y, z); d.scale.set(0.35, 1, 0.55); d.rotation.x = a; body.add(d); }   // a crescent of deep, dark bite marks
+      for (let k = 0; k < 11; k++) { const a = -0.9 + k * 0.2, [u, v] = uvOf(1, -1 + Math.cos(a) * 3.2, 1.5 + Math.sin(a) * 3.2);   // a crescent of bite punctures, each with a pale healed ring
+        for (const [ctx, r, st] of [[Lc, 6.5, 'rgba(58,52,50,0.8)'], [D, 3.6, 'rgba(60,48,50,1)']]) { ctx.fillStyle = st; ctx.shadowColor = st; ctx.shadowBlur = 4; ctx.beginPath(); ctx.ellipse(u, v, r * 0.6, r, 0, 0, 6.28); ctx.fill(); } }
+      const tD = new THREE.CanvasTexture(dk), tL = new THREE.CanvasTexture(lt);
+      barrel.material = new THREE.MeshLambertMaterial({ vertexColors: true, map: tD, emissive: 0xffffff, emissiveMap: tL });
+      const onSkin = (z, y) => BX * Math.sqrt(Math.max(0.02, 1 - ((z - BC) / BZ) ** 2 - (y / 6.2) ** 2));
       const shaftM = lam(0x5a4028), ropeM = lam(0x8a7a58), ironM = lam(0x2a2a2c);
       [[1.8, -2, -0.5, 0.5], [-2.4, 5, 0.6, -0.4], [0.8, -9.5, -0.9, 0.2]].forEach(([x, z, tilt, roll]) => { const y = 6.2 * Math.sqrt(Math.max(0.05, 1 - ((z - BC) / BZ) ** 2 - (x / BX) ** 2));
         const h = new THREE.Group(); h.position.set(x, y - 0.6, z); h.rotation.set(tilt, 0, roll); body.add(h);
