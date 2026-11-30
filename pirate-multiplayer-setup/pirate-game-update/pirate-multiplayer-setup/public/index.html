@@ -13958,10 +13958,11 @@ window.__pgBoot = () => {
   // it whenever it's near the surface (more when it's out of the water), and blades and pistols reach it when it bites.
   // It's yer own fight (each captain meets their own, online too). Once slain it's a while before another finds the Reach.
   const MEGZ = { x: 4800 * WS, z: -3000 * WS, r: 2400, name: 'The Grey Reach' };
+  const MEG_S = 1.3;   // the model's scale: about 70 m from snout to tail
   const MEG = { on: false, st: '', t: 0, hp: 0, max: 0, x: 0, z: 0, y: -40, h: 0, vy: 0, pitch: 0, roll: 0, ang: 0, rad: 240, m: null, tag: null, bar: null, cool: 0, hitDone: false, wt: 0, told: {} };
   function makeMeg() {
-    const G = new THREE.Group(), top = new THREE.Color(0x46525c), belly = new THREE.Color(0xdcd6cb), tmpc = new THREE.Color();
-    const skin = new THREE.MeshLambertMaterial({ vertexColors: true }), finM = lam(0x3a444d), dark = new THREE.MeshBasicMaterial({ color: 0x0a0a0c }), mouthM = lam(0x5a1e22), toothM = lam(0xf2eee2), scarM = lam(0x8a949a);
+    const G = new THREE.Group(), top = new THREE.Color(0x2b3237), belly = new THREE.Color(0xc4bcab), tmpc = new THREE.Color();
+    const skin = new THREE.MeshLambertMaterial({ vertexColors: true }), finM = lam(0x262c31), dark = new THREE.MeshBasicMaterial({ color: 0x0a0a0c }), mouthM = lam(0x5a1e22), toothM = lam(0xf2eee2), scarM = lam(0x8a949a);
     // countershaded: dark grey on the back fading to a pale belly
     const paint = (geo, cut) => { const p = geo.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const k = sstep(cut - 0.9, cut + 0.9, p.getY(i)); tmpc.copy(belly).lerp(top, k); c[i * 3] = tmpc.r; c[i * 3 + 1] = tmpc.g; c[i * 3 + 2] = tmpc.b; } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo; };
     const blob = (rx, ry, rz, x, y, z, cut, par = G) => { const g = new THREE.SphereGeometry(1, 26, 16); g.scale(rx, ry, rz); g.translate(x, y, z); const m = new THREE.Mesh(paint(g, cut), skin); par.add(m); return m; };
@@ -13974,7 +13975,7 @@ window.__pgBoot = () => {
     const BX = 6.8, BZ = 14, BC = 0.5;   // the barrel of the body: half-width, half-length, centre
     blob(BX, 6.2, BZ, 0, 0, BC, -1.2, body);                           // the great barrel of the body
     half(5.7, 5.6, 7.8, 0, -2.8, 13.4, -1.6, body, true);              // the head: a heavy wedge, flat underneath where the mouth is
-    blob(3.4, 2.0, 3.4, 0, 0.6, 18.6, 0.2, body);                      // the snout
+    blob(3.6, 1.9, 4.6, 0, -0.6, 18.4, -0.4, body);                    // the snout: low, broad and pointed, like a battering ram
     const gulletM = new THREE.MeshBasicMaterial({ color: 0x14040a }), gumM = lam(0x8a2e34), tongueM = lam(0x6e2228);
     plate(5.3, 7.4, 0, -2.82, 13.4, mouthM, body, false);              // the palate, the roof of the mouth
     { const gul = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), gulletM); gul.scale.set(3.4, 2.0, 1.2); gul.position.set(0, -3.6, 9.4); body.add(gul); }   // the black throat at the back
@@ -13995,11 +13996,26 @@ window.__pgBoot = () => {
       if (Math.abs(k) < 8) tooth(jaw, Math.sin(a) * 3.6, 0.21, 5.4 + Math.cos(a) * 5.0, a, s * 0.55, false); }
     const onBarrel = z => BX * Math.sqrt(Math.max(0, 1 - ((z - BC) / BZ) ** 2));   // how wide the body is at z
     for (const sd of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), dark); eye.position.set(sd * 4.35, 0.1, 15.2); body.add(eye);   // dead black eyes
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), dark); eye.position.set(sd * 4.3, 0.2, 15.4); body.add(eye);   // small, dead black eyes...
+      const gl2 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), new THREE.MeshBasicMaterial({ color: 0xd8e0e8 })); gl2.position.set(sd * 4.72, 0.42, 15.6); body.add(gl2);   // ...with a cold glint
+      const brow = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), skin.clone()); brow.material = finM; brow.scale.set(1.0, 0.55, 2.6); brow.position.set(sd * 3.9, 1.15, 15.0); brow.rotation.set(0.1, sd * 0.25, sd * -0.35); body.add(brow);   // a heavy brow over each eye
       for (let k = 0; k < 5; k++) { const z = 8.4 - k * 1.25, gl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.6 - k * 0.3, 0.4), dark); gl.position.set(sd * (onBarrel(z) - 0.05), -0.4, z); gl.rotation.set(0, sd * 0.25, sd * 0.1); body.add(gl); }   // gill slits, on the skin
       const pec = new THREE.Mesh(finShape([[0, 0], [5, 0, 9, -7.5], [3.5, -4, 0, 0]], 0.7), finM); pec.rotation.set(0, sd > 0 ? -Math.PI / 2 : Math.PI / 2, 0); pec.position.set(sd * 5.8, -3.4, 7.5); pec.rotation.z = sd * 0.5; pec.scale.setScalar(1.3); body.add(pec);   // pectoral fins, swept back
     }
-    const dorsal = new THREE.Mesh(finShape([[5, 0], [-5.5, 0], [-4.5, 5, -7.5, 10.5], [-1, 6, 5, 0]], 0.9), finM); dorsal.rotation.y = -Math.PI / 2; dorsal.position.set(0, 5.5, 1.5); dorsal.scale.setScalar(1.15); body.add(dorsal);   // the fin that breaks the water
+    // the record of every fight it has won: pale scars raked along its flanks, a crescent of old bite marks, and
+    // harpoons from ships that are no longer afloat, still stuck in its back with their ropes trailing
+    { const scarM2 = lam(0xb0aaa0), onSkin = (z, y) => BX * Math.sqrt(Math.max(0.02, 1 - ((z - BC) / BZ) ** 2 - (y / 6.2) ** 2));
+      const scar = (sd, z, y, len, ang) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, len), scarM2); m.position.set(sd * (onSkin(z, y) + 0.02), y, z); m.rotation.set(ang, sd * Math.atan2(BX * ((z - BC) / BZ ** 2), 1) * 0.6, 0); body.add(m); };
+      for (const sd of [-1, 1]) { [[2, 2.2, 6, 0.35], [2.6, 1.6, 5.4, 0.35], [3.2, 1.0, 4.6, 0.35], [-4, -0.5, 7, -0.2], [6.5, 3.6, 3.5, 0.6], [-8, 2.8, 4, 0.1]].forEach(([z, y, l, a]) => scar(sd, z + (sd > 0 ? 0 : 1.5), y * (sd > 0 ? 1 : 0.8), l, a)); }
+      for (let k = 0; k < 9; k++) { const a = -0.9 + k * 0.22, z = -1 + Math.cos(a) * 3.2, y = 1.5 + Math.sin(a) * 3.2, d = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 4), lam(0x15191c)); d.position.set(onSkin(z, y) - 0.05, y, z); d.scale.set(0.35, 1, 0.55); d.rotation.x = a; body.add(d); }   // a crescent of deep, dark bite marks
+      const shaftM = lam(0x5a4028), ropeM = lam(0x8a7a58), ironM = lam(0x2a2a2c);
+      [[1.8, -2, -0.5, 0.5], [-2.4, 5, 0.6, -0.4], [0.8, -9.5, -0.9, 0.2]].forEach(([x, z, tilt, roll]) => { const y = 6.2 * Math.sqrt(Math.max(0.05, 1 - ((z - BC) / BZ) ** 2 - (x / BX) ** 2));
+        const h = new THREE.Group(); h.position.set(x, y - 0.6, z); h.rotation.set(tilt, 0, roll); body.add(h);
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 7, 6), shaftM); sh.position.y = 3.2; h.add(sh);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.5, 6), ironM); col.position.y = 0.4; h.add(col);
+        const rc = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 6.6, 0), new THREE.Vector3(0.8, 5.2, -1.4), new THREE.Vector3(1.4, 2.6, -3.2), new THREE.Vector3(1.6, 0.6, -5.6), new THREE.Vector3(1.9, -0.4, -8.5)]);
+        h.add(new THREE.Mesh(new THREE.TubeGeometry(rc, 20, 0.09, 5, false), ropeM)); }); }   // a trailing tail of rope
+    const dorsal = new THREE.Mesh(finShape([[5, 0], [-5.5, 0], [-5.0, 3], [-4.2, 4.1], [-5.2, 5.0], [-5.7, 7.0], [-4.8, 7.7], [-6.3, 8.9], [-7.5, 10.5], [-1, 6, 5, 0]], 0.9), finM);   // torn and notched from old fights dorsal.rotation.y = -Math.PI / 2; dorsal.position.set(0, 5.5, 1.5); dorsal.scale.setScalar(1.15); body.add(dorsal);   // the fin that breaks the water
     const tail = new THREE.Group(); tail.position.set(0, 0, -9.5); G.add(tail);
     blob(5.6, 5.2, 6, 0, 0.1, 0.5, -0.8, tail);   // the haunch, blending body into tail
     blob(4.4, 4.2, 8, 0, 0.2, -4.5, -0.6, tail);
@@ -14007,7 +14023,7 @@ window.__pgBoot = () => {
     blob(2.7, 3.0, 5, 0, 0, -2.5, -0.3, tail2);
     const fin2 = new THREE.Mesh(finShape([[1.5, 0], [-1.5, 0], [-1.6, 2.2], [1.5, 0]], 0.5), finM); fin2.rotation.y = -Math.PI / 2; fin2.position.set(0, 3.9, -6.5); fin2.scale.setScalar(1.3); tail.add(fin2);
     const caudal = new THREE.Mesh(finShape([[1.5, 0], [-2, 2, -6.5, 11], [-3.5, 4, -1, 0], [-3.5, -3, -5.5, -7.5], [-0.5, -3, 1.5, 0]], 0.6), finM); caudal.rotation.y = -Math.PI / 2; caudal.position.set(0, 0, -6); caudal.scale.setScalar(1.2); tail2.add(caudal);   // the great crescent tail
-    G.scale.setScalar(0.88); G.visible = false; scene.add(G);
+    G.scale.setScalar(MEG_S); G.visible = false; scene.add(G);
     return { G, body, jaw, tail, tail2 };
   }
   function megTarget() {   // what it's hunting: yer ship, or ye, if ye're daft enough to swim out here
@@ -14040,19 +14056,19 @@ window.__pgBoot = () => {
     else if (MEG.st === 'stalk' && Math.random() < 0.12) megSt(MEG.hp < MEG.max * 0.7 && Math.random() < 0.5 ? 'breachIn' : 'charge');   // stung, it comes for ye
   }
   // where its head and tail are in the world (for hits)
-  const megPt = (along, up) => { const k = 0.88; return { x: MEG.x + Math.sin(MEG.h) * along * k * Math.cos(MEG.pitch), y: MEG.y + (up + along * Math.sin(-MEG.pitch)) * k, z: MEG.z + Math.cos(MEG.h) * along * k * Math.cos(MEG.pitch) }; };
+  const megPt = (along, up) => { const k = MEG_S; return { x: MEG.x + Math.sin(MEG.h) * along * k * Math.cos(MEG.pitch), y: MEG.y + (up + along * Math.sin(-MEG.pitch)) * k, z: MEG.z + Math.cos(MEG.h) * along * k * Math.cos(MEG.pitch) }; };
   function megBallHit(x, y, z, dmg) {
     if (!MEG.on || MEG.st === 'dying' || MEG.y < -14) return false;
     const a = megPt(19, 0), b = megPt(-22, 0), abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, L2 = abx * abx + aby * aby + abz * abz;
     const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (y - a.y) * aby + (z - a.z) * abz) / L2)), d = Math.hypot(x - (a.x + abx * t), y - (a.y + aby * t), z - (a.z + abz * t));
-    if (d > 8.5 + (MEG.st === 'stalk' ? 4 : 0)) return false;
+    if (d > 12 + (MEG.st === 'stalk' ? 5 : 0)) return false;
     const exposed = MEG.st === 'bite' || MEG.st === 'breach' || MEG.st === 'stun';
     megHurt(dmg * (exposed ? 1.6 : 1), { x, y: Math.max(y, 1), z }); return true;
   }
   function megSwordHit(sw) {   // only when its head is up beside the hull, or ye're in the water with it
     if (!MEG.on || (MEG.st !== 'bite' && MEG.st !== 'stun')) return;
     const hp = megPt(15, 1);
-    if (Math.hypot(P.pos.x - hp.x, P.pos.z - hp.z) < sw.reach + 7 && Math.abs(P.pos.y - hp.y) < 9) megHurt(sw.dmg * 1.2, hp);
+    if (Math.hypot(P.pos.x - hp.x, P.pos.z - hp.z) < sw.reach + 10 && Math.abs(P.pos.y - hp.y) < 12) megHurt(sw.dmg * 1.2, hp);
   }
   function updateMeg(dt, t) {
     if (!MEG.on) {
@@ -14066,19 +14082,19 @@ window.__pgBoot = () => {
     let spd = 0, tx = sx, tz = sz, wantY = -6, open = 0, swim = 1, turn = 1.5, wantPitch = 0, wantRoll = 0;
     switch (MEG.st) {
       case 'stalk':   // the fin circles, tighter and tighter
-        MEG.rad = Math.max(110, MEG.rad - dt * 9); MEG.ang += dt * (24 / MEG.rad); tx = sx + Math.sin(MEG.ang) * MEG.rad; tz = sz + Math.cos(MEG.ang) * MEG.rad; spd = 26; wantY = MEG.t < 2 ? -30 + 23 * (MEG.t / 2) : -7;
+        MEG.rad = Math.max(110, MEG.rad - dt * 9); MEG.ang += dt * (24 / MEG.rad); tx = sx + Math.sin(MEG.ang) * MEG.rad; tz = sz + Math.cos(MEG.ang) * MEG.rad; spd = 26; wantY = MEG.t < 2 ? -34 + 25 * (MEG.t / 2) : -9;
         if (!MEG.told.stalk && MEG.t > 4) { MEG.told.stalk = true; toast('Keep yer guns on that fin! Shoot it while it circles.'); }
         if (MEG.t > 12 + Math.random() * 6 * dt * 60 / 60 + (MEG.hp / MEG.max) * 5) megSt(MEG.hp < MEG.max * 0.7 && Math.random() < 0.45 ? 'breachIn' : 'charge');
         break;
       case 'charge':   // straight for the hull, dropping under as it closes
-        spd = 44; swim = 1.8; turn = 2.6; wantY = d < 140 ? -12 : -7;
-        if (d < (tg ? tg.r : 4) + 24) { megSt('bite'); MEG.h = Math.atan2(sx - MEG.x, sz - MEG.z); }
+        spd = 44; swim = 1.8; turn = 2.6; wantY = d < 150 ? -15 : -9;
+        if (d < (tg ? tg.r : 4) + 32) { megSt('bite'); MEG.h = Math.atan2(sx - MEG.x, sz - MEG.z); }
         if (MEG.t > 14) megSt('stalk');
         break;
       case 'bite': {   // it erupts beside the hull, jaws wide, and bites
-        const ax = (MEG.x - sx) / Math.max(d, 1), az = (MEG.z - sz) / Math.max(d, 1), reach = (tg ? tg.r : 2) + 15;
+        const ax = (MEG.x - sx) / Math.max(d, 1), az = (MEG.z - sz) / Math.max(d, 1), reach = (tg ? tg.r : 2) + 22;
         MEG.x += (sx + ax * reach - MEG.x) * Math.min(1, dt * 3); MEG.z += (sz + az * reach - MEG.z) * Math.min(1, dt * 3);
-        wantY = -2.5; wantPitch = -0.55; open = MEG.t < 0.75 ? Math.min(1, MEG.t / 0.5) : Math.max(0, 0.15 - (MEG.t - 0.75)); swim = 0.4; turn = 5;
+        wantY = -4; wantPitch = -0.55; open = MEG.t < 0.75 ? Math.min(1, MEG.t / 0.5) : Math.max(0, 0.15 - (MEG.t - 0.75)); swim = 0.4; turn = 5;
         if (MEG.t < 0.1) { for (let k = 0; k < 14; k++) wSplash(MEG.x + (Math.random() - 0.5) * 20, 1, MEG.z + (Math.random() - 0.5) * 20, true); SFX.splash({ x: MEG.x, z: MEG.z }, true); }
         if (MEG.t > 0.75 && !MEG.hitDone && tg) { MEG.hitDone = true; SFX.crash({ x: sx, z: sz }); SEACTL.shake = Math.max(SEACTL.shake, 1);
           if (tg.ship) { damageShip(ship, Math.max(14, ship.maxHp * 0.09)); ship.krJolt = 2; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.18; if (onShip && Math.random() < 0.5) hurtPlayer(10);
@@ -14125,7 +14141,7 @@ window.__pgBoot = () => {
     const camD = Math.hypot(MEG.x - camera.position.x, MEG.z - camera.position.z);
     if (spd > 20 && MEG.y > -9 && camD < 2500 && Math.random() < 0.5) { const f = megPt(1, 4); puff(f.x + (Math.random() - 0.5) * 3, 0.6, f.z + (Math.random() - 0.5) * 3, { color: 0xffffff, size: 2.2, life: 1.3, grow: 1.6, vy: 1, op: 0.7 }); }
     G.visible = !inInterior && !DUN.on && camD < 7000;
-    if (camD < 2200 && MEG.y > -16 && MEG.st !== 'dying' && !inInterior) { tmp2.set(MEG.x, MEG.y + 22, MEG.z).project(camera);
+    if (camD < 2200 && MEG.y > -16 && MEG.st !== 'dying' && !inInterior) { tmp2.set(MEG.x, MEG.y + 30, MEG.z).project(camera);
       if (tmp2.z < 1) { MEG.tag.style.display = 'block'; MEG.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; MEG.bar.style.width = Math.max(0, MEG.hp / MEG.max * 100) + '%'; } else MEG.tag.style.display = 'none'; }
     else MEG.tag.style.display = 'none';
   }
