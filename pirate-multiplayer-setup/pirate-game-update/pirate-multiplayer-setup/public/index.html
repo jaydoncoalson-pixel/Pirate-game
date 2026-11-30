@@ -3442,7 +3442,17 @@ window.__pgBoot = () => {
     if (Math.random() < 0.35) MKP.next = [['laugh', 1.0, 'HOO HOO HA HA'], ['beckon', 0.9, '*beckons* come on then'], ['scratch', 1.0, '*scratches his armpit*'], ['wiggle', 1.0, '*wiggles*']][Math.floor(Math.random() * 4)];
   }
   function monkePose(ch, dt) {   // laid over the normal animation, after it's posed the skeleton
-    MKP.cd = Math.max(0, MKP.cd - dt); ch.body.position.x = 0; ch.body.position.z = 0; ch.head.rotation.z = 0; if (!MKP.act) return;
+    MKP.cd = Math.max(0, MKP.cd - dt); ch.body.position.x = 0; ch.body.position.z = 0; ch.head.rotation.z = 0;
+    MKC.cd = Math.max(0, MKC.cd - dt); if (MKC.ready > 0) { MKC.ready -= dt; if (MKC.ready <= 0) { MKC.ready = 0; MKC.cd = Math.max(MKC.cd, 1); } }
+    if (STATE.sword !== 'twig') MKC.ready = 0;
+    if (ch.mkc) { monkeCounterPose(ch, dt); return; }
+    if (MKC.ready > 0 && !MKP.act) {   // the counter stance: low, twig up, daring them
+      const k = Math.min(1, (MKC.WIN - MKC.ready) / 0.12) * Math.min(1, MKC.ready / 0.15);
+      ch.body.position.y -= 0.1 * k; ch.legs.forEach(l => { l.rotation.x -= 0.45 * k; }); ch.knees.forEach(q => { q.rotation.x += 0.8 * k; });
+      const A_ = ch.arms; A_[1].rotation.x += (-2.0 - A_[1].rotation.x) * k; A_[1].rotation.z += (0.6 - A_[1].rotation.z) * k; A_[0].rotation.x += (-1.1 - A_[0].rotation.x) * k; ch.upper.rotation.x += 0.2 * k;
+      return;
+    }
+    if (!MKP.act) return;
     MKP.t += dt; const u = Math.min(1, MKP.t / MKP.dur), uS = u * u * (3 - 2 * u), e = Math.sin(u * Math.PI), A = ch.arms, F = ch.forearms;
     const objs = [ch.body, ch.upper, ch.head, A[0], A[1], F[0], F[1]], s0 = poseSnap(objs);
     switch (MKP.act) {
@@ -3467,6 +3477,61 @@ window.__pgBoot = () => {
     }
     if (MKP.act !== 'flip') poseBlend(objs, s0, easeEnv(u, MKP.dur, /^parry|^bonk/.test(MKP.act) ? 0.05 : 0.2));
     if (u >= 1) { MKP.act = null; if (MKP.next) { const T = MKP.next; MKP.next = null; MKP.act = T[0]; MKP.t = 0; MKP.dur = T[1]; try { dmgNum({ x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, T[2], 'heavy'); } catch (e) {} } }
+  }
+  // ---- Monke's counter (R with the Twig): for a moment after, any blow that lands sends him flipping over it,
+  //      smacking the attacker in the face mid-flip, onto the attacker's head, and back again ----
+  const MKC = { ready: 0, cd: 0, WIN: 1.6, CD: 2.5 }, MKC_A = 0.72, MKC_B = 0.9, MKC_C = 0.72;   // flip over, sit on the head, flip back
+  const _mkV = new THREE.Vector3(), _mkS = new THREE.Vector3(), _mkQ = new THREE.Quaternion(), _mkE = new THREE.Euler();
+  const MKC_TAUNTS = ['*sits on yer head*', 'HELLO DOWN THERE', '*drums on yer skull*', 'NICE HAT', '*picks a flea off ye*', 'OOK OOK'];
+  function monkeHeadOf(ch, fb) {   // a live point on top of a character's head
+    return () => { try { if (ch && ch.head && ch.root.parent) { ch.head.getWorldPosition(_mkV); return new THREE.Vector3(_mkV.x, _mkV.y + 0.34, _mkV.z); } } catch (e) {} return fb.clone(); };
+  }
+  function monkeCounterArm() {
+    if (STATE.sword !== 'twig' || !player || !player.monke || player.mkc || MKC.ready > 0) return;
+    if (MKC.cd > 0) { toast(`Monke's catchin' his breath... (${Math.ceil(MKC.cd)}s)`); return; }
+    MKC.ready = MKC.WIN; MKP.act = null; MKP.next = null;
+    try { dmgNum({ x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, 'COME ON THEN', 'heavy'); } catch (e) {}
+  }
+  addEventListener('keydown', e => { if (e.repeat || uiOpen || talk) return; if (e.key.toLowerCase() === 'r' && STATE.sword === 'twig') monkeCounterArm(); });
+  function monkeCounter() {   // hit while ready: find who did it and go for their head
+    let foe = null, fd = 16;
+    try { for (const t of pistolTargets()) { const d = Math.hypot(t.pos.x - P.pos.x, t.pos.z - P.pos.z); if (d < fd) { fd = d; foe = t; } } } catch (e) {}
+    if (!foe) return false;
+    MKC.ready = 0; MKC.cd = MKC.CD; MKP.act = null; MKP.next = null;
+    const och = foe.k === 'b' || foe.k === 'f' ? foe.o.ch : foe.k === 'p' ? (MP.peers.get(foe.peer) || {}).ch : null;
+    const fb = new THREE.Vector3(foe.pos.x, foe.pos.y + (foe.k === 'm' ? 3 : 2), foe.pos.z), head = och ? monkeHeadOf(och, fb) : () => fb.clone();
+    player.mkc = { t: 0, head, hit() { try { pistolHit(foe, 140, Math.sin(P.facing), Math.cos(P.facing), true, ' SMACK'); SFX.clang(foe.pos); } catch (e) {} } };
+    try { dmgNum({ x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, 'COUNTER', 'crit'); SFX.parry(P.pos); } catch (e) {}
+    const h = head(); if (window.__mpMkc) window.__mpMkc({ tp: foe.k === 'p' ? foe.peer : null, x: Math.round(h.x * 10) / 10, y: Math.round(h.y * 10) / 10, z: Math.round(h.z * 10) / 10 });
+    return true;
+  }
+  function monkeCounterPose(ch, dt) {   // played on whichever Monke is countering (ours, or another captain's)
+    const C = ch.mkc; C.t += dt; const T = C.t, root = ch.root, A = ch.arms, F = ch.forearms;
+    if (T >= MKC_A + MKC_B + MKC_C || !root.parent) { ch.mkc = null; return; }
+    root.getWorldPosition(_mkS); const S = _mkS.clone(), H = C.head();
+    const dx = H.x - S.x, dz = H.z - S.z; if (dx * dx + dz * dz > 0.04 || C.phi === undefined) C.phi = Math.atan2(dx, dz);
+    root.parent.getWorldQuaternion(_mkQ); _mkE.setFromQuaternion(_mkQ, 'YXZ'); root.rotation.y = C.phi - _mkE.y; root.updateMatrixWorld(true);   // face the one he's countering
+    const sm = u => u * u * (3 - 2 * u), arc = (u, h) => 4 * u * (1 - u) * h;
+    let W, th = 0, tuck = 0;
+    if (T < MKC_A) {   // over the attack and onto their head: a forward flip, the twig cracking across their face on the way over
+      const u = T / MKC_A, e = sm(u); W = S.clone().lerp(H, e); W.y += arc(u, 1.4 + Math.max(0, S.y - H.y) * 0.5); th = Math.PI * 2 * e; tuck = Math.sin(u * Math.PI);
+      const sw = sstep(0.16, 0.3, u) * (1 - sstep(0.5, 0.8, u)); A[1].rotation.x = -2.8 * (1 - sw) + 0.6 * sw - 0.4; A[1].rotation.z = 0.5 + 0.6 * sw; F[1].rotation.x = -0.4 * (1 - sw); A[0].rotation.z = -1.3;
+      if (!C.hitDone && u >= 0.3) { C.hitDone = true; if (C.hit) C.hit(); try { const fp = H.clone(); fp.y -= 0.35; for (let i = 0; i < 8; i++) puff(fp.x, fp.y, fp.z, { color: 0xfff0a0, size: 0.16, life: 0.3, grow: 0.3, vx: (Math.random() - 0.5) * 6, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 6, op: 1 }); dmgNum(fp, 'SMACK', 'crit'); if (!C.hit) SFX.clang(fp); } catch (e) {} }
+    } else if (T < MKC_A + MKC_B) {   // perched on their head, very pleased with himself
+      const v = T - MKC_A; W = H.clone(); W.y += Math.abs(Math.sin(v * 9)) * 0.05;
+      if (!C.said) { C.said = true; try { dmgNum(H.clone().setY(H.y + 1.3), MKC_TAUNTS[Math.floor(Math.random() * MKC_TAUNTS.length)], 'heavy'); } catch (e) {} }
+      ch.legs.forEach(l => { l.rotation.x = -0.7; }); ch.knees.forEach(k => { k.rotation.x = 1.2; });
+      A[1].rotation.x = -2.3 + 1.1 * Math.abs(Math.sin(v * 13)); A[1].rotation.z = 0.25; F[1].rotation.x = -0.6;   // bonk bonk bonk on their skull
+      A[0].rotation.x = -0.3; A[0].rotation.z = -1.5 + Math.sin(v * 9) * 0.3; ch.head.rotation.x = 0.35; ch.head.rotation.z = Math.sin(v * 7) * 0.2;
+      W.y -= 0.22 * ch.body.scale.y;   // (squatting)
+    } else {   // and a backflip off, back to where he started
+      const u = (T - MKC_A - MKC_B) / MKC_C, e = sm(u); W = H.clone().lerp(S, e); W.y += arc(u, 1.3 + Math.max(0, H.y - S.y) * 0.3); th = -Math.PI * 2 * e; tuck = Math.sin(u * Math.PI);
+      A[0].rotation.z = -1.4; A[1].rotation.z = 1.4;
+      if (u > 0.9 && !C.landed) { C.landed = true; try { SFX.step && SFX.step(false); } catch (e) {} }
+    }
+    if (tuck > 0) { ch.legs.forEach(l => { l.rotation.x = -1.1 * tuck; }); ch.knees.forEach(k => { k.rotation.x = 1.5 * tuck; }); }
+    const L = root.worldToLocal(W), c = 0.94 * ch.body.scale.y;   // spin round his middle, not his feet
+    ch.body.rotation.x += th; ch.body.position.set(L.x, L.y + c * (1 - Math.cos(th)), L.z - c * Math.sin(th));
   }
   function makeCharacter(o) {
     const root = new THREE.Group(), body = new THREE.Group(), upper = new THREE.Group(), HIP = 0.95;
@@ -3901,7 +3966,7 @@ window.__pgBoot = () => {
       body.rotation.y = c.yaw;
       if (ch.props.blade) { ch.props.blade.rotation.x = c.wrX; ch.props.blade.rotation.y = c.wrY; }   // the wrist: cocked back on the wind-up, snapping through on the strike
     };
-    if (o.monke) { monkeBody(root, body, upper, legs, knees, arms, forearms, head, new Set([blob])); ch.monke = true; const up = ch.update; ch.update = (...a) => { up(...a); if (ch === player) monkePose(ch, a[0] || 0); }; }
+    if (o.monke) { monkeBody(root, body, upper, legs, knees, arms, forearms, head, new Set([blob])); ch.monke = true; const up = ch.update; ch.update = (...a) => { up(...a); if (ch === player) monkePose(ch, a[0] || 0); else if (ch.mkc) monkeCounterPose(ch, a[0] || 0); }; }
     root.userData.rig = true; bakeRig(root, new Set([blob]));   // dozens of little meshes per pirate become a handful: far fewer draw calls with a crowd about
     return ch;
   }
@@ -8301,7 +8366,7 @@ window.__pgBoot = () => {
     tidecaller: { name: 'Tidecaller', desc: "The mermaid's blade, forged in the deep: the strongest blade a captain can earn. Passives: every hit throws an undertow that strikes foes around yer target and mends ye, yer ship sails 20% faster and her hull mends itself, swim 60% faster and heal while swimming, +30% damage at night. R: Tidal Wave smashes ships, serpents and the Kraken ahead of ye. G: Whirlpool drags ships in and grinds them. T: Riptide carries ye forward on a rush of water, cutting down everything in the way.", dmg: 100, cool: 0.36, reach: 3.9, arc: -0.1, cost: {}, gold: 0, legendary: true, look: { style: 'tidecaller', blade: 0x5fe0e8, guard: 0xe8d9a8, len: 1.25, curve: 0.2, width: 0.12, glow: true, glowColor: 0x7ff0ff, basket: true } },
     cursed: { name: 'The Cursed Blade', desc: "A blade of black steel that drinks the light, whispering in a voice only its bearer hears. Passives: every hit drains life to heal ye (12% of the damage), +25% damage against ships' crews and Blackwater soldiers. Claiming it raises the Revenant, a black ship with torn sails, faster than any afloat.", dmg: 105, cool: 0.37, reach: 4.4, arc: 0, cost: {}, gold: 0, legendary: true, claim: 'Only a chosen few can claim it, from a black altar in the uncharted waters, due north past the edge of the chart.', look: { style: 'cursed', blade: 0x060608, guard: 0x0b0a0c, len: 1.8, curve: 0.18, width: 0.2, glow: false } },
     ghost: { name: "Hollowell's Ghost Blade", desc: "A drowned captain's blade, come back from the deep. Passives: every hit drains life to heal ye, +40% damage at night, and 1 blow in 4 passes straight through ye. R: Wail of the Dead: a shriek from beyond the grave that tears at every foe around ye (30s).", dmg: 62, cool: 0.4, reach: 3.4, arc: 0.05, cost: {}, gold: 0, legendary: true, claim: "Only one who lays a restless captain to rest may wield it. Ask Mother Morrow, the gravedigger in Gull Town.", look: { style: 'ghost', blade: 0x9fffd0, guard: 0xd9d2bf, len: 1.25, curve: 0.1, width: 0.11, glow: true, glowColor: 0x9fffd0 } },
-    twig: { name: 'The Twig', desc: "Monke's twig. Whoever wields it BECOMES Monke: small, furry, and impossible to hit. Every blow aimed at ye is parried, dodged, caught or flipped over, and Monke never lets it go unmocked. (Admin only.)", dmg: 70, cool: 0.34, reach: 2.8, arc: 0.1, cost: {}, gold: 0, admin: true, legendary: true, claim: 'Admin only.', look: { style: 'rusty', blade: 0x7a5530, guard: 0x7a5530, len: 0.9, curve: 0.05, width: 0.05 } },
+    twig: { name: 'The Twig', desc: "Monke's twig. Whoever wields it BECOMES Monke: small, furry, and impossible to hit. Every blow aimed at ye is parried, dodged, caught or flipped over, and Monke never lets it go unmocked. R: Counter: for a moment, anyone who hits ye gets flipped over, smacked in the face mid-flip, and sat on. (Admin only.)", dmg: 70, cool: 0.34, reach: 2.8, arc: 0.1, cost: {}, gold: 0, admin: true, legendary: true, claim: 'Admin only.', look: { style: 'rusty', blade: 0x7a5530, guard: 0x7a5530, len: 0.9, curve: 0.05, width: 0.05 } },
     seasword: { name: 'Sword of the Sea', desc: 'An admin blade drawn from the deepest trench. Whoever carries it can run across the open sea as if it were solid ground. A great blade, half again the size of any other; every swing hurls a crescent of sea water that cuts down whatever stands in its path. It gives ye command of the sea itself. Passives: yer ship sails 60% faster, yer cannons hit twice as hard, yer hull mends itself quickly, and ye swim like a fish and heal in the water. SEA CONTROL: Z Tsunami, G Maelstrom, T Tempest (lightning strikes yer foes), H Sea Wall (swallows enemy shot). R calls the kraken; B at the wheel dives beneath the waves. TRANSFORMATION: V the Elder Kraken (for as long as ye like, ye become a colossal scarred grey kraken, as vast as the Elder Serpent, scarred by a thousand fights, that walks the land, swims and dives: its own attacks Z Crushing Grab, R Tentacle Storm, G Ink Cloud, T Maelstrom Spin, B Dive and Breach; 5x damage, every strike smashes all round ye and out to sea, throws five huge crescents, tentacles burst out of the ground under every foe near and lightning hammers ships).', dmg: 360, cool: 0.22, reach: 7.5, arc: -0.75, cost: {}, gold: 0, admin: true, look: { type: 'sea', blade: 0x1f8fc0, guard: 0xff7a8a, len: 1.45, curve: 0.22, width: 0.16, glow: true, glowColor: 0x3ad0ff } },
     admiral: { name: "The Admiral's Cutlass", desc: 'Black steel chased with gold, taken from the hand of the Blackwater Admiral himself. Heavy, wide-sweeping and brutally quick.', dmg: 70, cool: 0.42, reach: 3.4, arc: -0.1, cost: {}, gold: 0, legendary: true, claim: 'Board the Blackwater Admiral\'s flagship and best him in a duel to take it.', look: { style: 'admiral', blade: 0x2b2d33, guard: 0xd4af37, len: 1.2, curve: 0.3, width: 0.13, basket: true } },
   };
@@ -11345,7 +11410,7 @@ window.__pgBoot = () => {
   }
   function hurtPlayer(n) {
     if (window.__god || PLAYER.hp <= 0 || STOM.on || STOM.done || MERM.held) return;
-    if (STATE.sword === 'twig' && player && player.monke) { monkeDefend(n); return; }   // Monke can't be hit
+    if (STATE.sword === 'twig' && player && player.monke) { if (player.mkc) return; if (MKC.ready > 0 && monkeCounter()) return; monkeDefend(n); return; }   // Monke can't be hit
     if (RIDE.on && ELD.on && !ELD.leaving && ELD.hp > 0) { elderHurt(n * 3); return; }   // riding: yer serpent takes the blow for ye (until he falls and ye're thrown off)
     if (STATE.sword === 'ghost' && Math.random() < 0.25) { puff(P.pos.x, P.pos.y + 1.2, P.pos.z, { color: 0x9fffd0, size: 1.6, life: 0.6, grow: 1.6, op: 0.6 }); return; }   // the blow passes through like mist
     if (STATE.sword === 'seasword' && (SEAF.intro > 0 || SEAF.on && (KA.dv > 0.5 || KA.inkT > 0))) return;   // (dived, or hidden in its ink: nothing can find it)   // nothing touches ye inside the rising column
@@ -17905,6 +17970,10 @@ window.__pgBoot = () => {
       MP.room.on('pvp', m => { const d = m.data; if (m.isMe || !d || d.to !== MP.me || !(d.dmg > 0)) return; try { ELD.threats.set(m.peer, clock.elapsedTime); hurtPlayer(Math.min(d.g ? 70 : 40, d.dmg)); toast((MP.peers.get(m.peer)?.name || 'A pirate') + (d.g ? ' shot ye!' : ' struck ye!')); } catch (e) {} });
       // pistols vs players: other captains are targets too (their game applies the hit, capped at 70 for a gunshot)
       window.__mpGunTargets = () => online() ? [...MP.peers.values()].filter(q => q.pos && q.tgt).map(q => ({ peer: q.peer, pos: q.pos, k: 'p' })) : [];
+      window.__mpMkc = d => { if (online()) MP.room.emit('mkc', d).catch(() => {}); };
+      MP.room.on('mkc', m => { if (m.isMe || !m.data) return; const p = MP.peers.get(m.peer), d = m.data; if (!p || !p.ch || !p.ch.monke) return;
+        const fx = new THREE.Vector3(+d.x || 0, +d.y || 0, +d.z || 0), tp = d.tp && d.tp === MP.me ? player : d.tp && MP.peers.get(d.tp) ? MP.peers.get(d.tp).ch : null;
+        p.ch.mkc = { t: 0, head: tp ? monkeHeadOf(tp, fx) : () => fx.clone() }; });
       window.__mpGunHit = (peer, dmg) => { MP.room.emit('pvp', { to: peer, dmg: Math.max(1, Math.round(dmg)), g: 1 }).catch(() => {}); };
       // Kraken strikes are applied by the ship owner, so hull damage is authoritative.
       // Sword of the Sea vs players: the target's own game runs its kraken on their ship (full attack, they can fight back);
