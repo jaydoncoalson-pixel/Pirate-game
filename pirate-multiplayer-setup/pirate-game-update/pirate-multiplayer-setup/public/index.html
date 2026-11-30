@@ -12172,53 +12172,115 @@ window.__pgBoot = () => {
   const DUN = { on: false, scene: null, O: new THREE.Vector3(20000, 0, 20000), rects: [], cols: [], chests: [], beast: null, savedDist: 13, found: false, lungeT: 0, gateZ: -150, penZ: -262 };
   // the Blackwater Beast's body: built once for its pen under Skull Isle, and again for when it's loose at sea
   function makeBWCrab() {
-    const iron = lam(0x26262a);
-    const shell = new THREE.MeshPhongMaterial({ color: 0x3a1210, specular: 0x553333, shininess: 40 }), shellD = new THREE.MeshPhongMaterial({ color: 0x1c0a09, specular: 0x332222, shininess: 30 });
-    const under = lam(0x6a4a3a), barn = lam(0x8a8478), spikeM = lam(0x120808), clawTip = lam(0x0d0606);
+    // The Blackwater Beast: an armoured monster crab, rough near-black crimson plate crusted with barnacles and trailing kelp,
+    // a serrated rim of spines and two horns over its eyes, three-jointed spiny legs, and a pair of mismatched claws (a
+    // great crusher and a slimmer cutter) with curved, toothed fingers. (The parts the game animates keep their old names:
+    // legs[].g, claws[].arm/hand/fing, stalks, mouth, eyes, eyeLight, body.)
+    let rs = 91; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+    const LINEAR_VC = renderer && renderer.outputEncoding === THREE.sRGBEncoding;   // vertex colours are linear when the output is sRGB
+    const noise = (x, y, z) => Math.sin(x * 1.7 + z * 0.9) * Math.sin(z * 2.3 - y * 1.1) * 0.5 + Math.sin(x * 4.1 - z * 3.7 + y * 2.3) * 0.25;
+    const C0 = new THREE.Color(0x0a0303), C1 = new THREE.Color(0x260908), C2 = new THREE.Color(0x441410), PALE = new THREE.Color(0x6a5242), tc = new THREE.Color();
+    // rough armour plate: near-black in the creases, crimson on the swells, a little lighter where it's worn
+    const plate = (geo, rough = 0.06, pale = false) => { const q = geo.attributes.position, c = new Float32Array(q.count * 3), n = new THREE.Vector3();
+      for (let k = 0; k < q.count; k++) { n.set(q.getX(k), q.getY(k), q.getZ(k)); const nz = noise(n.x * 3, n.y * 3, n.z * 3); n.multiplyScalar(1 + rough * nz); q.setXYZ(k, n.x, n.y, n.z);
+        const v = Math.max(0, Math.min(1, 0.5 + nz * 0.9)); if (pale) tc.copy(PALE).lerp(C1, 0.25 - nz * 0.25); else if (v < 0.5) tc.copy(C0).lerp(C1, v * 2); else tc.copy(C1).lerp(C2, (v - 0.5) * 1.4);
+        if (LINEAR_VC) tc.convertSRGBToLinear(); c[k * 3] = tc.r; c[k * 3 + 1] = tc.g; c[k * 3 + 2] = tc.b; }
+      geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); geo.computeVertexNormals(); return geo; };
+    const shell = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 14, specular: 0x2a1410 }), shellD = new THREE.MeshPhongMaterial({ color: 0x2a0c0a, shininess: 10, specular: 0x1a0c0a });
+    const under = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, specular: 0x221a14 }), iron = lam(0x26262a), barn = lam(0x9a968a), barnD = lam(0x5a5a52), kelp = new THREE.MeshLambertMaterial({ color: 0x1e3a1a, side: THREE.DoubleSide });
+    const spikeM = new THREE.MeshPhongMaterial({ color: 0x140606, shininess: 30, specular: 0x331a14 }), tipM = new THREE.MeshPhongMaterial({ color: 0x0a0404, shininess: 40, specular: 0x442a22 }), toothM = lam(0xd8c8a8), bristle = lam(0x6a5040);
     const eyeM = new THREE.MeshBasicMaterial({ color: 0xff2a10 });
-    const B = new THREE.Group();
-    const seg = (par, a, b, r0, r1, m) => { const d = new THREE.Vector3().subVectors(b, a), len = d.length(); const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 8), m); c.position.copy(a).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); par.add(c); return c; };
+    const B = new THREE.Group(), V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const seg = (par, a, b, r0, r1, m, sides = 10) => { const d = new THREE.Vector3().subVectors(b, a), len = d.length(); const g = new THREE.CylinderGeometry(r1, r0, len, sides, 3); const c = new THREE.Mesh(m === shell ? plate(g, 0.05) : g, m); c.position.copy(a).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); par.add(c); return c; };
+    const knob = (par, p, r, m = shell) => { const k = new THREE.Mesh(plate(new THREE.SphereGeometry(r, 12, 8), 0.08), m === shell ? shell : m); k.position.copy(p); par.add(k); return k; };
+    const spine = (par, p, dir, len, r, m = spikeM) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, len, 6), m); c.position.copy(p).addScaledVector(dir.clone().normalize(), len / 2); c.quaternion.setFromUnitVectors(V(0, 1, 0), dir.clone().normalize()); par.add(c); return c; };
+    // a curved, tapering finger or horn: a chain of short segments along a bend
+    const curve = (par, a, ctrl, b, r0, r1, m, n = 6) => { const Q = new THREE.QuadraticBezierCurve3(a, ctrl, b), pts = Q.getPoints(n); for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n; seg(par, pts[i], pts[i + 1], r0 + (r1 - r0) * t0, r0 + (r1 - r0) * t1, i === n - 1 ? tipM : m, 8); if (i) knob(par, pts[i], (r0 + (r1 - r0) * t0) * 1.02, m); } return pts; };
     const body = new THREE.Group(); body.position.y = 7.5; B.add(body);
-    const cara = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), shell); cara.scale.set(9.5, 3.4, 7); body.add(cara);
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), under); belly.scale.set(8.8, 2.2, 6.4); belly.position.y = -0.3; body.add(belly);
-    const ridge = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), shellD); ridge.scale.set(5, 1.6, 4.2); ridge.position.set(0, 2.4, -0.5); body.add(ridge);
-    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; const sp = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.8, 5), spikeM); sp.position.set(Math.cos(a) * 9, 0.4, Math.sin(a) * 6.6); sp.rotation.set(Math.sin(a) * 1.1, 0, -Math.cos(a) * 1.1); body.add(sp); }
-    for (let k = 0; k < 9; k++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.2, 5), spikeM); const x = (k % 3 - 1) * 3, z = (Math.floor(k / 3) - 1) * 2.6; sp.position.set(x, 3.2 - Math.abs(x) * 0.15, z); sp.rotation.set(z * 0.08, 0, -x * 0.1); body.add(sp); }
-    for (let k = 0; k < 26; k++) { const a = Math.random() * 6.28, r = 0.3 + Math.random() * 0.6; const bn = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 0.4, 6), barn); const nx = Math.cos(a) * r, nz = Math.sin(a) * r; bn.position.set(nx * 9.3, Math.sqrt(Math.max(0, 1 - r * r)) * 3.3, nz * 6.8); bn.lookAt(bn.position.clone().multiply(new THREE.Vector3(2, 4, 2))); bn.rotateX(Math.PI / 2); body.add(bn); }
-    // the face: mouthparts that work constantly, and eyes on stalks
-    const mouth = []; for (let k = 0; k < 4; k++) { const mp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.6, 0.3), under); mp.position.set(-1.05 + k * 0.7, -0.9, 6.8); body.add(mp); mouth.push(mp); }
-    const eyes = [], stalks = []; [-1, 1].forEach(sd => { const st = new THREE.Group(); st.position.set(sd * 2, 1.8, 5.6); body.add(st); stalks.push(st);
-      seg(st, new THREE.Vector3(0, 0, 0), new THREE.Vector3(sd * 0.4, 2.6, 0.4), 0.35, 0.25, shellD);
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), eyeM); e.position.set(sd * 0.4, 2.9, 0.4); st.add(e);
+    // the carapace: broad, flattened, wider at the front, with a raised spine down the middle and swollen gill chambers
+    { const g = new THREE.SphereGeometry(1, 56, 28), q = g.attributes.position;
+      for (let k = 0; k < q.count; k++) { let x = q.getX(k), y = q.getY(k), z = q.getZ(k); const front = Math.max(0, z);
+        x *= 9.6 * (1 + 0.12 * front - 0.1 * Math.max(0, -z)); z *= 7.4; y *= y > 0 ? 3.4 * (1 - 0.25 * front * front) : 2.1;
+        if (y > 0) y += 0.6 * Math.exp(-x * x / 3) * (1 - Math.abs(q.getZ(k)) * 0.5) + 0.45 * Math.exp(-((Math.abs(x) - 5) ** 2) / 4);   // the central ridge and the gill swells
+        q.setXYZ(k, x, y, z); }
+      const m = new THREE.Mesh(plate(g, 0.035), shell); body.add(m);
+      const rim = new THREE.Mesh(plate(new THREE.TorusGeometry(1, 0.06, 6, 60), 0.2), shell); rim.scale.set(9.7, 7.5, 6); rim.rotation.x = Math.PI / 2; rim.position.y = 0.05; body.add(rim); }   // the hard lip round the edge
+    // grooves pressed into the shell: down the middle, and curving round the heart region
+    { const gm = new THREE.MeshBasicMaterial({ color: 0x0c0403 });
+      const groove = pts => { for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; const c = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, a.distanceTo(b) + 0.1), gm); c.position.copy(a).add(b).multiplyScalar(0.5); c.lookAt(b); body.add(c); } };
+      const onTop = (x, z) => { const nx = x / 9.6, nz = z / 7.4; return Math.sqrt(Math.max(0, 1 - nx * nx - nz * nz)) * 3.4 * (1 - 0.25 * Math.max(0, nz) ** 2) + 0.6 * Math.exp(-x * x / 3) + 0.45 * Math.exp(-((Math.abs(x) - 5) ** 2) / 4) + 0.04; };
+      for (const sd of [-1, 1]) { const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10, x = sd * (1.6 + Math.sin(t * Math.PI) * 1.8), z = 3.5 - t * 6; pts.push(V(x, onTop(x, z), z)); } groove(pts); }
+      { const pts = []; for (let i = 0; i <= 6; i++) { const z = 5.5 - i * 0.6; pts.push(V(0, onTop(0, z) + 0.05, z)); } groove(pts); } }
+    // the rim: a serrated row of spines, biggest at the front corners, curving outward; and two horns over the eyes
+    for (let k = 0; k < 30; k++) { const a = (k / 30) * Math.PI * 2, x = Math.cos(a) * 9.6, z = Math.sin(a) * 7.4 * 1.0, fr = Math.max(0, Math.sin(a)), side = Math.abs(Math.cos(a));
+      const len = 1.0 + 2.2 * fr * side + 0.6 * rnd(); spine(body, V(x * 1.0, 0.2, z), V(Math.cos(a), 0.35 + 0.2 * rnd(), Math.sin(a) * 0.8), len, 0.32 + 0.25 * fr * side); }
+    for (const sd of [-1, 1]) { curve(body, V(sd * 1.2, 1.4, 6.6), V(sd * 1.8, 2.8, 9.4), V(sd * 1.1, 4.6, 11.2), 0.65, 0.08, shell, 5);   // the horns
+      spine(body, V(sd * 3.2, 1.0, 6.6), V(sd * 0.3, 0.4, 1), 1.6, 0.28); }
+    // tubercles: hard knobs scattered over the top
+    for (let k = 0; k < 70; k++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 0.85, nx = Math.cos(a) * r, nz = Math.sin(a) * r, x = nx * 9.6, z = nz * 7.4;
+      const y = Math.sqrt(Math.max(0, 1 - r * r)) * 3.4 * (1 - 0.25 * Math.max(0, nz) ** 2) + 0.6 * Math.exp(-x * x / 3) + 0.45 * Math.exp(-((Math.abs(x) - 5) ** 2) / 4);
+      const t = new THREE.Mesh(new THREE.SphereGeometry(0.2 + rnd() * 0.25, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2), rnd() < 0.5 ? spikeM : shellD); t.position.set(x, y - 0.05, z); t.scale.y = 1.4; body.add(t); }
+    // barnacle crusts in clusters, and kelp trailing from the back edge
+    for (let c = 0; c < 6; c++) { const a = rnd() * 6.28, r = 0.35 + rnd() * 0.45, cx = Math.cos(a) * r * 9.6, cz = Math.sin(a) * r * 7.4 - 1.5;
+      for (let k = 0; k < 9; k++) { const x = cx + (rnd() - 0.5) * 2.2, z = cz + (rnd() - 0.5) * 1.8, nx = x / 9.6, nz = z / 7.4, y = Math.sqrt(Math.max(0, 1 - nx * nx - nz * nz)) * 3.4 + 0.3 * Math.exp(-((Math.abs(x) - 5) ** 2) / 4);
+        const h = 0.3 + rnd() * 0.4, bn = new THREE.Mesh(new THREE.CylinderGeometry(0.12 + rnd() * 0.1, 0.3 + rnd() * 0.15, h, 7, 1, true), rnd() < 0.7 ? barn : barnD); bn.position.set(x, y + h * 0.3, z); bn.rotation.set((rnd() - 0.5) * 0.5, 0, (rnd() - 0.5) * 0.5); body.add(bn); } }
+    for (let k = 0; k < 9; k++) { const a = Math.PI * (1.15 + k * 0.08), x = Math.cos(a) * 9.4, z = Math.sin(a) * 7.2, L = 2.5 + rnd() * 3.5;
+      const g = new THREE.PlaneGeometry(0.5, L, 1, 6); g.translate(0, -L / 2, 0); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setZ(i, Math.sin(y * 1.3) * 0.3); q.setX(i, q.getX(i) * (1 + y / L * 0.6)); }
+      const kp = new THREE.Mesh(g, kelp); kp.position.set(x, 0.1, z); kp.rotation.set(-0.5, -a + Math.PI / 2, 0); body.add(kp); }
+    // the underside: a pale plate, and the tail folded flat beneath in overlapping segments
+    { const g = new THREE.SphereGeometry(1, 40, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); g.scale(9.0, 2.0, 6.8); const m = new THREE.Mesh(plate(g, 0.03, true), under); m.position.y = -0.15; body.add(m);
+      for (let k = 0; k < 5; k++) { const ab = new THREE.Mesh(plate(new THREE.SphereGeometry(1, 16, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0.04, true), under); ab.scale.set(2.6 - k * 0.3, 0.6, 1.1); ab.position.set(0, -1.9 + k * 0.05, -3.8 + k * 1.4); ab.rotation.x = Math.PI; body.add(ab); } }
+    // the face: layered mouthparts with a fringe of bristles (these work constantly), mandibles, and eyes on thick stalks
+    const mouth = []; for (let k = 0; k < 4; k++) { const sd = k < 2 ? -1 : 1, inner = k === 1 || k === 2, mp = new THREE.Group(); mp.position.set(sd * (inner ? 0.55 : 1.5), -0.6, 6.7 - (inner ? 0.25 : 0)); body.add(mp); mouth.push(mp);
+      const pl = new THREE.Mesh(plate(new THREE.BoxGeometry(0.8, 1.4, 0.25, 2, 4, 1), 0.05), shell); pl.position.set(0, -0.6, -0.2); pl.rotation.set(-0.45, 0, sd * 0.15); mp.add(pl);
+      for (let i = 0; i < 6; i++) { const br = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.7, 4), bristle); br.position.set(-0.32 + i * 0.13, -1.3, -0.65); br.rotation.x = -0.2; mp.add(br); } }
+    for (const sd of [-1, 1]) curve(body, V(sd * 0.9, -0.4, 6.3), V(sd * 0.6, -1.5, 7.4), V(sd * 0.15, -1.2, 7.3), 0.42, 0.12, shellD, 3);   // mandibles
+    const eyes = [], stalks = []; [-1, 1].forEach(sd => { const st = new THREE.Group(); st.position.set(sd * 2.2, 1.5, 6.0); body.add(st); stalks.push(st);
+      seg(st, V(0, 0, 0), V(sd * 0.3, 1.4, 0.3), 0.55, 0.42, shell); knob(st, V(sd * 0.3, 1.4, 0.3), 0.45); seg(st, V(sd * 0.3, 1.4, 0.3), V(sd * 0.45, 2.6, 0.45), 0.42, 0.36, shell);
+      const sock = new THREE.Mesh(plate(new THREE.SphereGeometry(0.7, 12, 8), 0.06), shell); sock.position.set(sd * 0.45, 2.85, 0.45); sock.scale.set(1, 0.8, 1); st.add(sock);
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8), eyeM); e.position.set(sd * 0.45, 3.05, 0.6); st.add(e);
       const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xff2a10, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); gl.scale.set(4.5, 4.5, 1); gl.position.copy(e.position); st.add(gl); eyes.push(gl); e.userData.isEye = true; gl.userData.ball = e; });
     const eyeLight = new THREE.PointLight(0xff3010, 1.6, 70, 1.2); eyeLight.position.set(0, 4.5, 7); body.add(eyeLight);
-    // eight walking legs, each two jointed segments with a pointed tip, the upper joints cuffed in iron
+    // eight walking legs, each three jointed segments: a thick spiny thigh, a shin, and a long dark pointed foot;
+    // the front pair still wear the iron shackles of the Blackwater's cage
     const legs = [];
     for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
       const z = 3.6 - i * 2.6, lg = new THREE.Group(); lg.position.set(sd * 7.6, 7.2, z); B.add(lg);
-      const out = sd * (6 + (i === 1 || i === 2 ? 1 : 0)), knee = new THREE.Vector3(out, 3.8, (i - 1.5) * -1.2), tip = new THREE.Vector3(out * 1.55, -7.2, (i - 1.5) * -2.4);
-      seg(lg, new THREE.Vector3(0, 0, 0), knee, 0.9, 0.75, shell); const kn = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 6), shellD); kn.position.copy(knee); lg.add(kn);
-      seg(lg, knee, tip.clone().lerp(knee, 0.25), 0.75, 0.5, shell); seg(lg, tip.clone().lerp(knee, 0.25), tip, 0.5, 0.05, clawTip);
-      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.2, 6, 12), iron); cuff.position.copy(knee).multiplyScalar(0.5); cuff.lookAt(knee.clone()); lg.add(cuff);
+      const out = sd * (6.5 + (i === 1 || i === 2 ? 1 : 0)), splay = (i - 1.5) * -1.2, knee = V(out, 3.8, splay), ankle = V(out * 1.42, -2.8, splay * 1.7), tip = V(out * 1.6, -7.2, splay * 2.1);
+      knob(lg, V(0, 0, 0), 1.0);
+      seg(lg, V(0, 0, 0), knee, 1.0, 0.85, shell, 12); knob(lg, knee, 0.95);
+      for (let k = 1; k < 5; k++) { const p = V(0, 0, 0).lerp(knee, k / 5); spine(lg, p.add(V(0, 0.75, 0)), V(sd * 0.3, 1, -0.2), 0.7 + rnd() * 0.3, 0.16); }   // spines along the thigh
+      seg(lg, knee, ankle, 0.82, 0.62, shell, 12); knob(lg, ankle, 0.68);
+      for (let k = 1; k < 4; k++) { const p = knee.clone().lerp(ankle, k / 4); spine(lg, p.add(V(sd * 0.55, 0, 0)), V(sd, 0.2, 0), 0.5, 0.12); }
+      const bend = ankle.clone().lerp(tip, 0.5).add(V(sd * 0.6, 0, 0)); curve(lg, ankle, bend, tip, 0.6, 0.05, shell, 4);
+      if (i === 0) { const cuff = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.26, 8, 16), iron); cuff.position.copy(knee).multiplyScalar(0.55); cuff.lookAt(knee.clone()); lg.add(cuff);
+        for (let k = 0; k < 6; k++) { const rv = new THREE.Mesh(new THREE.SphereGeometry(0.12, 5, 4), iron); const a = k / 6 * 6.28; rv.position.set(Math.cos(a) * 1.0, Math.sin(a) * 1.0, 0.25); cuff.add(rv); } }
       legs.push({ g: lg, sd, i });
     }
-    // two great claws: arm, wrist, a heavy spiked palm, a fixed finger and a moving one
-    const claws = []; [-1, 1].forEach(sd => { const arm = new THREE.Group(); arm.position.set(sd * 5, 6.8, 5.5); B.add(arm);
-      const elbow = new THREE.Vector3(sd * 4, 1.5, 3.5), wrist = new THREE.Vector3(sd * 3.2, 1.2, 7.5);
-      seg(arm, new THREE.Vector3(0, 0, 0), elbow, 1.2, 1, shell); seg(arm, elbow, wrist, 1.1, 1, shell);
-      [elbow, wrist].forEach(p => { const j = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 6), shellD); j.position.copy(p); arm.add(j); });
+    // two great mismatched claws: a heavy crusher (right) and a slimmer cutter (left). Arm, wrist, a spiked palm, a curved
+    // fixed finger and a curved moving one, both toothed along the bite
+    const claws = []; [-1, 1].forEach(sd => { const big = sd > 0 ? 1.25 : 0.95, arm = new THREE.Group(); arm.position.set(sd * 5, 6.8, 5.5); B.add(arm);
+      const elbow = V(sd * 4, 1.5, 3.5), wrist = V(sd * 3.2, 1.2, 7.5);
+      knob(arm, V(0, 0, 0), 1.3); seg(arm, V(0, 0, 0), elbow, 1.3 * big, 1.1 * big, shell, 12); knob(arm, elbow, 1.25 * big); seg(arm, elbow, wrist, 1.15 * big, 1.05 * big, shell, 12); knob(arm, wrist, 1.2 * big);
+      for (let k = 1; k < 4; k++) { spine(arm, V(0, 0, 0).lerp(elbow, k / 4).add(V(0, 1.2 * big, 0)), V(sd * 0.2, 1, 0.3), 0.9, 0.2); spine(arm, elbow.clone().lerp(wrist, k / 4).add(V(sd * 1.1 * big, 0.3, 0)), V(sd, 0.5, 0.2), 0.8, 0.18); }
       const hand = new THREE.Group(); hand.position.copy(wrist); arm.add(hand);
-      const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), shell); palm.scale.set(2.2, 2.6, 3.6); palm.position.z = 2.6; hand.add(palm);
-      for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1, 4), spikeM); sp.position.set(sd * 1.6, 1.4 - k * 0.2, 1 + k * 0.9); sp.rotation.z = -sd * 1.2; hand.add(sp); }
-      const fixedF = new THREE.Mesh(new THREE.ConeGeometry(0.9, 5, 6), shellD); fixedF.rotation.x = Math.PI / 2; fixedF.position.set(0, -0.9, 7.6); hand.add(fixedF);
-      const fing = new THREE.Group(); fing.position.set(0, 1, 5.6); hand.add(fing);
-      const mf = new THREE.Mesh(new THREE.ConeGeometry(0.85, 5.2, 6), shellD); mf.rotation.x = Math.PI / 2; mf.position.z = 2.4; fing.add(mf);
-      for (let k = 0; k < 4; k++) { const t1 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.6, 4), barn); t1.position.set(0, 0.6, 6.4 + k * 0.9); hand.add(t1); const t2 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.6, 4), barn); t2.rotation.x = Math.PI; t2.position.set(0, -0.5, 1 + k * 0.9); fing.add(t2); }
+      const pg = new THREE.SphereGeometry(1, 28, 18), pq = pg.attributes.position; for (let k = 0; k < pq.count; k++) { const z = pq.getZ(k); pq.setXYZ(k, pq.getX(k) * 2.3 * big * (1 - 0.15 * Math.max(0, z)), pq.getY(k) * 2.8 * big * (1 - 0.2 * Math.max(0, z)), z * 3.8 * big); }
+      const palm = new THREE.Mesh(plate(pg, 0.05), shell); palm.position.z = 2.6 * big; hand.add(palm);
+      for (let k = 0; k < 7; k++) { const t = k / 6; spine(hand, V(sd * 1.0 * big, 2.3 * big * (1 - t * 0.3), (0.4 + t * 4.4) * big), V(sd * 0.3, 1, 0.15), 0.9 + rnd() * 0.4, 0.22); }   // a crest of spines along the top
+      for (let k = 0; k < 14; k++) { const a = rnd() * 6.28, z = (0.5 + rnd() * 4) * big; const tu = new THREE.Mesh(new THREE.SphereGeometry(0.18 + rnd() * 0.12, 5, 4), spikeM); tu.position.set(Math.cos(a) * 2.2 * big * 0.97, Math.sin(a) * 2.7 * big * 0.97, z); hand.add(tu); }
+      // the fixed finger, from the bottom of the palm, curving up at the tip; teeth along its top edge
+      const fb = curve(hand, V(0, -1.2 * big, 5.6 * big), V(0, -1.9 * big, 9.0 * big), V(0, -0.4 * big, 11.0 * big), 0.95 * big, 0.1, shell, 6);
+      for (let k = 1; k < 6; k++) { const p = fb[k]; spine(hand, p.clone().add(V(0, 0.6 * big * (1 - k / 7), 0)), V(0, 1, -0.2), (sd > 0 ? 0.9 : 0.6) * (1 - k / 9), 0.2, toothM); }
+      // the moving finger, hinged at the top of the palm, curving down to meet it
+      const fing = new THREE.Group(); fing.position.set(0, 1.0 * big, 5.6 * big); hand.add(fing);
+      const mb = curve(fing, V(0, 0, 0), V(0, 0.9 * big, 3.6 * big), V(0, -1.2 * big, 5.6 * big), 0.85 * big, 0.08, shell, 6);
+      for (let k = 1; k < 6; k++) { const p = mb[k]; spine(fing, p.clone().add(V(0, -0.55 * big * (1 - k / 7), 0)), V(0, -1, -0.2), (sd > 0 ? 0.9 : 0.6) * (1 - k / 9), 0.2, toothM); }
       claws.push({ arm, hand, fing, sd }); });
     // a chain from the shell to the cage floor
     { const links = []; for (let i = 0; i <= 12; i++) { const u = i / 12; links.push(new THREE.Matrix4().compose(new THREE.Vector3(0, 4 - u * 4 + Math.sin(u * Math.PI) * -0.6, -6 - u * 7), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, i % 2 ? Math.PI / 2 : 0, Math.PI / 2)), new THREE.Vector3(1.4, 1.4, 1.4))); } instanced(new THREE.TorusGeometry(0.35, 0.1, 4, 8), iron, links, B); }
     return { B, body, legs, claws, stalks, mouth, eyes, eyeLight };
   }
+
   const dunDoor = () => { const S = SITES.find(q => q.kind === 'fort' && q.i === 4), I = ISLANDS[4]; if (!S) return null; const th = ISLAND.clone().sub(I.c).normalize(); return { x: S.x + th.x * 55, z: S.z + th.y * 55, f: Math.atan2(th.x, th.y) }; };
   function nearDunDoor() { if (DUN.on || onShip || sailing || inInterior || STOM.on || RIDE.on) return false; const d = dunDoor(); return d && Math.hypot(P.pos.x - d.x, P.pos.z - d.z) < 6; }
   function dunBuild() {
