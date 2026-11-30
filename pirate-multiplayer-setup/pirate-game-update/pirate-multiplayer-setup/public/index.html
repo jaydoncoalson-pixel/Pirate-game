@@ -5220,7 +5220,8 @@ window.__pgBoot = () => {
         ship.steer += (steer - ship.steer) * Math.min(1, dt * 1.5);
       }
     } else if (sailing && !talk && !uiOpen) {
-      const thr = (keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0);
+      let thr = (keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0);
+      if (SAIL_LOCK.on) { if (thr < 0) sailLock(false); else thr = 1; }   // sails locked: she keeps full sail without W; S lets them go
       const steer = (keys['a'] || keys['arrowleft'] ? 1 : 0) - (keys['d'] || keys['arrowright'] ? 1 : 0);
       if (thr > 0) ship.sailTarget = 1; else if (thr < 0 && Math.abs(ship.speed) < 2) ship.sailTarget = 0.12;
       const seaBuff = (STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1) * (ship.bileT > 0 ? 0.55 : 1);   // the Sword of the Sea fills yer sails (and the Tidecaller carries the ship on the current)
@@ -5230,6 +5231,9 @@ window.__pgBoot = () => {
       const nh = ship.heading + steer * T.turn * dt * Math.min(1, 0.3 + Math.abs(ship.speed) / T.speed);
       if (!shipBlocked(ship.x, ship.z, nh)) ship.heading = nh;
       ship.steer += (steer - ship.steer) * Math.min(1, dt * 2);
+    } else if (SAIL_LOCK.on && (onShip || inInterior || sailing) && !ship.sinking) {   // sails locked and the captain away from the wheel: she holds her course at full sail
+      const seaBuff = (STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1) * (ship.bileT > 0 ? 0.55 : 1);
+      ship.sailTarget = 1; ship.speed += (T.speed * seaBuff * Math.max(0.15, ship.sailSet) - ship.speed) * Math.min(1, dt * 0.5); ship.steer *= 1 - dt * 2;
     } else if (TUT.cruise) { ship.sailTarget = 1; ship.speed += (T.speed * 0.5 * Math.max(0.2, ship.sailSet) - ship.speed) * Math.min(1, dt * 0.5); ship.steer *= 1 - dt * 2; }   // the opening: the crew keep her under way
     else { ship.speed *= 1 - dt * 0.8; ship.steer *= 1 - dt * 2; if (Math.abs(ship.speed) < 1) ship.sailTarget = 0.12; }
     { // the crew set or furl the sails
@@ -5304,7 +5308,7 @@ window.__pgBoot = () => {
   }
   const hudHint = document.querySelector('#hud p'), walkHint = hudHint.innerHTML;
   const deckHint = 'WASD to walk the deck &middot; Shift to run &middot; Space to jump (jump over the rail to go overboard) &middot; E at the wheel to steer';
-  const wheelHint = 'W to sail &middot; S to slow down &middot; A / D to steer &middot; Space to fire the cannons on the side ye\'re looking &middot; E to step away from the wheel';
+  const wheelHint = 'W to sail &middot; S to slow down &middot; A / D to steer &middot; X to lock the sails &middot; Space to fire the cannons on the side ye\'re looking &middot; E to step away from the wheel';
   const PL = new THREE.Vector3(), PS = { facing: 0, vy: 0, grounded: true };
   let onShip = false;
   function shipFloor(lx, lz, S = ship) {
@@ -5341,6 +5345,12 @@ window.__pgBoot = () => {
   function nearWheel() {
     if (!onShip || sailing) return false;
     return Math.hypot(PL.x - ship.helm.x, PL.z - ship.helm.z) * ship.K < 4 && Math.abs(PL.y - ship.helm.y) < 1.2;
+  }
+  const SAIL_LOCK = { on: false };
+  function sailLock(on) {
+    if (on === SAIL_LOCK.on) return; SAIL_LOCK.on = on;
+    toast(on ? 'Sails locked: she\'ll hold full sail and her course, even when ye leave the wheel. X or S to let them go.' : 'Sails unlocked.');
+    try { SFX.creak(); } catch (e) {}
   }
   function takeWheel() {
     sailing = true; SFX.creak();
@@ -7659,7 +7669,7 @@ window.__pgBoot = () => {
     const tx = BIG.cx + (px - 320) * BIG.s, tz = BIG.cz + (py - 320) * BIG.s;
     const plan = ship ? planRoute(ship.x, ship.z, tx, tz) : null;
     if (!plan) { autoRoute = null; routeStartBtn.disabled = true; routeStatus.textContent = "The navigator can't find a way to sail there. Pick a spot in open water."; drawBigMap(); return; }
-    autoRoute = { x: plan.dest.x, z: plan.dest.z, path: plan.pts, wp: 0 };
+    autoRoute = { x: plan.dest.x, z: plan.dest.z, path: plan.pts, wp: 0 }; SAIL_LOCK.on = false;
     let len = 0, a = { x: ship.x, z: ship.z }; for (const q of plan.pts) { len += Math.hypot(q.x - a.x, q.z - a.z); a = q; }
     routeStartBtn.disabled = false;
     routeStatus.textContent = `${plan.snapped ? "That's land or shallows, so the course ends in the nearest open water. " : ''}Course plotted: about ${Math.round(len).toLocaleString()} m${plan.pts.length > 1 ? ` with ${plan.pts.length - 1} turn${plan.pts.length > 2 ? 's' : ''} round the islands` : ''}. Assign a crew member to take the wheel.`;
@@ -7766,6 +7776,7 @@ window.__pgBoot = () => {
     if (k === 'l' && !e.repeat && !talk && !uiOpen) fireMortar();
     if (k === 'j' && !e.repeat && !talk && !uiOpen) throwSmoke();
     if (k === 'y' && !e.repeat && !talk && !uiOpen) quickEat();
+    if (k === 'x' && !e.repeat && !talk && !uiOpen && sailing && ship && !autoRoute) sailLock(!SAIL_LOCK.on);
     if (k === 'u' && !e.repeat && !talk && !uiOpen) { const tp = nearTradePost(); if (tp) openTrade(tp); }
     if (talk && talk.options && k >= '1' && k <= '9') chooseShip(+k - 1);
     if (!talk && !(sailing && ship && ship.submerged) && !e.repeat && (k === 'c' || k === 'q' || k === 'm' || k === 'i')) toggleUI({ c: 'custom', q: 'quests', m: 'map', i: 'forge' }[k]);
@@ -11026,6 +11037,7 @@ window.__pgBoot = () => {
     }
   }
   function sinkPlayerShip() {
+    SAIL_LOCK.on = false;
     if (ship.sinking) return;
     ship.sinking = true; ship.sinkT = 0; ship.speed = 0;
     loseCargo();
@@ -11231,10 +11243,11 @@ window.__pgBoot = () => {
     updateBalls(dt, t); updateFx(dt); updateNodes(dt); updateCampChests(dt); updateFlameBlade(dt);
     campFires.forEach((f, i) => { const s = 2.2 + Math.sin(t * 9 + i * 2) * 0.35; f.scale.set(s, s * 1.25, 1); });
     hpFill.style.width = Math.max(0, PLAYER.hp / PLAYER.max * 100) + '%';
+    if (SAIL_LOCK.on && !(onShip || inInterior || sailing)) sailLock(false);   // left the ship (overboard, ashore): she's not sailing off without ye
     if (ship) {
       hullBar.style.display = 'flex'; hullFill.style.width = Math.max(0, ship.hp / ship.maxHp * 100) + '%';
       const r = ship.reload || {};
-      const txt = sailing ? (ship.submerged ? `SUBMERGED · depth ${Math.round(Math.abs(ship.diveDepth ?? 22))} · hidden from raiders` : `Port guns ${r[-1] > 0 ? 'reloading' : 'ready'} · starboard ${r[1] > 0 ? 'reloading' : 'ready'}${ammoNow() !== 'ball' ? ` · ${AMMO[ammoNow()]} (K)` : hasMod('chain') || hasMod('fire') ? ' · round shot (K)' : ''}${hasMod('mortar') ? ` · mortar ${MODFX.mortarT > 0 ? Math.ceil(MODFX.mortarT) + 's' : 'ready (L)'}` : ''}`) : '';
+      const txt = SAIL_LOCK.on && !sailing && (onShip || inInterior) ? 'Sails locked · holding course (take the wheel and press X or S to let go)' : sailing ? (ship.submerged ? `SUBMERGED · depth ${Math.round(Math.abs(ship.diveDepth ?? 22))} · hidden from raiders` : `Port guns ${r[-1] > 0 ? 'reloading' : 'ready'} · starboard ${r[1] > 0 ? 'reloading' : 'ready'}${ammoNow() !== 'ball' ? ` · ${AMMO[ammoNow()]} (K)` : hasMod('chain') || hasMod('fire') ? ' · round shot (K)' : ''}${hasMod('mortar') ? ` · mortar ${MODFX.mortarT > 0 ? Math.ceil(MODFX.mortarT) + 's' : 'ready (L)'}` : ''}${SAIL_LOCK.on ? ' · SAILS LOCKED (X)' : ''}`) : '';
       if (gunTxt.textContent !== txt) gunTxt.textContent = txt;
     } else { hullBar.style.display = 'none'; if (gunTxt.textContent) gunTxt.textContent = ''; }
     const op = parseFloat(hurtEl.style.opacity || 0); if (op > 0) hurtEl.style.opacity = Math.max(0, op - dt * 1.5);
