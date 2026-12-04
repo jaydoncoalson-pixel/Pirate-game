@@ -9996,16 +9996,16 @@ window.__pgBoot = () => {
       // A monumental outer sea gate: paired gate towers and a high stone arch.
       tower(outerU, wallV, 13, 29); tower(outerU, -wallV, 13, 29);
       const gp = W(outerU, 0);
-      const arch = new THREE.Mesh(new THREE.BoxGeometry(13, 7, wallV * 2 + 18), stoneD);
+      const arch = new THREE.Mesh(new THREE.BoxGeometry(wallV * 2 + 18, 7, 13), stoneD);
       arch.position.set(gp.x, 27, gp.y); arch.rotation.y = base; g.add(arch);
-      const lintel = new THREE.Mesh(new THREE.BoxGeometry(15, 2, wallV * 2 + 22), stoneL);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(wallV * 2 + 22, 2, 15), stoneL);
       lintel.position.set(gp.x, 31.5, gp.y); lintel.rotation.y = base; g.add(lintel);
       // Raised portcullis leaves the full ship channel open beneath the arch.
       const portcullis = new THREE.Group(); portcullis.position.set(gp.x, 16, gp.y); portcullis.rotation.y = base; g.add(portcullis);
       for (let k = -7; k <= 7; k++) {
         const bar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 14, 0.8), iron);
         bar.position.set(k * 8.5, 8, 0); portcullis.add(bar);
-        const cross = new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, wallV * 2), iron);
+        const cross = new THREE.Mesh(new THREE.BoxGeometry(wallV * 2, 0.8, 1), iron);
         cross.position.set(k * 8.5, 3, 0); portcullis.add(cross);
       }
       const bp = W(uS, vS), bh = heightAt(bp.x, bp.y); const fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xff8a2a, transparent: true, depthWrite: false })); fire.position.set(bp.x, Math.max(bh, Y) + 26, bp.y); fire.scale.set(4, 5, 1); g.add(fire); campFires.push(fire);
