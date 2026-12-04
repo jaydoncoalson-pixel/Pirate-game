@@ -9984,21 +9984,26 @@ window.__pgBoot = () => {
       // They run from the inner harbour towers out beyond the shoreline, with deep stone footings.
       const outerU = ISLANDS[S.i].r * 1.62, wallV = 145;
       const seaWall = (v) => {
-        const midU = (uS + outerU) * 0.5, len = outerU - uS;
-        const p = W(midU, v), yaw = base;
-        const footing = new THREE.Mesh(new THREE.BoxGeometry(15, 9, len + 10), stoneD);
-        footing.position.set(p.x, -1.5, p.y); footing.rotation.y = yaw; g.add(footing);
-        const body = new THREE.Mesh(new THREE.BoxGeometry(8, 13, len + 10), stone);
-        body.position.set(p.x, 9.5, p.y); body.rotation.y = yaw; g.add(body);
-        const walk = new THREE.Mesh(new THREE.BoxGeometry(10, 1.2, len + 10), stoneL);
-        walk.position.set(p.x, 16.6, p.y); walk.rotation.y = yaw; g.add(walk);
-        for (let j = 0; j <= Math.floor(len / 10); j++) {
-          const q = W(uS + len * j / Math.floor(len / 10), v);
+        const len = outerU - uS, yaw = base;
+        // Terrain-following sections prevent the long sea wall from hovering
+        // above uneven shoreline terrain.
+        const count = Math.max(1, Math.ceil(len / 12)), step = len / count;
+        for (let j = 0; j < count; j++) {
+          const u0 = uS + j * step, u1 = uS + (j + 1) * step, um = (u0 + u1) * 0.5;
+          const p0 = W(u0, v), p1 = W(u1, v), pm = W(um, v);
+          const ground = Math.max(-3, Math.min(heightAt(p0.x, p0.y), heightAt(pm.x, pm.y), heightAt(p1.x, p1.y)));
+          const sectionLen = step + 0.8;
+          const footing = new THREE.Mesh(new THREE.BoxGeometry(15, 9, sectionLen), stoneD);
+          footing.position.set(pm.x, ground + 4.5, pm.y); footing.rotation.y = yaw; g.add(footing);
+          const body = new THREE.Mesh(new THREE.BoxGeometry(8, 13, sectionLen), stone);
+          body.position.set(pm.x, ground + 11, pm.y); body.rotation.y = yaw; g.add(body);
+          const walk = new THREE.Mesh(new THREE.BoxGeometry(10, 1.2, sectionLen), stoneL);
+          walk.position.set(pm.x, ground + 17.1, pm.y); walk.rotation.y = yaw; g.add(walk);
           const mer = new THREE.Mesh(new THREE.BoxGeometry(9, 2, 4), stoneL);
-          mer.position.set(q.x, 18, q.y); mer.rotation.y = yaw; g.add(mer);
+          mer.position.set(pm.x, ground + 18.7, pm.y); mer.rotation.y = yaw; g.add(mer);
         }
-        for (let j = 0; j <= Math.floor(len / 8); j++) {
-          const q = W(uS + len * j / Math.floor(len / 8), v);
+        for (let j = 0; j <= Math.ceil(len / 8); j++) {
+          const q = W(uS + len * j / Math.ceil(len / 8), v);
           colliders.push({ x:q.x, z:q.y, r:5.2 });
         }
       };
@@ -10020,7 +10025,7 @@ window.__pgBoot = () => {
         const cross = new THREE.Mesh(new THREE.BoxGeometry(wallV * 2, 0.8, 1), iron);
         cross.position.set(0, y, 0); portcullis.add(cross);
       }
-      const bp = W(uS, vS), bh = heightAt(bp.x, bp.y); const fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xff8a2a, transparent: true, depthWrite: false })); fire.position.set(bp.x, Math.max(bh, Y) + 26, bp.y); fire.scale.set(4, 5, 1); g.add(fire); campFires.push(fire);
+      const bp = W(uS, vS); const fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xff8a2a, transparent: true, depthWrite: false })); fire.position.set(bp.x, Y + 22, bp.y); fire.scale.set(4, 5, 1); g.add(fire); campFires.push(fire);
       const links = []; const a = W(uS, vS), b2 = W(uS, -vS);
       for (let k = 0; k <= 40; k++) { if (k >= 12 && k <= 28) continue; // leave the middle of the channel clear for ships
         const u = k / 40, x = a.x + (b2.x - a.x) * u, z = a.y + (b2.y - a.y) * u, y = 1.2 + 6 * Math.pow(2 * u - 1, 2); links.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(k % 2 ? Math.PI / 2 : 0, base, 0)), new THREE.Vector3(1, 1, 1))); }
