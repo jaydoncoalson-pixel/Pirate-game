@@ -104,7 +104,7 @@ const SITES = [
   { i: 15, kind: 'camp', name: 'Blackwater raider', a: 1.0, f: 0.3, r: 34, n: 4 },
   { i: 13, kind: 'camp', name: 'Blackwater raider', a: 0.0, f: 0.2, r: 32, n: 3 },
   { i: 4, kind: 'fort', name: 'Blackwater soldier', a: 0, f: 0, r: 400, n: 20, A: 390, B: 250, h: 14 },   // Skull Isle: Fort Blackwater, walls round most of the island and a harbour bay
-  { i: 20, kind: 'fort', name: 'British soldier', a: 0, f: 0, r: 300, n: 16, A: 255, B: 178, h: 14, british: true }, // Crown's Reach: Royal British headquarters
+  { i: 22, kind: 'fort', name: 'British soldier', a: 0, f: 0, r: 300, n: 16, A: 255, B: 178, h: 14, british: true }, // Crown's Reach: Royal British headquarters
 ];
 const FORT_PIER_ANGLES = [Math.PI * 0.62, Math.PI, Math.PI * 1.38];
 ISLANDS.forEach(I => I.sites = []);
