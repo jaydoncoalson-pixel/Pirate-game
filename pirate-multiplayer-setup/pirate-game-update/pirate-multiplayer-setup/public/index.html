@@ -9935,7 +9935,7 @@ window.__pgBoot = () => {
       const carr = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 2.4), wood); carr.position.y = 0.35; gun.add(carr);
       const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 3.2, 10), iron); barrel.rotation.x = Math.PI / 2 - 0.12; barrel.position.set(0, 1.0, 1.4); gun.add(barrel);
       colliders.push({ x: p.x, z: p.y, r: R + 0.4 });
-      const G = { x: p.x + Math.sin(out) * 3, y: t.position.y + top + 2, z: p.y + Math.cos(out) * 3, reload: 2 + Math.random() * 5 }; FORT_GUNS.push(Object.assign(G, { faction: S.british ? 'british' : 'blackwater' })); return G;
+      const G = { x: p.x + Math.sin(out) * 3, y: t.position.y + top + 2, z: p.y + Math.cos(out) * 3, reload: 2 + Math.random() * 5 }; FORT_GUNS.push(Object.assign(G, { faction: S.british ? 'british' : 'blackwater', home: c })); return G;
     };
     // the curtain wall round the ellipse, with a gap for the land gate (facing Gull Island) and the harbour channel
     const M = 56, gateW = 8 / Math.max(A, B) * 1.6;
@@ -9958,7 +9958,7 @@ window.__pgBoot = () => {
       [-1, 1].forEach(sd => { const p = W(S.gu + tu * sd * 10, S.gv + tv * sd * 10), t = new THREE.Mesh(new THREE.BoxGeometry(9, 18, 9), stone); t.position.set(p.x, Y + 8, p.y); t.rotation.y = gyaw; g.add(t); colliders.push({ x: p.x, z: p.y, r: 6 });
         const cap = new THREE.Mesh(new THREE.BoxGeometry(10, 1, 10), stoneL); cap.position.set(p.x, Y + 17.3, p.y); cap.rotation.y = gyaw; g.add(cap);
         const ban = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6.5), new THREE.MeshLambertMaterial({ map: (S.british ? britishBannerTex() : flagTex('jolly')), side: THREE.DoubleSide })); const ou = S.gu + tu * sd * 10 + nx / nl * 4.7, ov = S.gv + tv * sd * 10 + nv / nl * 4.7, bp = W(ou, ov); ban.position.set(bp.x, Y + 10, bp.y); ban.rotation.y = gyaw + Math.PI / 2; g.add(ban);
-        FORT_GUNS.push({ x: p.x, y: Y + 19, z: p.y, reload: 3 + Math.random() * 3, faction: S.british ? 'british' : 'blackwater' }); });
+        FORT_GUNS.push({ x: p.x, y: Y + 19, z: p.y, reload: 3 + Math.random() * 3, faction: S.british ? 'british' : 'blackwater', home: c }); });
       const p = W(S.gu, S.gv), bridge = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 12), stone); bridge.position.set(p.x, Y + 12.5, p.y); bridge.rotation.y = gyaw; g.add(bridge);
       const port = new THREE.Group(); port.position.set(p.x, Y + 8.6, p.y); port.rotation.y = gyaw; g.add(port);
       for (let k = -5; k <= 5; k += 1.25) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4, 0.18), iron); bar.position.set(2.7, 0, k); port.add(bar); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.6, 4), iron); sp.position.set(2.7, -2.3, k); sp.rotation.x = Math.PI; port.add(sp); }
@@ -10073,7 +10073,7 @@ window.__pgBoot = () => {
     // its windows glowing red, the fleet's banner hanging over the doors and braziers on the steps. Beside it a tall
     // signal tower with a red beacon that burns all night. A colossal war banner flies from the crown of the skull, and
     // more hang from the keep's towers.
-    const bannerM = new THREE.MeshLambertMaterial({ map: blackwaterBannerTex(), side: THREE.DoubleSide });
+    const bannerM = new THREE.MeshLambertMaterial({ map: S.british ? britishBannerTex() : blackwaterBannerTex(), side: THREE.DoubleSide });
     HMX.banners = HMX.banners || [];
     const banner = (par, w, h, x, y, z, ry, hang) => {   // hang: hanging down a wall (sways); otherwise flying from a pole (waves)
       const geo = new THREE.PlaneGeometry(w, h, 10, 4); if (!hang) geo.translate(w / 2, 0, 0); const m = new THREE.Mesh(geo, bannerM); m.position.set(x, y, z); m.rotation.y = ry || 0; par.add(m); HMX.banners.push({ geo, w, h, hang: !!hang, ph: Math.random() * 6 }); return m; };
@@ -10150,9 +10150,9 @@ window.__pgBoot = () => {
     if (garrison) FORT.toldSilent = false;
     const tgt = ship && !ship.sinking && !ship.submerged && (sailing || onShip || inInterior) ? ship : null;
     for (const G of FORT_GUNS) {
-      if (G.faction === 'british') continue;
+      const garrisonHere = bandits.some(b => b.home && b.home.x === G.home.x && b.home.z === G.home.z && b.state !== 'dead' && b.state !== 'gone' && (G.faction !== 'british' || b.hostile));
       G.reload -= dt;
-      if (!garrison || !tgt || G.reload > 0) continue;
+      if (!garrisonHere || !tgt || G.reload > 0) continue;
       const d = Math.hypot(tgt.x - G.x, tgt.z - G.z); if (d > 480 || d < 30) continue;
       G.reload = 5 + Math.random() * 4;
       const T = d / 140, ax = tgt.x + Math.sin(tgt.heading) * tgt.speed * T + (Math.random() - 0.5) * 14, az = tgt.z + Math.cos(tgt.heading) * tgt.speed * T + (Math.random() - 0.5) * 14;
