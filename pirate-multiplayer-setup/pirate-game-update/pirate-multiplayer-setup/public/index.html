@@ -3335,7 +3335,7 @@ window.__pgBoot = () => {
   for (const S of SITES) if (S.kind === 'fort') for (const a of FORT_PIER_ANGLES) {
     const bu = S.A * 0.6, cx = S.x + S.ux * bu, cz = S.z + S.uz * bu, ox = Math.cos(a), ov = Math.sin(a);   // pier root direction from the basin centre (fort-local)
     const wx = S.ux * ox - S.uz * ov, wz = S.uz * ox + S.ux * ov, base = new THREE.Vector2(cx + wx * 121, cz + wz * 121), dir = new THREE.Vector2(-wx, -wz);
-    DOCKS.push({ base, dir, perp: new THREE.Vector2(-dir.y, dir.x), len: 62, hw: 4, head: 11, headLen: 8, fort: true });
+    DOCKS.push({ base, dir, perp: new THREE.Vector2(-dir.y, dir.x), len: 62, hw: 4, head: 11, headLen: 8, fort: true, fortSite: S.name });
   }
   DOCKS.forEach(d => d.rr = Math.pow(d.len + d.headLen + d.head + 8, 2));
   function onDock(x, z) {
@@ -4414,6 +4414,13 @@ window.__pgBoot = () => {
         g.beginPath(); g.moveTo(w / 2 - 16, h / 2 - 18); g.lineTo(w / 2 + 16, h / 2 + 18); g.moveTo(w / 2 + 16, h / 2 - 18); g.lineTo(w / 2 - 16, h / 2 + 18); g.stroke();
         g.fillStyle = '#e5b437'; g.beginPath(); g.arc(w / 2, h / 2, 8, 0, 7); g.fill();
       } else if (kind === 'black') { g.fillStyle = '#111'; g.fillRect(0, 0, w, h); }
+      else if (kind === 'british') {
+        g.fillStyle = '#17365d'; g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#fff'; g.lineWidth = 18; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
+        g.strokeStyle = '#c8102e'; g.lineWidth = 7; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
+        g.fillStyle = '#fff'; g.fillRect(w * 0.4, 0, w * 0.2, h); g.fillRect(0, h * 0.36, w, h * 0.28);
+        g.fillStyle = '#c8102e'; g.fillRect(w * 0.455, 0, w * 0.09, h); g.fillRect(0, h * 0.43, w, h * 0.14);
+      }
       else if (kind === 'blue') { g.fillStyle = '#2b4a7a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2ead8'; g.beginPath(); g.arc(w / 2, h / 2, 14, 0, 7); g.fill(); }
       else if (kind === 'green') { g.fillStyle = '#2e7d4f'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f5a38'; g.fillRect(0, h - 14, w, 14); }
       else if (kind === 'white') { g.fillStyle = '#f2efe6'; g.fillRect(0, 0, w, h); }
@@ -9990,16 +9997,16 @@ window.__pgBoot = () => {
       for (const a of [Math.PI * 0.8, Math.PI * 1.2]) { const st = new THREE.Group(), p = BW(R - 1, a); st.position.set(p.x, 0, p.y); st.rotation.y = Math.atan2(-Math.cos(a) * F.dir.x + -Math.sin(a) * F.perp.x, -Math.cos(a) * F.dir.y + -Math.sin(a) * F.perp.y); g.add(st);
         for (let k = 0; k < 8; k++) { const step = new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 1), stoneL); step.position.set(0, QY - 0.5 - k * 0.6, k * 0.7); st.add(step); } }
       // three walkable piers with ships tied up alongside (the docks themselves are shared with the server: FORT_PIER_ANGLES)
-      DOCKS.filter(d => d.fort).forEach((D, n) => {
+      DOCKS.filter(d => d.fort && d.fortSite === S.name).forEach((D, n) => {
         buildDock(D, g);
         const shipT = n === 1 ? 'galleon' : 'brig', side = n % 2 ? 1 : -1;
-        try { const m = makeShip(shipT, { sail: 0x2a2a2a, hull: 0x1c1c1c, trim: 0x8a1a1a, flag: 'jolly' }); const off = D.hw + m.T.B / 2 + 2.5, along = D.len * 0.55;
+        try { const m = makeShip(shipT, { sail: S.british ? 0xe8e5d8 : 0x2a2a2a, hull: S.british ? 0x172c4b : 0x1c1c1c, trim: S.british ? 0xc8102e : 0x8a1a1a, flag: S.british ? 'british' : 'jolly' }); const off = D.hw + m.T.B / 2 + 2.5, along = D.len * 0.55;
           const px = D.base.x + D.dir.x * along + D.perp.x * side * off, pz = D.base.y + D.dir.y * along + D.perp.y * side * off;
           m.group.position.set(px, 0, pz); m.group.rotation.y = Math.atan2(D.dir.x, D.dir.y); scene.add(m.group);
           (m.furl || []).forEach(f => { if (f.kind === 'sq') { f.pv.scale.y = 0.06; f.pv.scale.z = 0.2; } else f.pv.scale.z = 0.1; }); } catch (e) {}
       });
       // a fourth ship riding at anchor in the middle of the basin
-      try { const m = makeShip('brig', { sail: 0x2a2a2a, hull: 0x1c1c1c, trim: 0x8a1a1a, flag: 'jolly' }), p = W(bu + 30, 25); m.group.position.set(p.x, 0, p.y); m.group.rotation.y = base + 2.2; scene.add(m.group); (m.furl || []).forEach(f => { if (f.kind === 'sq') { f.pv.scale.y = 0.06; f.pv.scale.z = 0.2; } else f.pv.scale.z = 0.1; }); } catch (e) {}
+      try { const m = makeShip('brig', { sail: S.british ? 0xe8e5d8 : 0x2a2a2a, hull: S.british ? 0x172c4b : 0x1c1c1c, trim: S.british ? 0xc8102e : 0x8a1a1a, flag: S.british ? 'british' : 'jolly' }), p = W(bu + 30, 25); m.group.position.set(p.x, 0, p.y); m.group.rotation.y = base + 2.2; scene.add(m.group); (m.furl || []).forEach(f => { if (f.kind === 'sq') { f.pv.scale.y = 0.06; f.pv.scale.z = 0.2; } else f.pv.scale.z = 0.1; }); } catch (e) {}
       // cranes on the quay edge, each with a load on the hook
       for (const a of [Math.PI * 0.5, Math.PI * 0.81, Math.PI * 1.19, Math.PI * 1.5]) { const p = BW(R + 4, a), cr = new THREE.Group(); cr.position.set(p.x, QY, p.y); cr.rotation.y = Math.atan2(-(p.x - W(bu, 0).x), -(p.y - W(bu, 0).y)); g.add(cr);
         const mast = new THREE.Mesh(new THREE.BoxGeometry(0.7, 12, 0.7), wood); mast.position.y = 6; cr.add(mast);
