@@ -244,7 +244,7 @@
 <div id="upgr" class="ovl"><div class="box" style="width:min(600px,calc(100vw - 32px))"><h2 id="upgrTitle">Upgrade yer ship</h2><div id="upgrBody"></div><p class="note">Upgrades stay with each kind of ship: if ye buy a different ship, its upgrades start fresh, and come back if ye return to this one.</p><div class="foot"><button class="close">Close</button></div></div></div>
 <div id="krpick" class="ovl"><div class="box" style="width:min(440px,calc(100vw - 32px))"><h2>Where should the kraken strike?</h2><div id="krpickBody"></div><p class="note">Press a number or click. Press R again any time while it fights for ye to send it after another target.</p><div class="foot"><button class="close">Cancel</button></div></div></div>
 <div id="admin" class="ovl"><div class="box"><h2>Admin tools</h2><p class="note" style="margin-top:0">Signed in as <b id="adminWho"></b></p><div id="adminBody"></div><div class="foot"><button class="close">Close</button></div></div></div>
-<div id="bigmap" class="ovl"><div class="box mapbox"><h2>Chart of the seas</h2><canvas id="bigc" width="640" height="640"></canvas>
+<div id="bigmap" class="ovl"><div class="box mapbox"><h2>Chart of the seas</h2><canvas id="bigc" width="640" height="640"></canvas><p class="note" style="margin:7px 0 0">Scroll to zoom · Drag to explore · Islands appear as ye discover them</p>
 <div id="routeTools" style="display:none;margin-top:10px;min-width:300px">
   <div id="routeStatus" style="font-size:14px;margin-bottom:8px">Choose a destination by clicking the chart.</div>
   <div class="ctl"><button id="routePick">Pick destination</button><button id="routeStart" disabled>Assign crew &amp; sail</button><button id="routeCancel">Cancel course</button><button id="routeStand">Stand up</button></div>
@@ -8315,14 +8315,29 @@ window.__pgBoot = () => {
     }
     ctx.fillStyle = '#d6a868';
     for (const l of loot) if (l.respawn <= 0) { const [x, y] = S(l.x, l.z); if (x > -4 && x < W + 4 && y > -4 && y < H + 4) ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
+    // Uncharted islands are concealed beneath open-water ink until the captain discovers them.
+    // Paint over the underlying terrain image as well as hiding labels, so their coastlines
+    // cannot be inferred from the chart.
+    const discovered = name => STATE.discoveredIslands && STATE.discoveredIslands.includes(name);
     for (const I of ISLANDS) {
       const [x, y] = S(I.c.x, I.c.y), r = Math.max(2.5, I.r / scale);
-      if (x < -80 || x > W + 80 || y < -80 || y > H + 80) continue;
-      if (big && I.r / scale < 4) { ctx.fillStyle = '#e8d49a'; ctx.strokeStyle = 'rgba(60,40,20,.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.28); ctx.fill(); ctx.stroke(); }   // zoomed far out: a sandy dot so small isles still show
+      if (x < -I.r / scale * 2 - 80 || x > W + I.r / scale * 2 + 80 || y < -I.r / scale * 2 - 80 || y > H + I.r / scale * 2 + 80) continue;
+      if (!discovered(I.name)) {
+        ctx.save();
+        const cover = Math.max(5, I.r * 1.85 / scale);
+        ctx.fillStyle = '#2d6a90'; ctx.strokeStyle = 'rgba(17,55,78,.55)'; ctx.lineWidth = Math.max(1, cover * 0.035);
+        ctx.beginPath(); ctx.arc(x, y, cover, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if (big) { ctx.setLineDash([5, 7]); ctx.strokeStyle = 'rgba(220,235,225,.18)'; ctx.beginPath(); ctx.arc(x, y, cover * 0.82, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+        continue;
+      }
+      if (big && I.r / scale < 4) { ctx.fillStyle = '#e8d49a'; ctx.strokeStyle = 'rgba(60,40,20,.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.28); ctx.fill(); ctx.stroke(); }
       if (big || r > 5) { ctx.fillStyle = '#fff3d6'; ctx.strokeStyle = 'rgba(20,14,8,.6)'; ctx.lineWidth = 3; ctx.font = big ? '13px Georgia' : '10px Georgia'; ctx.textAlign = 'center'; ctx.strokeText(I.name, x, y - r * 1.15 - 4); ctx.fillText(I.name, x, y - r * 1.15 - 4); }
     }
-    // towns and villages (a little roof) and raider camps (a red skull-and-crossed mark)
+    // Hide settlement and camp markers belonging to islands that remain undiscovered.
     for (const St of SITES) {
+      const home = ISLANDS.find(I => Math.hypot(St.x - I.c.x, St.z - I.c.y) < I.r * 2.2);
+      if (home && !discovered(home.name)) continue;
       const [x, y] = S(St.x, St.z); if (x < -10 || x > W + 10 || y < -10 || y > H + 10) continue;
       const k = big ? 1 : 0.8;
       if (St.kind === 'camp') { ctx.strokeStyle = '#b3261e'; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.moveTo(x - 3.5 * k, y - 3.5 * k); ctx.lineTo(x + 3.5 * k, y + 3.5 * k); ctx.moveTo(x + 3.5 * k, y - 3.5 * k); ctx.lineTo(x - 3.5 * k, y + 3.5 * k); ctx.stroke(); }
@@ -8379,6 +8394,21 @@ window.__pgBoot = () => {
   bigc.addEventListener('wheel', e => { e.preventDefault(); const r = bigc.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * 640, py = (e.clientY - r.top) / r.height * 640;
     const wx = BIG.cx + (px - 320) * BIG.s, wz = BIG.cz + (py - 320) * BIG.s; BIG.s = Math.max(12, Math.min(200, BIG.s * (e.deltaY > 0 ? 1.25 : 0.8)));
     BIG.cx = wx - (px - 320) * BIG.s; BIG.cz = wz - (py - 320) * BIG.s; drawBigMap(); }, { passive: false });
+  let chartDrag = null;
+  bigc.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    chartDrag = { x: e.clientX, y: e.clientY, cx: BIG.cx, cz: BIG.cz, moved: false };
+    bigc.setPointerCapture(e.pointerId);
+  });
+  bigc.addEventListener('pointermove', e => {
+    if (!chartDrag) return;
+    const r = bigc.getBoundingClientRect(), dx = e.clientX - chartDrag.x, dy = e.clientY - chartDrag.y;
+    if (Math.hypot(dx, dy) > 4) chartDrag.moved = true;
+    if (chartDrag.moved) { BIG.cx = chartDrag.cx - dx / r.width * 640 * BIG.s; BIG.cz = chartDrag.cz - dy / r.height * 640 * BIG.s; drawBigMap(); }
+  });
+  const endChartDrag = () => { if (chartDrag && chartDrag.moved) setTimeout(() => { chartDrag = null; }, 0); else chartDrag = null; };
+  bigc.addEventListener('pointerup', endChartDrag);
+  bigc.addEventListener('pointercancel', () => { chartDrag = null; });
   const STATE_unknown = { out: false };   // the chart shows the home waters, as it always has
   function drawBigMap() { drawMapTo(bctx, 640, 640, BIG.cx, BIG.cz, BIG.s, true); drawRouteOverlay(); }
   function drawRouteOverlay() {
@@ -8392,6 +8422,7 @@ window.__pgBoot = () => {
     bctx.fillStyle = '#d62929'; bctx.beginPath(); bctx.arc(x, y, 7, 0, Math.PI * 2); bctx.fill(); bctx.strokeStyle = '#fff3d6'; bctx.stroke(); bctx.restore();
   }
   bigc.addEventListener('click', e => {
+    if (chartDrag && chartDrag.moved) { chartDrag = null; return; }
     if (!routePicking || !deskSeated) return;
     const r = bigc.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * 640, py = (e.clientY - r.top) / r.height * 640;
     const tx = BIG.cx + (px - 320) * BIG.s, tz = BIG.cz + (py - 320) * BIG.s;
