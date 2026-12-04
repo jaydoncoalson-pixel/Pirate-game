@@ -205,14 +205,14 @@ function towerH(x, z) {
 // back down outside, and a harbour bay is dug into the long end: a round basin with a channel out to sea.
 function fortLocal(S, x, z) { const dx = x - S.x, dz = z - S.z; return [dx * S.ux + dz * S.uz, -dx * S.uz + dz * S.ux]; }
 function fortBayDist(S, u, v) {
-  const bu = S.A * 0.6, endU = ISLANDS[S.i].r * 1.28;
+  const bu = S.A * 0.6, endU = ISLANDS[S.i].r * 1.62;
   const d1 = Math.hypot(u - bu, v) - 120;                                      // the basin
   const t = Math.max(0, Math.min(1, (u - bu) / (endU - bu)));
   const d2 = Math.hypot(u - (bu + (endU - bu) * t), v) - 58;                  // broad channel through the shore into open sea
   return Math.min(d1, d2);
 }
 function fortHeight(S, x, z, h) {
-  const dx = x - S.x, dz = z - S.z, reach = ISLANDS[S.i].r * 1.4;
+  const dx = x - S.x, dz = z - S.z, reach = ISLANDS[S.i].r * 1.8;
   if (dx * dx + dz * dz > reach * reach) return h;
   const [u, v] = fortLocal(S, x, z), e = (Math.hypot(u / S.A, v / S.B) - 1) * S.B;
   const w = sstep(60, 6, e); h += (S.h - h) * w;
