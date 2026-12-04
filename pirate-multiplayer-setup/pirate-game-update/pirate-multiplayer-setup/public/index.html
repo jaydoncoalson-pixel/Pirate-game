@@ -10774,6 +10774,56 @@ window.__pgBoot = () => {
       row.append(info, b); body.appendChild(row);
     }
   }
+  // Deckhands scramble around a burning ship, running between deck spots as they
+  // fight the flames. Their original stations are restored when the burn ends.
+  function updateFirefightingCrew(r, dt) {
+    if (!r.deckCrew || !r.walk) return;
+    const W = r.walk;
+    for (const c of r.deckCrew) {
+      if (!c.fireHome) c.fireHome = c.lp.clone();
+      if (!c.fireTarget || c.firePause > 0) {
+        if (c.firePause > 0) { c.firePause -= dt; c.ch.update(dt, 0, false, false, null); continue; }
+        for (let k = 0; k < 12; k++) {
+          const z = (Math.random() - 0.5) * W.L * 0.62;
+          const half = W.F.pt(z / (W.L / 2), 1)[0] * 0.58;
+          const x = (Math.random() * 2 - 1) * half;
+          const y = shipFloor(x, z, r);
+          if (y !== null && !shipBlockedAt(x, z, y, r)) { c.fireTarget = new THREE.Vector3(x, y, z); break; }
+        }
+        if (!c.fireTarget) c.fireTarget = c.fireHome.clone();
+      }
+      const dx = c.fireTarget.x - c.lp.x, dz = c.fireTarget.z - c.lp.z, d = Math.hypot(dx, dz);
+      if (d < 0.45) {
+        c.fireTarget = null; c.firePause = 0.25 + Math.random() * 0.65;
+        c.ch.update(dt, 0, false, false, null);
+      } else {
+        const speed = 3.6, step = Math.min(d, speed * dt / (r.K || 1));
+        c.facing = angLerp(c.facing || 0, Math.atan2(dx, dz), Math.min(1, dt * 9));
+        c.lp.x += dx / d * step; c.lp.z += dz / d * step;
+        const fy = shipFloor(c.lp.x, c.lp.z, r); if (fy !== null) c.lp.y = fy;
+        c.ch.root.position.copy(c.lp); c.ch.root.rotation.set(0, c.facing, 0);
+        c.ch.update(dt, speed, false, false, null);
+      }
+    }
+  }
+  function restoreFirefightingCrew(r, dt) {
+    if (!r.deckCrew) return;
+    for (const c of r.deckCrew) {
+      if (!c.fireHome) continue;
+      const dx = c.fireHome.x - c.lp.x, dz = c.fireHome.z - c.lp.z, d = Math.hypot(dx, dz);
+      c.fireTarget = null; c.firePause = 0;
+      if (d > 0.12) {
+        const step = Math.min(d, 2.2 * dt / (r.K || 1));
+        c.facing = angLerp(c.facing || 0, Math.atan2(dx, dz), Math.min(1, dt * 7));
+        c.lp.x += dx / d * step; c.lp.z += dz / d * step;
+        const fy = shipFloor(c.lp.x, c.lp.z, r); if (fy !== null) c.lp.y = fy;
+      }
+      c.ch.root.position.copy(c.lp); c.ch.root.rotation.set(0, c.facing || 0, 0);
+      c.ch.update(dt, d > 0.12 ? 2.2 : 0, false, false, null);
+      if (d <= 0.12) { c.fireHome = null; c.fireTarget = null; }
+    }
+  }
+
   // per frame: ramming, chain-shot slows, burning hulls, the mortar's reload
   const MODFX = { mortarT: 0, ramT: 0, burnT: 0 };
   function updateModules(dt) {
@@ -10789,6 +10839,7 @@ window.__pgBoot = () => {
       if (r.slowT > 0) { r.slowT -= dt; if (!online || r.local) r.speed = Math.min(r.speed, 5); }
       if (r.burnT > 0) {
         r.burnT = Math.max(0, r.burnT - dt);
+        updateFirefightingCrew(r, dt);
         if (Math.random() < dt * 14) {
           const fx = r.x + (Math.random() - 0.5) * r.T.B * 0.85;
           const fz = r.z + (Math.random() - 0.5) * r.T.L * 0.75;
@@ -10797,6 +10848,8 @@ window.__pgBoot = () => {
           if (Math.random() < 0.45) puff(fx, fy + 1, fz, { color: 0x454545, size: 3, life: 2, grow: 2.2, vy: 3, op: 0.55 });
         }
         if (tick) damageShip(r, 6 * gunMul());
+      } else if (r.deckCrew && r.deckCrew.some(c => c.fireHome)) {
+        restoreFirefightingCrew(r, dt);
       }
     }
     if (ship && hasMod('ram') && !ship.sinking && Math.abs(ship.speed) > 8 && MODFX.ramT <= 0) {
