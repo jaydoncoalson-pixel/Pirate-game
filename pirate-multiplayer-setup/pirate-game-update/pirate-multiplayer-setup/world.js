@@ -206,7 +206,7 @@ function towerH(x, z) {
 function fortLocal(S, x, z) { const dx = x - S.x, dz = z - S.z; return [dx * S.ux + dz * S.uz, -dx * S.uz + dz * S.ux]; }
 function fortBayDist(S, u, v) {
   const bu = S.A * 0.6, endU = ISLANDS[S.i].r * 1.62;
-  const basinRadius = S.british ? 210 : 120, channelRadius = S.british ? 190 : 58;
+  const basinRadius = S.british ? 132 : 120, channelRadius = S.british ? 130 : 58;
   const d1 = Math.hypot(u - bu, v) - basinRadius;                             // the basin
   const t = Math.max(0, Math.min(1, (u - bu) / (endU - bu)));
   const d2 = Math.hypot(u - (bu + (endU - bu) * t), v) - channelRadius;       // wide channel through the shore into open sea
@@ -220,7 +220,7 @@ function fortHeight(S, x, z, h) {
   // Crown's Reach: remove the remaining crescent of beach around the harbour and turn it into open water.
   const db = fortBayDist(S, u, v);
   if (S.british) {
-    if (db < 230) h += (-7.6 - h) * sstep(250, 190, db);
+    if (db < 8) h += (-7.6 - h) * sstep(8, -5, db);
   } else {
     // Keep Fort Blackwater's original shallow quay and narrow sea channel.
     if (db < 95) h += (4.2 - h) * sstep(95, 58, db);
