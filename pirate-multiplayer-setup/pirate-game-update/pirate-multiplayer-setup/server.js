@@ -160,7 +160,7 @@ setInterval(() => { const now = Date.now(); for (const [k, t] of psunkSeen) if (
 // Each captain's game reports influence won for their side at an island (sinkings nearby, cargo sold there, its fort
 // stormed). The server keeps the tally (decaying slowly, so islands can change hands), caps how fast any one captain can
 // add to it, and tells everyone who holds what.
-const FW_ISLES = new Set(['Gull Island', 'Palm Key', 'Jungle Isle', 'Smoke Peak', 'Skull Isle', 'Port Coral', 'Turtle Cay', 'Mermaid Cove', 'Driftwood Isle', 'Thornback Isle', 'Greenhollow', 'Storm Reach', 'Tidewater Isle', "Corsair's Rest", 'Hollow Cay', 'Saltbone Key']);
+const FW_ISLES = new Set(['Gull Island', 'Palm Key', 'Jungle Isle', 'Smoke Peak', 'Skull Isle', 'Port Coral', 'Turtle Cay', 'Mermaid Cove', 'Driftwood Isle', 'Thornback Isle', 'Greenhollow', 'Storm Reach', 'Tidewater Isle', "Corsair's Rest", 'Hollow Cay', 'Saltbone Key', "Crown's Reach"]);
 const FW = new Map();   // island -> [navy, brethren]
 const fwOwner = e => { const [n, b] = e; if (Math.max(n, b) < 20) return null; return n > b * 1.1 ? 'navy' : b > n * 1.1 ? 'brethren' : null; };
 const fwSnap = () => { const o = {}; for (const [k, e] of FW) o[k] = [Math.round(e[0]), Math.round(e[1]), fwOwner(e)]; return o; };
