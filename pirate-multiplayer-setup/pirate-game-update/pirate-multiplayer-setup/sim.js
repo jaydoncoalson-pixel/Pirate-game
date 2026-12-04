@@ -110,13 +110,14 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
     r.wpt = { x: r.home.x, z: r.home.z };
   }
   function spawnBritish(r) {
-    const I = W.ISLANDS[22], a = Math.random() * Math.PI * 2, d = I.r * (1.8 + Math.random() * 0.35);
-    r.x = I.c.x + Math.cos(a) * d; r.z = I.c.y + Math.sin(a) * d;
+    const I = W.ISLANDS[22]; let placed = false;
+    for (let j = 0; j < 100 && !placed; j++) { const a = Math.random() * Math.PI * 2, d = I.r * (1.38 + Math.random() * 0.28), x = I.c.x + Math.cos(a) * d, z = I.c.y + Math.sin(a) * d; if (W.raidSea(x, z) && !W.blockedAt(r.T, x, z, 0)) { r.x = x; r.z = z; placed = true; } }
+    if (!placed) { const a = Math.random() * Math.PI * 2, d = I.r * 1.55; r.x = I.c.x + Math.cos(a) * d; r.z = I.c.y + Math.sin(a) * d; }
     britishWaypoint(r); r.heading = Math.atan2(I.c.x - r.x, I.c.y - r.z); r.speed = 11; r.steer = 0; r.hp = r.maxHp; r.state = 'patrol'; r.sinkT = 0; r.hostile = false;
     r.target = null; r.heldBy = null; r.lastHitBy = null; r.lastHitKr = false;
   }
   function britishWaypoint(r) {
-    const I = W.ISLANDS[22], a = Math.random() * Math.PI * 2, d = I.r * (1.8 + Math.random() * 2.2);
+    const I = W.ISLANDS[22], a = Math.random() * Math.PI * 2, d = I.r * (1.45 + Math.random() * 0.9);
     r.wpt = { x: I.c.x + Math.cos(a) * d, z: I.c.y + Math.sin(a) * d };
   }
   function spawnRaider(r, players) {
@@ -196,7 +197,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
       if (r.state === 'sinking') { r.sinkT += dt; if (r.sinkT > 8) { r.state = 'gone'; r.respawnT = r.raid ? (RAID.on ? 20 + Math.random() * 20 : Infinity) : 200; } continue; }   // in a raid, sunk raid ships are soon replaced
       if (r.leaving) {   // the raid is over: the fleet sails off over the horizon
         r.leaveT += dt; r.state = 'patrol'; r.target = null;
-        if (!r.wpt || Math.hypot(r.wpt.x - r.x, r.wpt.z - r.z) < 120) raiderWaypoint(r);
+        if (!r.wpt || Math.hypot(r.wpt.x - r.x, r.wpt.z - r.z) < 120) { if (r.british) britishWaypoint(r); else raiderWaypoint(r); }
         if (r.leaveT > 45) { r.state = 'gone'; r.respawnT = Infinity; r.leaving = false; continue; }
       }
       // nearest player ship that is crewed (someone sailing, on deck or below deck)
