@@ -837,7 +837,7 @@ window.__pgBoot = () => {
   function fortLocal(S, x, z) { const dx = x - S.x, dz = z - S.z; return [dx * S.ux + dz * S.uz, -dx * S.uz + dz * S.ux]; }
   function fortBayDist(S, u, v) {
   const bu = S.A * 0.6, endU = ISLANDS[S.i].r * 1.62;
-  const basinRadius = S.british ? 210 : 120, channelRadius = S.british ? 190 : 58;
+  const basinRadius = S.british ? 132 : 120, channelRadius = S.british ? 130 : 58;
   const d1 = Math.hypot(u - bu, v) - basinRadius;                             // the basin
   const t = Math.max(0, Math.min(1, (u - bu) / (endU - bu)));
   const d2 = Math.hypot(u - (bu + (endU - bu) * t), v) - channelRadius;       // wide channel through the shore into open sea
@@ -851,7 +851,7 @@ window.__pgBoot = () => {
   // Crown's Reach: remove the remaining crescent of beach around the harbour and turn it into open water.
   const db = fortBayDist(S, u, v);
   if (S.british) {
-    if (db < 230) h += (-7.6 - h) * sstep(250, 190, db);
+    if (db < 8) h += (-7.6 - h) * sstep(8, -5, db);
   } else {
     // Keep Fort Blackwater's original shallow quay and narrow sea channel.
     if (db < 95) h += (4.2 - h) * sstep(95, 58, db);
@@ -9974,11 +9974,11 @@ window.__pgBoot = () => {
       for (let y = -1.5; y <= 1.5; y += 1) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 10.5), iron); bar.position.set(2.7, y, 0); port.add(bar); }
     }
     // the sea gate: two great towers either side of the harbour channel, a beacon on one, and a chain boom slung between
-    { const vS = 68, uS = A * Math.sqrt(Math.max(0, 1 - (vS / B) * (vS / B)));
+    { const vS = 145, uS = A * Math.sqrt(Math.max(0, 1 - (vS / B) * (vS / B)));
       tower(uS, vS, 9, 22); tower(uS, -vS, 9, 22);
       // Long sea walls replace the low sandy banks on both sides of the approach.
       // They run from the inner harbour towers out beyond the shoreline, with deep stone footings.
-      const outerU = ISLANDS[S.i].r * 1.62, wallV = 78;
+      const outerU = ISLANDS[S.i].r * 1.62, wallV = 145;
       const seaWall = (v) => {
         const midU = (uS + outerU) * 0.5, len = outerU - uS;
         const p = W(midU, v), yaw = base;
@@ -10003,16 +10003,18 @@ window.__pgBoot = () => {
       tower(outerU, wallV, 13, 29); tower(outerU, -wallV, 13, 29);
       const gp = W(outerU, 0);
       const arch = new THREE.Mesh(new THREE.BoxGeometry(wallV * 2 + 18, 7, 13), stoneD);
-      arch.position.set(gp.x, 27, gp.y); arch.rotation.y = base; g.add(arch);
+      arch.position.set(gp.x, 37, gp.y); arch.rotation.y = base; g.add(arch);
       const lintel = new THREE.Mesh(new THREE.BoxGeometry(wallV * 2 + 22, 2, 15), stoneL);
-      lintel.position.set(gp.x, 31.5, gp.y); lintel.rotation.y = base; g.add(lintel);
+      lintel.position.set(gp.x, 41.5, gp.y); lintel.rotation.y = base; g.add(lintel);
       // Raised portcullis leaves the full ship channel open beneath the arch.
       const portcullis = new THREE.Group(); portcullis.position.set(gp.x, 16, gp.y); portcullis.rotation.y = base; g.add(portcullis);
-      for (let k = -7; k <= 7; k++) {
+      for (let k = -16; k <= 16; k++) {
         const bar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 14, 0.8), iron);
         bar.position.set(k * 8.5, 8, 0); portcullis.add(bar);
+      }
+      for (const y of [3, 10]) {
         const cross = new THREE.Mesh(new THREE.BoxGeometry(wallV * 2, 0.8, 1), iron);
-        cross.position.set(k * 8.5, 3, 0); portcullis.add(cross);
+        cross.position.set(0, y, 0); portcullis.add(cross);
       }
       const bp = W(uS, vS), bh = heightAt(bp.x, bp.y); const fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xff8a2a, transparent: true, depthWrite: false })); fire.position.set(bp.x, Math.max(bh, Y) + 26, bp.y); fire.scale.set(4, 5, 1); g.add(fire); campFires.push(fire);
       const links = []; const a = W(uS, vS), b2 = W(uS, -vS);
@@ -10038,7 +10040,7 @@ window.__pgBoot = () => {
         if (k % 4 === 0) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.8, 8), iron); const pb = BW(R + 2.4, am); b.position.set(pb.x, QY + 0.6, pb.y); g.add(b); }
         if (k % 4 === 2) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.06, 5, 10), iron); const pr = BW(R - 1.3, am); ring.position.set(pr.x, QY - 1.4, pr.y); ring.rotation.y = yaw; g.add(ring); }
         const pc = BW(R + 0.6, am); colliders.push({ x: pc.x, z: pc.y, r: 1.3 });
-        for (const rr of [R + 6, R + 14, R + 22, R + 30]) { const pp = BW(rr, am); paving.push(new THREE.Matrix4().compose(new THREE.Vector3(pp.x, QY + 0.02, pp.y), q, new THREE.Vector3(7.4, 0.12, L * rr / R + 0.1))); }
+        if (!S.british) for (const rr of [R + 6, R + 14, R + 22, R + 30]) { const pp = BW(rr, am); paving.push(new THREE.Matrix4().compose(new THREE.Vector3(pp.x, QY + 0.02, pp.y), q, new THREE.Vector3(7.4, 0.12, L * rr / R + 0.1))); }
       }
       instanced(new THREE.BoxGeometry(1, 1, 1), stoneD, quay, g); instanced(new THREE.BoxGeometry(1, 1, 1), stoneL, coping, g); instanced(new THREE.BoxGeometry(1, 1, 1), lam(0x7a756c), paving, g);
       // steps down to the water, here and there
@@ -10053,8 +10055,7 @@ window.__pgBoot = () => {
           m.group.position.set(px, 0, pz); m.group.rotation.y = Math.atan2(D.dir.x, D.dir.y); scene.add(m.group);
           (m.furl || []).forEach(f => { if (f.kind === 'sq') { f.pv.scale.y = 0.06; f.pv.scale.z = 0.2; } else f.pv.scale.z = 0.1; }); } catch (e) {}
       });
-      // a fourth ship riding at anchor in the middle of the basin
-      try { const m = makeShip('brig', { sail: S.british ? 0xe8e5d8 : 0x2a2a2a, hull: S.british ? 0x172c4b : 0x1c1c1c, trim: S.british ? 0xc8102e : 0x8a1a1a, flag: S.british ? 'british' : 'jolly' }), p = W(bu + 30, 25); m.group.position.set(p.x, 0, p.y); m.group.rotation.y = base + 2.2; scene.add(m.group); (m.furl || []).forEach(f => { if (f.kind === 'sq') { f.pv.scale.y = 0.06; f.pv.scale.z = 0.2; } else f.pv.scale.z = 0.1; }); } catch (e) {}
+      // Keep the British basin clear for ships to manoeuvre; the piers remain available for mooring.
       // cranes on the quay edge, each with a load on the hook
       for (const a of [Math.PI * 0.5, Math.PI * 0.81, Math.PI * 1.19, Math.PI * 1.5]) { const p = BW(R + 4, a), cr = new THREE.Group(); cr.position.set(p.x, QY, p.y); cr.rotation.y = Math.atan2(-(p.x - W(bu, 0).x), -(p.y - W(bu, 0).y)); g.add(cr);
         const mast = new THREE.Mesh(new THREE.BoxGeometry(0.7, 12, 0.7), wood); mast.position.y = 6; cr.add(mast);
