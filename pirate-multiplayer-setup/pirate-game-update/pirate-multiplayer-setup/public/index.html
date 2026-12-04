@@ -5712,6 +5712,29 @@ window.__pgBoot = () => {
       }
     }
   }
+  // Trade winds are a smooth, world-wide field: regions have prevailing directions,
+  // while strength and direction drift gradually with real time (shared between clients).
+  function getTradeWind(x, z) {
+    const now = Date.now() / 1000;
+    const regional = Math.atan2(
+      Math.sin(x * 0.000075 + z * 0.000021),
+      Math.cos(z * 0.000065 - x * 0.000018)
+    );
+    const direction = regional
+      + 0.24 * Math.sin(now * 0.0012 + x * 0.000025 - z * 0.000018)
+      + 0.16 * Math.sin(now * 0.00055 + z * 0.00004);
+    const strength = Math.max(0.12, Math.min(0.98,
+      0.52
+      + 0.24 * Math.sin(now * 0.0022 + x * 0.00006 + z * 0.000035)
+      + 0.20 * Math.sin(now * 0.0009 - x * 0.00003 + z * 0.00007)
+    ));
+    return { direction, strength };
+  }
+  function windCompass(direction) {
+    const names = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'];
+    return names[((Math.round(((direction % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 4))) % 8)];
+  }
+
   function updateShip(dt, t) {
     if (!ship || ship.tutWreck) return;   // (the opening's wreck is moved by the tutorial)
     const T = ship.T;
@@ -5829,9 +5852,15 @@ window.__pgBoot = () => {
     // stats or a long frame can never make the vessel jump to its destination.
     const requestedStep = ship.speed * dt;
     const step = autoRoute && autoRoute.active ? Math.min(requestedStep, T.speed * 1.6 * dt) : requestedStep;
-    // Open-water trade winds make long voyages quicker without changing ship stats
-    // or base speed. The bonus only applies once the sails are fully drawing.
-    const tradeWind = ship.sailSet > 0.72 && ship.sailTarget > 0.72 ? 1.4 : 1;
+    // Wind direction and strength affect the hull's actual travel, not its base speed.
+    // A following wind helps; a crosswind gives a little help; a headwind slows her down.
+    const wind = getTradeWind(ship.x, ship.z);
+    const sailsDrawing = ship.sailSet > 0.72 && ship.sailTarget > 0.72;
+    const travelHeading = ship.speed < 0 ? ship.heading + Math.PI : ship.heading;
+    const windAlignment = Math.cos(travelHeading - wind.direction);
+    const tradeWind = sailsDrawing
+      ? Math.max(0.72, Math.min(1.48, 1 + wind.strength * (0.04 + 0.44 * windAlignment)))
+      : 1;
     const travelStep = step * tradeWind;
     const nx = ship.x + sx * travelStep, nz = ship.z + sz * travelStep;
     if (Math.abs(nx) > VOID_EDGE + 2500 || Math.abs(nz) > VOID_EDGE + 2500) {   // far past the edge of the chart there's nothing at all to sail on (the Watcher comes long before this)
@@ -8241,6 +8270,16 @@ window.__pgBoot = () => {
   function drawMapTo(ctx, W, H, cx, cz, scale, big) {
     ctx.fillStyle = '#2d6a90'; ctx.fillRect(0, 0, W, H);
     const S = (x, z) => [W / 2 + (x - cx) / scale, H / 2 + (z - cz) / scale];
+    const drawWindArrow = (x, y, direction, len, alpha) => {
+      const dx = Math.sin(direction) * len, dy = Math.cos(direction) * len;
+      ctx.save(); ctx.strokeStyle = `rgba(235,248,255,${alpha})`; ctx.fillStyle = `rgba(235,248,255,${alpha})`;
+      ctx.lineWidth = big ? 1.8 : 1.5; ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); ctx.stroke();
+      const a = Math.atan2(dy, dx), h = len * 0.42;
+      ctx.beginPath(); ctx.moveTo(x + dx, y + dy);
+      ctx.lineTo(x + dx - Math.cos(a - 0.55) * h, y + dy - Math.sin(a - 0.55) * h);
+      ctx.lineTo(x + dx - Math.cos(a + 0.55) * h, y + dy - Math.sin(a + 0.55) * h);
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    };
     const blit = (img, N, mx, mz, size) => { const ppu = N / size, k = 1 / (scale * ppu);
       const sx = (cx - W / 2 * scale - mx) * ppu, sy = (cz - H / 2 * scale - mz) * ppu, sw = W / k, sh = H / k;
       const x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(N, sx + sw), y1 = Math.min(N, sy + sh);
@@ -8250,6 +8289,12 @@ window.__pgBoot = () => {
     if (big) { const step = scale > 60 ? 8000 : 2000; ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1; for (let i = -EDGE; i <= EDGE; i += step) { let [a, b] = S(i, 0); ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(a, H); ctx.stroke(); [a, b] = S(0, i); ctx.beginPath(); ctx.moveTo(0, b); ctx.lineTo(W, b); ctx.stroke(); } }
     if (big) { const [a, b] = S(-EDGE, -EDGE), [c, d] = S(EDGE, EDGE); ctx.strokeStyle = 'rgba(120,20,10,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(a, b, c - a, d - b); ctx.setLineDash([]);   // the edge of the chart
       const [e, f] = S(-VOID_EDGE, -VOID_EDGE), [g2, h2] = S(VOID_EDGE, VOID_EDGE); ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 3; ctx.strokeRect(e, f, g2 - e, h2 - f); }   // and the end of the sea, where the Watcher waits
+    // Faint arrows across the chart show how prevailing winds vary by region.
+    if (big) for (let gy = 105; gy < H - 55; gy += 145) for (let gx = 95; gx < W - 55; gx += 145) {
+      const wx = cx + (gx - W / 2) * scale, wz = cz + (gy - H / 2) * scale;
+      const regionalWind = getTradeWind(wx, wz);
+      drawWindArrow(gx, gy, regionalWind.direction, 8, 0.38);
+    }
     ctx.fillStyle = '#d6a868';
     for (const l of loot) if (l.respawn <= 0) { const [x, y] = S(l.x, l.z); if (x > -4 && x < W + 4 && y > -4 && y < H + 4) ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
     for (const I of ISLANDS) {
@@ -8299,6 +8344,12 @@ window.__pgBoot = () => {
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#8e1f1f'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(0, 3); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     ctx.fillStyle = '#fff3d6'; ctx.font = 'bold 13px Georgia'; ctx.textAlign = 'center'; ctx.fillText('N', W / 2, 16);
+    const localWind = getTradeWind(mp.x, mp.z);
+    const windCondition = localWind.strength > 0.72 ? 'Strong' : localWind.strength > 0.42 ? 'Moderate' : 'Light';
+    ctx.save(); ctx.fillStyle = 'rgba(10,24,31,0.78)'; ctx.fillRect(7, 24, big ? 178 : 145, 25);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = big ? '12px Georgia' : '10px Georgia'; ctx.fillStyle = '#fff3d6';
+    ctx.fillText(`Wind: ${windCondition} · ${windCompass(localWind.direction)}`, 13, 36);
+    drawWindArrow(W - 21, 36, localWind.direction, big ? 8 : 7, 0.95); ctx.restore();
   }
   let miniT = 0;
   function updateMinimap(dt) {
