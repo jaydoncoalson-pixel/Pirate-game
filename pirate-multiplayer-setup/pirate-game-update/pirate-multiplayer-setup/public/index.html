@@ -12029,7 +12029,7 @@ window.__pgBoot = () => {
     r.wpt = { x: r.home.x, z: r.home.z };
   }
   function spawnRaider(r) {
-    if (r.british) { const I = ISLANDS[22], a = Math.random() * 6.28, d = I.r * (1.8 + Math.random() * 0.35); r.x = I.c.x + Math.cos(a) * d; r.z = I.c.y + Math.sin(a) * d; raiderWaypoint(r); r.heading = Math.atan2(I.c.x - r.x, I.c.y - r.z); r.speed = 11; r.hp = r.maxHp; r.state = 'patrol'; r.sinkT = 0; r.hostile = false; r.group.rotation.set(0, r.heading, 0); scene.add(r.group); return; }
+    if (r.british) { const I = ISLANDS[22]; let placed = false; for (let j = 0; j < 80 && !placed; j++) { const a = Math.random() * 6.28, d = I.r * (2.0 + Math.random() * 1.8), x = I.c.x + Math.cos(a) * d, z = I.c.y + Math.sin(a) * d; if (raidSea(x, z) && !blockedAt(r, x, z, 0)) { r.x = x; r.z = z; placed = true; } } if (!placed) { const a = Math.random() * 6.28, d = I.r * 2.8; r.x = I.c.x + Math.cos(a) * d; r.z = I.c.y + Math.sin(a) * d; } raiderWaypoint(r); r.heading = Math.atan2(I.c.x - r.x, I.c.y - r.z); r.speed = 11; r.hp = r.maxHp; r.state = 'patrol'; r.sinkT = 0; r.hostile = false; r.group.visible = true; r.group.rotation.set(0, r.heading, 0); if (!r.group.parent) scene.add(r.group); return; }
     let ok = false;
     // half turn up in the old home waters, half somewhere within a few km of ye, so the wider sea isn't empty of them
     for (let i = 0; i < 60 && !ok; i++) { if (i % 2) { r.x = (Math.random() - 0.5) * 9000 * SPREAD; r.z = (Math.random() - 0.5) * 9000 * SPREAD; } else { const a = Math.random() * 6.28, d = 1400 + Math.random() * 3200; r.x = P.pos.x + Math.sin(a) * d; r.z = P.pos.z + Math.cos(a) * d; } ok = raidSea(r.x, r.z) && Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 1000 && !blockedAt(r, r.x, r.z, 0); }
@@ -12121,7 +12121,7 @@ window.__pgBoot = () => {
       bob(r, dt, t); krTilt(r, t);
       if (r.eHold) elderHoldRaider(r, t);   // seized by the Elder Serpent
       if (r.krLift > 0) { r.group.position.y += r.krLift; r.group.rotation.z += Math.sin(t * 11) * 0.25; r.group.rotation.x += Math.sin(t * 7) * 0.15; }   // hauled out of the sea by the Elder Kraken
-      r.group.visible = Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 6000;
+      r.group.visible = r.british || r.state === 'sinking' ? true : Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 6000;
       const cd = Math.hypot(r.x - P.pos.x, r.z - P.pos.z);
       if (!inInterior && cd < 700) {
         tmp2.set(r.x, r.group.position.y + r.T.H + 16, r.z).project(camera);
