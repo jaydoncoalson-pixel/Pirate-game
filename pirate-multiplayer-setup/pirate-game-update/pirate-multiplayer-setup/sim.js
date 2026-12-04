@@ -18,7 +18,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
     hp: 50, max: 50, state: 'idle', atkT: 0, slashT: 0, hitAt: 0, target: null, victim: null, wait: Math.random() * 3, deadT: 0,
   }));
   const raiders = W.RAIDER_SPAWNS.map(s => ({
-    home: s.home, T: s.T, galleon: s.galleon, maxHp: s.maxHp, baseHp: s.maxHp, raid: !!s.raid, leaving: false, leaveT: 0,
+    home: s.home, T: s.T, galleon: s.galleon, maxHp: s.maxHp, baseHp: s.maxHp, raid: !!s.raid, british: !!s.british, hostile: false, leaving: false, leaveT: 0,
     x: s.home.x, z: s.home.z, heading: 0, speed: 10, steer: 0, hp: s.maxHp, state: s.raid ? 'gone' : 'patrol',
     reload: { 1: 0, '-1': 0 }, wpt: null, blockT: 0, sinkT: 0, respawnT: 0, target: null, heldBy: null, lastHitBy: null, lastHitKr: false,
   }));
@@ -109,6 +109,16 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
     for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, d = (600 + Math.random() * 1800) * 1.6, x = r.x + Math.sin(a) * d, z = r.z + Math.cos(a) * d; if (W.raidSea(x, z)) { r.wpt = { x, z }; return; } }
     r.wpt = { x: r.home.x, z: r.home.z };
   }
+  function spawnBritish(r) {
+    const I = W.ISLANDS[22], a = Math.random() * Math.PI * 2, d = I.r * (1.8 + Math.random() * 0.35);
+    r.x = I.c.x + Math.cos(a) * d; r.z = I.c.y + Math.sin(a) * d;
+    britishWaypoint(r); r.heading = Math.atan2(I.c.x - r.x, I.c.y - r.z); r.speed = 11; r.steer = 0; r.hp = r.maxHp; r.state = 'patrol'; r.sinkT = 0; r.hostile = false;
+    r.target = null; r.heldBy = null; r.lastHitBy = null; r.lastHitKr = false;
+  }
+  function britishWaypoint(r) {
+    const I = W.ISLANDS[22], a = Math.random() * Math.PI * 2, d = I.r * (1.8 + Math.random() * 2.2);
+    r.wpt = { x: I.c.x + Math.cos(a) * d, z: I.c.y + Math.sin(a) * d };
+  }
   function spawnRaider(r, players) {
     const pts = [...players.values()].filter(q => q.p && typeof q.p.x === 'number').map(q => q.p);
     let ok = false;
@@ -182,7 +192,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
     const ships = shipTargets(players);
     for (const r of raiders) {
       for (const k in r.reload) r.reload[k] = Math.max(0, r.reload[k] - dt);
-      if (r.state === 'gone') { r.respawnT -= dt; if (r.respawnT <= 0) { if (r.raid) spawnRaidShip(r, players); else spawnRaider(r, players); } continue; }
+      if (r.state === 'gone') { r.respawnT -= dt; if (r.respawnT <= 0) { if (r.raid) spawnRaidShip(r, players); else if (r.british) spawnBritish(r); else spawnRaider(r, players); } continue; }
       if (r.state === 'sinking') { r.sinkT += dt; if (r.sinkT > 8) { r.state = 'gone'; r.respawnT = r.raid ? (RAID.on ? 20 + Math.random() * 20 : Infinity) : 200; } continue; }   // in a raid, sunk raid ships are soon replaced
       if (r.leaving) {   // the raid is over: the fleet sails off over the horizon
         r.leaveT += dt; r.state = 'patrol'; r.target = null;
@@ -191,8 +201,8 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
       }
       // nearest player ship that is crewed (someone sailing, on deck or below deck)
       let tg = null, td = 1e9;
-      for (const [id, q] of ships) { const dd = Math.hypot(q.p.sh.x - r.x, q.p.sh.z - r.z); if (dd < td) { td = dd; tg = { id, x: q.p.sh.x, z: q.p.sh.z }; } }
-      for (const [id, q] of players) if (q.p && (q.p.swm === 1 || q.p.wwk === 1 || q.p.rid >= 1) && !(q.p.sh && q.p.sh.a === 1) && typeof q.p.x === 'number') { const dd = Math.hypot(q.p.x - r.x, q.p.z - r.z); if (dd < td) { td = dd; tg = { id, x: q.p.x, z: q.p.z, swim: true }; } }   // a captain in the water is fair game too
+      for (const [id, q] of ships) { if (r.british && !r.hostile) continue; const dd = Math.hypot(q.p.sh.x - r.x, q.p.sh.z - r.z); if (dd < td) { td = dd; tg = { id, x: q.p.sh.x, z: q.p.sh.z }; } }
+      for (const [id, q] of players) if ((!r.british || r.hostile) && q.p && (q.p.swm === 1 || q.p.wwk === 1 || q.p.rid >= 1) && !(q.p.sh && q.p.sh.a === 1) && typeof q.p.x === 'number') { const dd = Math.hypot(q.p.x - r.x, q.p.z - r.z); if (dd < td) { td = dd; tg = { id, x: q.p.x, z: q.p.z, swim: true }; } }   // a captain in the water is fair game too
       let desired = r.heading, want = 14;
       // in a raid every Blackwater ship is out for blood: they spot ye from much further, sail harder and reload faster.
       // The raid fleet itself hunts down any ship at sea, wherever she is.
@@ -230,7 +240,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
     // the Elder Serpent sinks any ship in one bite (only the horn's owner has one, and he must be right there)
     if (elKill && el && hornOwns(q) && Math.hypot(el[0] - r.x, el[1] - r.z) < 700) r.hp = 0;
     else r.hp -= Math.max(0, Math.min(bigOk(players, from, big) ? 1000 : 60, +dmg || 0));
-    r.lastHitBy = from; r.lastHitKr = !!kr;
+    r.lastHitBy = from; r.lastHitKr = !!kr; if (r.british) r.hostile = true;
     if (r.hp <= 0) sinkRaider(r, from, r.lastHitKr);
   }
   function sinkRaider(r, by, kr) {
@@ -240,7 +250,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
     if (RAID.on && by && PLS.has(by)) { const k = RAID.kills.get(by) || { name: PLS.get(by).name, n: 0 }; k.n++; RAID.kills.set(by, k); broadcast('raidboard', { list: raidList(), best: bestList(), tier: RAID.tier }); }
   }
 
-  raiders.forEach(r => { if (r.raid) r.respawnT = Infinity; else spawnRaider(r, new Map()); });
+  raiders.forEach(r => { if (r.raid) r.respawnT = Infinity; else if (r.british) spawnBritish(r); else spawnRaider(r, new Map()); });
   // the Kraken and the sea serpents, shared by everyone
   const monsters = createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornOwns });
 
