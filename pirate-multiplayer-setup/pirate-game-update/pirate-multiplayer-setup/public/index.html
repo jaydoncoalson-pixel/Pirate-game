@@ -5829,7 +5829,11 @@ window.__pgBoot = () => {
     // stats or a long frame can never make the vessel jump to its destination.
     const requestedStep = ship.speed * dt;
     const step = autoRoute && autoRoute.active ? Math.min(requestedStep, T.speed * 1.6 * dt) : requestedStep;
-    const nx = ship.x + sx * step, nz = ship.z + sz * step;
+    // Open-water trade winds make long voyages quicker without changing ship stats
+    // or base speed. The bonus only applies once the sails are fully drawing.
+    const tradeWind = ship.sailSet > 0.72 && ship.sailTarget > 0.72 ? 1.4 : 1;
+    const travelStep = step * tradeWind;
+    const nx = ship.x + sx * travelStep, nz = ship.z + sz * travelStep;
     if (Math.abs(nx) > VOID_EDGE + 2500 || Math.abs(nz) > VOID_EDGE + 2500) {   // far past the edge of the chart there's nothing at all to sail on (the Watcher comes long before this)
       ship.speed *= 0.5;
     }
