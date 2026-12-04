@@ -3343,8 +3343,8 @@ window.__pgBoot = () => {
   // Fort Blackwater's harbour piers (keep in step with the other side): out from the quay toward the middle of the basin
   for (const S of SITES) if (S.kind === 'fort') for (const a of FORT_PIER_ANGLES) {
     const bu = S.A * 0.6, cx = S.x + S.ux * bu, cz = S.z + S.uz * bu, ox = Math.cos(a), ov = Math.sin(a);   // pier root direction from the basin centre (fort-local)
-    const wx = S.ux * ox - S.uz * ov, wz = S.uz * ox + S.ux * ov, base = new THREE.Vector2(cx + wx * 121, cz + wz * 121), dir = new THREE.Vector2(-wx, -wz);
-    DOCKS.push({ base, dir, perp: new THREE.Vector2(-dir.y, dir.x), len: 62, hw: 4, head: 11, headLen: 8, fort: true, fortSite: S.name });
+    const wx = S.ux * ox - S.uz * ov, wz = S.uz * ox + S.ux * ov, base = new THREE.Vector2(cx + wx * 95, cz + wz * 95), dir = new THREE.Vector2(-wx, -wz);
+    DOCKS.push({ base, dir, perp: new THREE.Vector2(-dir.y, dir.x), len: 90, hw: 6, head: 15, headLen: 12, fort: true, fortSite: S.name });
   }
   DOCKS.forEach(d => d.rr = Math.pow(d.len + d.headLen + d.head + 8, 2));
   function onDock(x, z) {
@@ -10053,7 +10053,8 @@ window.__pgBoot = () => {
         try { const m = makeShip(shipT, { sail: S.british ? 0xe8e5d8 : 0x2a2a2a, hull: S.british ? 0x172c4b : 0x1c1c1c, trim: S.british ? 0xc8102e : 0x8a1a1a, flag: S.british ? 'british' : 'jolly' }); const off = D.hw + m.T.B / 2 + 2.5, along = D.len * 0.55;
           const px = D.base.x + D.dir.x * along + D.perp.x * side * off, pz = D.base.y + D.dir.y * along + D.perp.y * side * off;
           m.group.position.set(px, 0, pz); m.group.rotation.y = Math.atan2(D.dir.x, D.dir.y); scene.add(m.group);
-          (m.furl || []).forEach(f => { if (f.kind === 'sq') { f.pv.scale.y = 0.06; f.pv.scale.z = 0.2; } else f.pv.scale.z = 0.1; }); } catch (e) {}
+          if (S.british) (m.furl || []).forEach(f => f.pv.scale.set(1, 1, 1));
+          else (m.furl || []).forEach(f => { if (f.kind === 'sq') { f.pv.scale.y = 0.06; f.pv.scale.z = 0.2; } else f.pv.scale.z = 0.1; }); } catch (e) {}
       });
       // Keep the British basin clear for ships to manoeuvre; the piers remain available for mooring.
       // cranes on the quay edge, each with a load on the hook
@@ -12025,12 +12026,12 @@ window.__pgBoot = () => {
   const raidSea = (x, z) => Math.abs(x) < EDGE - 300 && Math.abs(z) < EDGE - 300 && heightAt(x, z) < -6.5 && ISLANDS.every(I => Math.hypot(x - I.c.x, z - I.c.y) > I.r * 1.25 + 60);
   // pick somewhere new to sail to, anywhere on the open sea
   function raiderWaypoint(r) {
-    if (r.british) { const I = ISLANDS[22], a = Math.random() * 6.28, d = I.r * (1.8 + Math.random() * 2.2); r.wpt = { x: I.c.x + Math.cos(a) * d, z: I.c.y + Math.sin(a) * d }; return; }
+    if (r.british) { const I = ISLANDS[22], a = Math.random() * 6.28, d = I.r * (1.45 + Math.random() * 0.9); r.wpt = { x: I.c.x + Math.cos(a) * d, z: I.c.y + Math.sin(a) * d }; return; }
     for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, d = (600 + Math.random() * 1800) * 1.6, x = r.x + Math.sin(a) * d, z = r.z + Math.cos(a) * d; if (raidSea(x, z)) { r.wpt = { x, z }; return; } }
     r.wpt = { x: r.home.x, z: r.home.z };
   }
   function spawnRaider(r) {
-    if (r.british) { const I = ISLANDS[22]; let placed = false; for (let j = 0; j < 80 && !placed; j++) { const a = Math.random() * 6.28, d = I.r * (2.0 + Math.random() * 1.8), x = I.c.x + Math.cos(a) * d, z = I.c.y + Math.sin(a) * d; if (raidSea(x, z) && !blockedAt(r, x, z, 0)) { r.x = x; r.z = z; placed = true; } } if (!placed) { const a = Math.random() * 6.28, d = I.r * 2.8; r.x = I.c.x + Math.cos(a) * d; r.z = I.c.y + Math.sin(a) * d; } raiderWaypoint(r); r.heading = Math.atan2(I.c.x - r.x, I.c.y - r.z); r.speed = 11; r.hp = r.maxHp; r.state = 'patrol'; r.sinkT = 0; r.hostile = false; r.group.visible = true; r.group.rotation.set(0, r.heading, 0); if (!r.group.parent) scene.add(r.group); return; }
+    if (r.british) { const I = ISLANDS[22]; let placed = false; for (let j = 0; j < 80 && !placed; j++) { const a = Math.random() * 6.28, d = I.r * (1.38 + Math.random() * 0.28), x = I.c.x + Math.cos(a) * d, z = I.c.y + Math.sin(a) * d; if (raidSea(x, z) && !blockedAt(r, x, z, 0)) { r.x = x; r.z = z; placed = true; } } if (!placed) { const a = Math.random() * 6.28, d = I.r * 1.55; r.x = I.c.x + Math.cos(a) * d; r.z = I.c.y + Math.sin(a) * d; } raiderWaypoint(r); r.heading = Math.atan2(I.c.x - r.x, I.c.y - r.z); r.speed = 11; r.hp = r.maxHp; r.state = 'patrol'; r.sinkT = 0; r.hostile = false; r.group.visible = true; r.group.rotation.set(0, r.heading, 0); if (!r.group.parent) scene.add(r.group); return; }
     let ok = false;
     // half turn up in the old home waters, half somewhere within a few km of ye, so the wider sea isn't empty of them
     for (let i = 0; i < 60 && !ok; i++) { if (i % 2) { r.x = (Math.random() - 0.5) * 9000 * SPREAD; r.z = (Math.random() - 0.5) * 9000 * SPREAD; } else { const a = Math.random() * 6.28, d = 1400 + Math.random() * 3200; r.x = P.pos.x + Math.sin(a) * d; r.z = P.pos.z + Math.cos(a) * d; } ok = raidSea(r.x, r.z) && Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 1000 && !blockedAt(r, r.x, r.z, 0); }
