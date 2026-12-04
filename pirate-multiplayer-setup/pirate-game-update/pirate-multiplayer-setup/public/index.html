@@ -5838,6 +5838,23 @@ window.__pgBoot = () => {
       ship.sailTarget = 1; ship.speed += (T.speed * seaBuff * Math.max(0.15, ship.sailSet) - ship.speed) * Math.min(1, dt * 0.5); ship.steer *= 1 - dt * 2;
     } else if (TUT.cruise) { ship.sailTarget = 1; ship.speed += (T.speed * 0.5 * Math.max(0.2, ship.sailSet) - ship.speed) * Math.min(1, dt * 0.5); ship.steer *= 1 - dt * 2; }   // the opening: the crew keep her under way
     else { ship.speed *= 1 - dt * 0.8; ship.steer *= 1 - dt * 2; if (Math.abs(ship.speed) < 1) ship.sailTarget = 0.12; }
+    // Optional wind assist reefs the sails automatically in a strong headwind.
+    // It eases them back out when the heading improves, without changing ship base speed.
+    if (!ship.submerged) {
+      const windAssistData = getTradeWind(ship.x, ship.z);
+      const assistHeading = ship.speed < 0 ? ship.heading + Math.PI : ship.heading;
+      const assistAlignment = Math.cos(assistHeading - windAssistData.direction);
+      const shouldReef = WIND_ASSIST.on && windAssistData.strength > 0.32 && assistAlignment < -0.38;
+      if (shouldReef && !ship.windAssistFurled) {
+        ship.windAssistFurled = true;
+        toast('Strong headwind! The crew are reefing the sails. Press N to toggle wind assist.');
+      } else if (!shouldReef && ship.windAssistFurled) {
+        ship.windAssistFurled = false;
+        if (ship.sailTarget < 0.75) ship.sailTarget = 1;
+        if (WIND_ASSIST.on) toast('The wind has shifted. The crew are raising the sails.');
+      }
+      if (ship.windAssistFurled) ship.sailTarget = 0.62;
+    }
     { // the crew set or furl the sails
       const ds = ship.sailTarget - ship.sailSet;
       ship.sailSet += Math.max(-dt * 0.22, Math.min(dt * 0.22, ds));
@@ -5959,6 +5976,7 @@ window.__pgBoot = () => {
     return Math.hypot(PL.x - ship.helm.x, PL.z - ship.helm.z) * ship.K < 4 && Math.abs(PL.y - ship.helm.y) < 1.2;
   }
   const SAIL_LOCK = { on: false };
+  const WIND_ASSIST = { on: true };
   function sailLock(on) {
     if (on === SAIL_LOCK.on) return; SAIL_LOCK.on = on;
     toast(on ? 'Sails locked: she\'ll hold full sail and her course, even when ye leave the wheel. X or S to let them go.' : 'Sails unlocked.');
@@ -8488,6 +8506,7 @@ window.__pgBoot = () => {
     if (k === 'j' && !e.repeat && !talk && !uiOpen) throwSmoke();
     if (k === 'y' && !e.repeat && !talk && !uiOpen) quickEat();
     if (k === 'x' && !e.repeat && !talk && !uiOpen && sailing && ship && !autoRoute) sailLock(!SAIL_LOCK.on);
+    if (k === 'n' && !e.repeat && !talk && !uiOpen && sailing && ship) { WIND_ASSIST.on = !WIND_ASSIST.on; if (!WIND_ASSIST.on && ship.windAssistFurled) { ship.windAssistFurled = false; ship.sailTarget = 1; } toast(WIND_ASSIST.on ? 'Wind assist on: the crew will reef sails in strong headwinds.' : 'Wind assist off: ye control the sails yourself.'); }
     if (k === 'u' && !e.repeat && !talk && !uiOpen) { const tp = nearTradePost(); if (tp) openTrade(tp); }
     if (talk && talk.options && k >= '1' && k <= '9') chooseShip(+k - 1);
     if (!talk && !(sailing && ship && ship.submerged) && !e.repeat && (k === 'c' || k === 'q' || k === 'm' || k === 'i')) toggleUI({ c: 'custom', q: 'quests', m: 'map', i: 'forge' }[k]);
