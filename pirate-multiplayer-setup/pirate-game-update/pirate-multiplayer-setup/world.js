@@ -114,7 +114,7 @@ SITES.forEach(S => {
     const F = S.i === 0 ? { origin: TOWN, dir: DOCK_DIR } : PORT_FRAME;
     S.x = F.origin.x + F.dir.x * S.u; S.z = F.origin.y + F.dir.y * S.u; S.h = 4.2;
   } else if (S.kind === 'fort') {
-    S.x = I.c.x; S.z = I.c.y; S.ux = I.cs; S.uz = I.sn;   // its long axis runs along the island's
+    S.x = I.c.x; S.z = I.c.y; S.ux = S.british ? I.toHome.x : I.cs; S.uz = S.british ? I.toHome.y : I.sn;   // its long axis runs along the island's
   } else {
     const ca = Math.cos(S.a), sa = Math.sin(S.a), dx = I.toHome.x * ca - I.toHome.y * sa, dz = I.toHome.x * sa + I.toHome.y * ca;
     let f = S.f, x = I.c.x + dx * I.r * f, z = I.c.y + dz * I.r * f;
@@ -205,18 +205,21 @@ function towerH(x, z) {
 // back down outside, and a harbour bay is dug into the long end: a round basin with a channel out to sea.
 function fortLocal(S, x, z) { const dx = x - S.x, dz = z - S.z; return [dx * S.ux + dz * S.uz, -dx * S.uz + dz * S.ux]; }
 function fortBayDist(S, u, v) {
-  const bu = S.A * 0.6, d1 = Math.hypot(u - bu, v) - 120;                       // the basin
-  const t = Math.max(0, Math.min(1, (u - bu) / (S.A + 140 - bu))), d2 = Math.hypot(u - (bu + (S.A + 140 - bu) * t), v) - 42;   // the channel out
+  const bu = S.A * 0.6, endU = ISLANDS[S.i].r * 1.28;
+  const d1 = Math.hypot(u - bu, v) - 120;                                      // the basin
+  const t = Math.max(0, Math.min(1, (u - bu) / (endU - bu)));
+  const d2 = Math.hypot(u - (bu + (endU - bu) * t), v) - 58;                  // broad channel through the shore into open sea
   return Math.min(d1, d2);
 }
 function fortHeight(S, x, z, h) {
-  const dx = x - S.x, dz = z - S.z; if (dx * dx + dz * dz > (S.A + 200) * (S.A + 200)) return h;
-  const [u, v] = fortLocal(S, x, z), e = (Math.hypot(u / S.A, v / S.B) - 1) * S.B;   // roughly metres outside the wall line
+  const dx = x - S.x, dz = z - S.z, reach = ISLANDS[S.i].r * 1.4;
+  if (dx * dx + dz * dz > reach * reach) return h;
+  const [u, v] = fortLocal(S, x, z), e = (Math.hypot(u / S.A, v / S.B) - 1) * S.B;
   const w = sstep(60, 6, e); h += (S.h - h) * w;
-  // the harbour: a low quayside terrace round the basin (at dock level), ramping up to the fort, then a sheer quay wall into deep water
+  // Level the quay and carve the navigable channel continuously through the island to open sea.
   const db = fortBayDist(S, u, v);
-  if (db < 95 && w > 0.01) h += (4.2 + (S.h - 4.2) * sstep(55, 95, db) - h) * w;
-  if (db < 4) h += (-7.6 - h) * sstep(4, -1, db);
+  if (db < 95) h += (4.2 - h) * sstep(95, 58, db);
+  if (db < 5) h += (-7.6 - h) * sstep(5, -1, db);
   return h;
 }
 function heightAt(x, z) { let h = Math.max(mistRockH(x, z), towerH(x, z)); for (const I of ISLANDS) { const v = islandHeight(I, x, z); if (v > h) h = v; } return h; }
