@@ -65,6 +65,8 @@ const ISLANDS = [
   { name: 'Tidewater Isle', c: new V2(6000, 700), r: 200, kind: 'sandbar', hill: 20, seed: 157, aspect: 1.4, rot: 0.2 },
   { name: 'Coldwater Isle', c: new V2(-2700, 5900), r: 130, kind: 'islet', hill: 24, seed: 163, aspect: 1.3, rot: 0.8 },
   { name: 'Sunken Crown', c: new V2(2900, 2500), r: 100, kind: 'islet', hill: 14, seed: 167, aspect: 1.5, rot: -1.2 },
+  // Crown's Reach: the British island stronghold, placed across the chart from Skull Isle.
+  { name: "Crown's Reach", c: new V2(-9000, 9000), r: 360, kind: 'port', hill: 105, seed: 173, rough: 0.28, aspect: 1.25, rot: -0.35 },
 ];
 ISLANDS.forEach(I => {
   if (I.kind !== 'home') { I.c.multiplyScalar(WS); I.r *= IRS; }
