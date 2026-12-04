@@ -5694,7 +5694,7 @@ window.__pgBoot = () => {
     if (!ship || ship.sinking || ship.submerged) return;
     const others = [];
     for (const p of MP.peers.values()) if (p.ship && p.ship.group.parent && p.tgt && p.tgt.sh) others.push({ e: p.ship, x: p.ship.x, z: p.ship.z, h: p.ship.heading, L: p.ship.T.L, B: p.ship.T.B, vx: p.shipVx || 0, vz: p.shipVz || 0, name: `${p.name}'s ship`, peer: p.peer });
-    for (const r of raiders) if (r.group && r.group.parent && r.state !== 'gone' && r.state !== 'sinking') others.push({ e: r, x: r.x, z: r.z, h: r.heading, L: r.T.L, B: r.T.B, vx: Math.sin(r.heading) * (r.speed || 0), vz: Math.cos(r.heading) * (r.speed || 0), name: r.galleon ? 'a Blackwater galleon' : 'a Blackwater raider', raider: r });
+    for (const r of raiders) if (r.group && r.group.parent && r.state !== 'gone' && r.state !== 'sinking') others.push({ e: r, x: r.x, z: r.z, h: r.heading, L: r.T.L, B: r.T.B, vx: Math.sin(r.heading) * (r.speed || 0), vz: Math.cos(r.heading) * (r.speed || 0), name: r.british ? (r.galleon ? 'a Royal Navy galleon' : 'a British patrol brig') : r.galleon ? 'a Blackwater galleon' : 'a Blackwater raider', raider: r });
     const A = hullCircles(ship.x, ship.z, ship.heading, ship.T.L, ship.T.B, _hcA);
     for (const o of others) {
       if (Math.hypot(o.x - ship.x, o.z - ship.z) > (ship.T.L + o.L) * 0.6) continue;
@@ -11982,10 +11982,12 @@ window.__pgBoot = () => {
   const raidSea = (x, z) => Math.abs(x) < EDGE - 300 && Math.abs(z) < EDGE - 300 && heightAt(x, z) < -6.5 && ISLANDS.every(I => Math.hypot(x - I.c.x, z - I.c.y) > I.r * 1.25 + 60);
   // pick somewhere new to sail to, anywhere on the open sea
   function raiderWaypoint(r) {
+    if (r.british) { const I = ISLANDS[22], a = Math.random() * 6.28, d = I.r * (1.8 + Math.random() * 2.2); r.wpt = { x: I.c.x + Math.cos(a) * d, z: I.c.y + Math.sin(a) * d }; return; }
     for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, d = (600 + Math.random() * 1800) * 1.6, x = r.x + Math.sin(a) * d, z = r.z + Math.cos(a) * d; if (raidSea(x, z)) { r.wpt = { x, z }; return; } }
     r.wpt = { x: r.home.x, z: r.home.z };
   }
   function spawnRaider(r) {
+    if (r.british) { const I = ISLANDS[22], a = Math.random() * 6.28, d = I.r * (1.8 + Math.random() * 0.35); r.x = I.c.x + Math.cos(a) * d; r.z = I.c.y + Math.sin(a) * d; raiderWaypoint(r); r.heading = Math.atan2(I.c.x - r.x, I.c.y - r.z); r.speed = 11; r.hp = r.maxHp; r.state = 'patrol'; r.sinkT = 0; r.hostile = false; r.group.rotation.set(0, r.heading, 0); scene.add(r.group); return; }
     let ok = false;
     // half turn up in the old home waters, half somewhere within a few km of ye, so the wider sea isn't empty of them
     for (let i = 0; i < 60 && !ok; i++) { if (i % 2) { r.x = (Math.random() - 0.5) * 9000 * SPREAD; r.z = (Math.random() - 0.5) * 9000 * SPREAD; } else { const a = Math.random() * 6.28, d = 1400 + Math.random() * 3200; r.x = P.pos.x + Math.sin(a) * d; r.z = P.pos.z + Math.cos(a) * d; } ok = raidSea(r.x, r.z) && Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 1000 && !blockedAt(r, r.x, r.z, 0); }
@@ -11997,10 +11999,11 @@ window.__pgBoot = () => {
   }
   [[2500, -1700, 'brig'], [-2300, -700, 'brig'], [3200, 1400, 'brig'], [-3400, 3400, 'brig'], [1800, 3600, 'brig'], [-3600, -3200, 'galleon'], [3800, -3800, 'galleon'], [300, -2400, 'galleon']].map(([x, z, k]) => [x * WS, z * WS, k])
     .concat(Array.from({ length: 16 }, (_, k) => [0, 0, k % 3 === 2 ? 'galleon' : 'brig', true]))   // the Blackwater raid fleet: only at sea during a raid (same 16 as the server's)
-    .forEach(([x, z, kind, raid]) => makeRaider(x, z, kind, raid));
-  function makeRaider(x, z, kind, raid) {
+    .concat(Array.from({ length: 4 }, (_, k) => { const I = ISLANDS[22], a = k / 4 * Math.PI * 2, d = I.r * 2.1; return [I.c.x + Math.cos(a) * d, I.c.y + Math.sin(a) * d, k === 3 ? 'galleon' : 'brig', false, true]; })) // Royal Navy patrol fleet at Crown's Reach
+    .forEach(([x, z, kind, raid, british]) => makeRaider(x, z, kind, raid, british));
+  function makeRaider(x, z, kind, raid, british = false) {
     const gal = kind === 'galleon';
-    const m = makeShip(kind, { sail: 0x2a2a2a, hull: 0x2a2421, trim: 0x8e1f1f, flag: 'jolly' });
+    const m = makeShip(kind, british ? { sail: 0xe8e4d4, hull: 0x172b45, trim: 0xc7a45b, flag: 'red' } : { sail: 0x2a2a2a, hull: 0x2a2421, trim: 0x8e1f1f, flag: 'jolly' });
     m.furl.forEach(f => { f.pv.scale.set(1, 1, 1); });
     const nCrew = gal ? 7 : 4, span = gal ? 3.2 : 3, z0s = -(nCrew - 1) * span / 2;
     for (let k = 0; k < nCrew; k++) {
@@ -12009,8 +12012,8 @@ window.__pgBoot = () => {
       addProp(ch, 'blade');
       (m.deckCrew || (m.deckCrew = [])).push({ ch, lp: ch.root.position, facing: ch.root.rotation.y });
     }
-    const r = Object.assign(m, { home: { x, z }, maxHp: gal ? 520 : 230, galleon: gal, wp: Math.random() * 6.28, reload: { 1: 0, '-1': 0 }, steer: 0 });
-    const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = (gal ? 'Blackwater galleon' : 'Blackwater raider') + '<div class="ehp"><div></div></div>'; tagLayer.appendChild(tag);
+    const r = Object.assign(m, { home: { x, z }, maxHp: gal ? 520 : 230, galleon: gal, british, hostile: false, wp: Math.random() * 6.28, reload: { 1: 0, '-1': 0 }, steer: 0 });
+    const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = (british ? (gal ? 'Royal Navy galleon' : 'British patrol brig') : gal ? 'Blackwater galleon' : 'Blackwater raider') + '<div class="ehp"><div></div></div>'; tagLayer.appendChild(tag);
     r.tag = tag; r.bar = tag.querySelector('.ehp div');
     if (raid) { r.raid = true; r.state = 'gone'; r.respawnT = Infinity; tag.style.display = 'none'; } else spawnRaider(r);
     enableShadows(m.group); raiders.push(r); return r;
@@ -12032,7 +12035,7 @@ window.__pgBoot = () => {
   function updateRaiders(dt, t) {
     const target0 = ship && !ship.sinking && !ship.submerged && (sailing || onShip || inInterior) ? ship : (krSwimming() || seaRunning() || RIDE.on) && !DUN.on ? P.pos : null;   // in the water, or running on it, ye're the target
     for (const r of raiders) {
-      const target = TUT.on && !r.tut ? null : target0;   // the opening: only its own raiders come for ye
+      const target = (TUT.on && !r.tut) || (r.british && !r.hostile) ? null : target0;   // the opening: only its own raiders come for ye
       // Online, the server sails the raiders; this only follows its snapshots.
       const net = !!(window.__mpRaiderSync && window.__mpRaiderSync(r, dt));
       if (r.state === 'gone') { if (!net) { r.respawnT -= dt; if (r.respawnT <= 0) spawnRaider(r); } continue; }
