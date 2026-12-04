@@ -3287,7 +3287,7 @@ window.__pgBoot = () => {
   // Add dedicated timber piers to the remaining named spawn islands. Each pier
   // faces Gull Island, sits at the island's shoreline, and uses the same geometry
   // and walkable-collision rules as the two original harbours.
-  const EXTRA_DOCK_ISLANDS = [1, 2, 3, 4, 8, 9]; // Palm Key, Jungle Isle, Smoke Peak, Skull Isle, Mermaid Cove, Driftwood Isle
+  const EXTRA_DOCK_ISLANDS = [1, 2, 3, 8, 9]; // Palm Key, Jungle Isle, Smoke Peak, Mermaid Cove, Driftwood Isle
   for (const islandIndex of EXTRA_DOCK_ISLANDS) {
     const I = ISLANDS[islandIndex], dir = I.toHome.clone().normalize();
     // Start farther inland so the pier visibly meets the beach, while extending
