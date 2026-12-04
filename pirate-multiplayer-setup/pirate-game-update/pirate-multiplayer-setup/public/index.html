@@ -5500,8 +5500,10 @@ window.__pgBoot = () => {
     if (ship && onShip) detach();
     if (ship && ship.crew) ship.crew.forEach(c => c.tag.remove());
     if (ship) scene.remove(ship.group);
-    const m = buildPlayerShip(key), at = dockWorld(0, DOCK_LEN + DOCK_HEADLEN + m.T.B / 2 + 3);
-    ship = Object.assign(m, { x: at.x, z: at.y, heading: Math.atan2(PERP.x, PERP.y), speed: 0, steer: 0, pitch: 0, roll: 0, diveDepth: -22, sailSet: 0.12, sailTarget: 0.12, hp: shipMaxHp(m, key), maxHp: shipMaxHp(m, key), reload: { 1: 0, '-1': 0 } });
+    const m = buildPlayerShip(key), at = dockWorld(0, DOCK_LEN + DOCK_HEADLEN + m.T.L / 2 + 12);
+    // Spawn beyond the end of the T-pier, with the bow pointing out to sea.
+    // Using the beam width here placed the hull across the pier and left it blocked on departure.
+    ship = Object.assign(m, { x: at.x, z: at.y, heading: Math.atan2(DOCK_DIR.x, DOCK_DIR.y), speed: 0, steer: 0, pitch: 0, roll: 0, diveDepth: -22, sailSet: 0.12, sailTarget: 0.12, hp: shipMaxHp(m, key), maxHp: shipMaxHp(m, key), reload: { 1: 0, '-1': 0 } });
     STATE.shipKey = key; save();
     spawnCrew();
     enableShadows(m.group);
