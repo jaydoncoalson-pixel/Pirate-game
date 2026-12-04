@@ -8323,11 +8323,20 @@ window.__pgBoot = () => {
       const [x, y] = S(I.c.x, I.c.y), r = Math.max(2.5, I.r / scale);
       if (x < -I.r / scale * 2 - 80 || x > W + I.r / scale * 2 + 80 || y < -I.r / scale * 2 - 80 || y > H + I.r / scale * 2 + 80) continue;
       if (!discovered(I.name)) {
-        ctx.save();
+        // Keep undiscovered land concealed without drawing obvious circular markers.
+        // An irregular open-water mask blends into the surrounding sea.
         const cover = Math.max(5, I.r * 1.85 / scale);
-        ctx.fillStyle = '#2d6a90'; ctx.strokeStyle = 'rgba(17,55,78,.55)'; ctx.lineWidth = Math.max(1, cover * 0.035);
-        ctx.beginPath(); ctx.arc(x, y, cover, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        if (big) { ctx.setLineDash([5, 7]); ctx.strokeStyle = 'rgba(220,235,225,.18)'; ctx.beginPath(); ctx.arc(x, y, cover * 0.82, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.save();
+        ctx.fillStyle = '#2d6a90';
+        ctx.beginPath();
+        for (let n = 0; n <= 40; n++) {
+          const a = n / 40 * Math.PI * 2;
+          const wobble = 0.88 + 0.075 * Math.sin(a * 3 + I.c.x * 0.0007) + 0.045 * Math.sin(a * 5 + I.c.y * 0.0009);
+          const px = x + Math.cos(a) * cover * wobble;
+          const py = y + Math.sin(a) * cover * wobble;
+          if (n === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.fill();
         ctx.restore();
         continue;
       }
