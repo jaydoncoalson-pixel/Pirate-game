@@ -1127,18 +1127,31 @@ window.__pgBoot = () => {
     const W = (lx, lz) => D.base.clone().addScaledVector(D.dir, lz).addScaledVector(D.perp, -lx);   // dock -> world
     const col = (lx, lz, r) => { const w = W(lx, lz); colliders.push({ x: w.x, z: w.y, r }); };
     const top = DECK_Y + 0.25, hw = D.hw, L = D.len, HH = D.head, HL = D.headLen;
-    // decking: planks laid across, each a touch different, with hairline gaps
+    const ruined = D.extraIsland === 'Jungle Isle';
+    // Jungle Isle's pier is old and neglected: scattered missing boards and
+    // uneven planks, while leaving a mostly safe central route to walk along.
     const pl = [[], [], []];
-    for (let z = -2.6; z < L; z += 0.5) pl[(Math.random() * 3) | 0].push(dkM((Math.random() - 0.5) * 0.08, DECK_Y + 0.17, z, hw * 2, 1, 1, 0, (Math.random() - 0.5) * 0.012, 0));
-    for (let z = L - 1; z < L + HL; z += 0.5) pl[(Math.random() * 3) | 0].push(dkM(0, DECK_Y + 0.17, z, HH * 2, 1, 1, 0, (Math.random() - 0.5) * 0.008, 0));
+    for (let z = -2.6; z < L; z += 0.5) {
+      if (ruined && z > 5 && z < L - 3 && Math.random() < 0.13) continue;
+      const x = ruined ? (Math.random() - 0.5) * 0.22 : (Math.random() - 0.5) * 0.08;
+      pl[(Math.random() * 3) | 0].push(dkM(x, DECK_Y + 0.17, z, hw * 2, 1, 1, 0, (Math.random() - 0.5) * (ruined ? 0.05 : 0.012), ruined ? (Math.random() - 0.5) * 0.025 : 0));
+    }
+    for (let z = L - 1; z < L + HL; z += 0.5) {
+      if (ruined && Math.random() < 0.09) continue;
+      pl[(Math.random() * 3) | 0].push(dkM(0, DECK_Y + 0.17, z, HH * 2, 1, 1, 0, (Math.random() - 0.5) * 0.025, ruined ? (Math.random() - 0.5) * 0.02 : 0));
+    }
     instanced(DK_PLANK, DK.plankA, pl[0], g); instanced(DK_PLANK, DK.plankB, pl[1], g); instanced(DK_PLANK, DK.plankC, pl[2], g);
     const beams = [], piles = [], braces = [];
     // stringers under the deck, and caps across each bent of piles
     [-hw + 0.5, 0, hw - 0.5].forEach(x => beams.push(dkM(x, DECK_Y - 0.25, (L - 3) / 2, 0.35, 0.45, L + 3, 0, 0, 0)));
     for (let x = -HH + 0.6; x <= HH - 0.6; x += (HH * 2 - 1.2) / 6) beams.push(dkM(x, DECK_Y - 0.25, L + HL / 2 - 0.5, 0.35, 0.45, HL, 0, 0, 0));
-    // edge curbs (rub rails)
-    [-hw + 0.15, hw - 0.15].forEach(x => beams.push(dkM(x, DECK_Y + 0.38, (L - 3) / 2, 0.3, 0.25, L - 3, 0, 0, 0)));
-    beams.push(dkM(0, DECK_Y + 0.38, L + HL - 0.85, HH * 2, 0.25, 0.3, 0, 0, 0));
+    // edge curbs (rub rails); Jungle Isle has long sections broken away
+    [-hw + 0.15, hw - 0.15].forEach(x => {
+      if (!ruined) beams.push(dkM(x, DECK_Y + 0.38, (L - 3) / 2, 0.3, 0.25, L - 3, 0, 0, 0));
+      else for (let z = 5; z < L - 4; z += 13) if (Math.random() > 0.35)
+        beams.push(dkM(x, DECK_Y + 0.38, z, 0.3, 0.25, 7 + Math.random() * 3, 0, 0, (Math.random() - 0.5) * 0.04));
+    });
+    if (!ruined) beams.push(dkM(0, DECK_Y + 0.38, L + HL - 0.85, HH * 2, 0.25, 0.3, 0, 0, 0));
     [-HH + 0.15, HH - 0.15].forEach(x => beams.push(dkM(x, DECK_Y + 0.38, L + HL / 2 - 0.5, 0.3, 0.25, HL, 0, 0, 0)));
     // pilings: paired bents every 5 m with X-bracing between, a grid under the head
     const pile = (x, z, ex = 0) => piles.push(dkM(x, DECK_Y - 0.05 + ex, z, 1, 12 + ex, 1, (Math.random() - 0.5) * 0.04, 0, (Math.random() - 0.5) * 0.04));
@@ -1149,6 +1162,26 @@ window.__pgBoot = () => {
     }
     for (let x = -HH; x <= HH + 0.01; x += HH / 3) for (let z = L; z <= L + HL; z += HL / 2) pile(x, z, (Math.abs(x) > HH - 1 || z > L + HL - 1) ? 0.9 : 0);   // corner piles stand proud as posts
     instanced(DK_BEAM, DK.beam, beams, g); instanced(DK_BEAM, DK.beam, braces, g); instanced(DK_PILE, DK.pile, piles, g);
+    if (ruined) {
+      // Mossy debris, snapped rail ends, and hanging jungle vines sell the age
+      // without blocking the main walking lane across the pier.
+      const moss = lam(0x354b2c), algae = lam(0x536044), splinter = lam(0x493522);
+      for (let n = 0; n < 34; n++) {
+        const x = (Math.random() - 0.5) * (hw * 1.7), z = 4 + Math.random() * (L + HL - 6);
+        const patch = new THREE.Mesh(new THREE.BoxGeometry(0.35 + Math.random() * 0.8, 0.035, 0.25 + Math.random() * 0.65), n % 2 ? moss : algae);
+        patch.position.set(x, DECK_Y + 0.7, z); patch.rotation.y = Math.random() * Math.PI; g.add(patch);
+      }
+      for (let n = 0; n < 15; n++) {
+        const x = (Math.random() < 0.5 ? -1 : 1) * (hw + 0.2 + Math.random() * 1.4), z = 8 + Math.random() * (L - 10);
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 1.5 + Math.random() * 2.5), splinter);
+        plank.position.set(x, DECK_Y + 0.45, z); plank.rotation.set((Math.random() - 0.5) * 0.25, Math.random() * Math.PI, (Math.random() - 0.5) * 0.3); g.add(plank);
+      }
+      for (let n = 0; n < 10; n++) {
+        const x = (Math.random() - 0.5) * (hw * 2), z = 5 + Math.random() * (L - 8);
+        const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 2 + Math.random() * 2, 5), moss);
+        vine.position.set(x, DECK_Y - 3.2, z); vine.rotation.z = (Math.random() - 0.5) * 0.45; g.add(vine);
+      }
+    }
     // bollards along the edges and the head
     const bol = [], bolCap = [];
     const bollard = (x, z) => { bol.push(dkM(x, top + 0.35, z, 1, 1, 1, 0, 0, 0)); bolCap.push(dkM(x, top + 0.75, z, 1, 1, 1, 0, 0, 0)); };
