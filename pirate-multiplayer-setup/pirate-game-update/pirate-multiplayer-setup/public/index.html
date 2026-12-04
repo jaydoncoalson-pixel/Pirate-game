@@ -10780,10 +10780,24 @@ window.__pgBoot = () => {
     MODFX.mortarT = Math.max(0, MODFX.mortarT - dt); MODFX.ramT = Math.max(0, MODFX.ramT - dt);
     const online = !!(window.__mpOnline && window.__mpOnline());
     MODFX.burnT -= dt; const tick = MODFX.burnT <= 0; if (tick) MODFX.burnT = 1;
-    for (const r of raiders) {
-      if (r.state !== 'patrol' && r.state !== 'attack') { r.slowT = r.burnT = 0; continue; }
+    // Fire-shot burns stay active for their full damage-over-time window. Keep the
+    // flames visible on every locally simulated ship they can affect, then let them
+    // disappear naturally as soon as burnT reaches zero.
+    for (const r of raiders.concat(ESC.list)) {
+      const active = r.escort ? r.downT <= 0 : (r.state === 'patrol' || r.state === 'attack');
+      if (!active) { r.slowT = r.burnT = 0; continue; }
       if (r.slowT > 0) { r.slowT -= dt; if (!online || r.local) r.speed = Math.min(r.speed, 5); }
-      if (r.burnT > 0) { r.burnT -= dt; if (Math.random() < dt * 8) puff(r.x + (Math.random() - 0.5) * r.T.B, r.group.position.y + r.T.H * 0.5, r.z + (Math.random() - 0.5) * r.T.L * 0.6, { color: Math.random() < 0.5 ? 0xff7a2a : 0x555555, size: 2.5, life: 1.2, grow: 2, vy: 4, op: 0.8 }); if (tick) damageShip(r, 6 * gunMul()); }
+      if (r.burnT > 0) {
+        r.burnT = Math.max(0, r.burnT - dt);
+        if (Math.random() < dt * 14) {
+          const fx = r.x + (Math.random() - 0.5) * r.T.B * 0.85;
+          const fz = r.z + (Math.random() - 0.5) * r.T.L * 0.75;
+          const fy = r.group.position.y + r.T.H * (0.35 + Math.random() * 0.45);
+          puff(fx, fy, fz, { color: Math.random() < 0.68 ? 0xff6a1a : 0xffc04a, size: 3.5 + Math.random() * 2, life: 1.25, grow: 2.4, vy: 5 + Math.random() * 3, op: 0.95 });
+          if (Math.random() < 0.45) puff(fx, fy + 1, fz, { color: 0x454545, size: 3, life: 2, grow: 2.2, vy: 3, op: 0.55 });
+        }
+        if (tick) damageShip(r, 6 * gunMul());
+      }
     }
     if (ship && hasMod('ram') && !ship.sinking && Math.abs(ship.speed) > 8 && MODFX.ramT <= 0) {
       for (const r of raiders) { if ((r.state !== 'patrol' && r.state !== 'attack') || r.captured) continue;
