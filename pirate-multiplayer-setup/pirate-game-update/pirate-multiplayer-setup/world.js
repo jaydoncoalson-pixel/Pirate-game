@@ -238,8 +238,8 @@ const DOCKS = [
 // Fort Blackwater's harbour piers (keep in step with the other side): out from the quay toward the middle of the basin
 for (const S of SITES) if (S.kind === 'fort') for (const a of FORT_PIER_ANGLES) {
   const bu = S.A * 0.6, cx = S.x + S.ux * bu, cz = S.z + S.uz * bu, ox = Math.cos(a), ov = Math.sin(a);   // pier root direction from the basin centre (fort-local)
-  const wx = S.ux * ox - S.uz * ov, wz = S.uz * ox + S.ux * ov, base = new V2(cx + wx * 121, cz + wz * 121), dir = new V2(-wx, -wz);
-  DOCKS.push({ base, dir, perp: new V2(-dir.y, dir.x), len: 62, hw: 4, head: 11, headLen: 8, fort: true });
+  const wx = S.ux * ox - S.uz * ov, wz = S.uz * ox + S.ux * ov, base = new V2(cx + wx * 95, cz + wz * 95), dir = new V2(-wx, -wz);
+  DOCKS.push({ base, dir, perp: new V2(-dir.y, dir.x), len: 90, hw: 6, head: 15, headLen: 12, fort: true, fortSite: S.name });
 }
 DOCKS.forEach(d => d.rr = Math.pow(d.len + d.headLen + d.head + 8, 2));
 function onDock(x, z) {
