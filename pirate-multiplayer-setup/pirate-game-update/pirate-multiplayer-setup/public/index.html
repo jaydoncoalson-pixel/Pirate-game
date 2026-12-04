@@ -719,7 +719,7 @@ window.__pgBoot = () => {
       const F = S.i === 0 ? { origin: TOWN, dir: DOCK_DIR, perp: PERP } : PORT_FRAME;
       S.F = F; S.x = F.origin.x + F.dir.x * S.u; S.z = F.origin.y + F.dir.y * S.u; S.h = 4.2;
     } else if (S.kind === 'fort') {
-      S.x = I.c.x; S.z = I.c.y; S.ux = I.cs; S.uz = I.sn;   // its long axis runs along the island's
+      S.x = I.c.x; S.z = I.c.y; S.ux = S.british ? I.toHome.x : I.cs; S.uz = S.british ? I.toHome.y : I.sn;   // its long axis runs along the island's
       S.F = { origin: new THREE.Vector2(S.x, S.z), dir: new THREE.Vector2(S.ux, S.uz), perp: new THREE.Vector2(-S.uz, S.ux) };
       { const lu = I.toHome.x * S.ux + I.toHome.y * S.uz, lv = -I.toHome.x * S.uz + I.toHome.y * S.ux, t = Math.atan2(lv / S.B, lu / S.A); S.gt = t; S.gu = S.A * Math.cos(t); S.gv = S.B * Math.sin(t); }   // the land gate faces Gull Island
     } else {
@@ -836,20 +836,23 @@ window.__pgBoot = () => {
   // back down outside, and a harbour bay is dug into the long end: a round basin with a channel out to sea.
   function fortLocal(S, x, z) { const dx = x - S.x, dz = z - S.z; return [dx * S.ux + dz * S.uz, -dx * S.uz + dz * S.ux]; }
   function fortBayDist(S, u, v) {
-    const bu = S.A * 0.6, d1 = Math.hypot(u - bu, v) - 120;                       // the basin
-    const t = Math.max(0, Math.min(1, (u - bu) / (S.A + 140 - bu))), d2 = Math.hypot(u - (bu + (S.A + 140 - bu) * t), v) - 42;   // the channel out
-    return Math.min(d1, d2);
-  }
+  const bu = S.A * 0.6, endU = ISLANDS[S.i].r * 1.28;
+  const d1 = Math.hypot(u - bu, v) - 120;                                      // the basin
+  const t = Math.max(0, Math.min(1, (u - bu) / (endU - bu)));
+  const d2 = Math.hypot(u - (bu + (endU - bu) * t), v) - 58;                  // broad channel through the shore into open sea
+  return Math.min(d1, d2);
+}
   function fortHeight(S, x, z, h) {
-    const dx = x - S.x, dz = z - S.z; if (dx * dx + dz * dz > (S.A + 200) * (S.A + 200)) return h;
-    const [u, v] = fortLocal(S, x, z), e = (Math.hypot(u / S.A, v / S.B) - 1) * S.B;   // roughly metres outside the wall line
-    const w = sstep(60, 6, e); h += (S.h - h) * w;
-    // the harbour: a low quayside terrace round the basin (at dock level), ramping up to the fort, then a sheer quay wall into deep water
-    const db = fortBayDist(S, u, v);
-    if (db < 95 && w > 0.01) h += (4.2 + (S.h - 4.2) * sstep(55, 95, db) - h) * w;
-    if (db < 4) h += (-7.6 - h) * sstep(4, -1, db);
-    return h;
-  }
+  const dx = x - S.x, dz = z - S.z, reach = ISLANDS[S.i].r * 1.4;
+  if (dx * dx + dz * dz > reach * reach) return h;
+  const [u, v] = fortLocal(S, x, z), e = (Math.hypot(u / S.A, v / S.B) - 1) * S.B;
+  const w = sstep(60, 6, e); h += (S.h - h) * w;
+  // Level the quay and carve the navigable channel continuously through the island to open sea.
+  const db = fortBayDist(S, u, v);
+  if (db < 95) h += (4.2 - h) * sstep(95, 58, db);
+  if (db < 5) h += (-7.6 - h) * sstep(5, -1, db);
+  return h;
+}
   // each island's ground is drawn as a grid of flat triangles; this is the height of those triangles (the ground ye
   // actually see), not the smooth formula they're built from, so whatever stands on it stands right on it
   function islandGrid(I) {
@@ -9965,11 +9968,14 @@ window.__pgBoot = () => {
       for (let y = -1.5; y <= 1.5; y += 1) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 10.5), iron); bar.position.set(2.7, y, 0); port.add(bar); }
     }
     // the sea gate: two great towers either side of the harbour channel, a beacon on one, and a chain boom slung between
-    { const vS = 48, uS = A * Math.sqrt(Math.max(0, 1 - (vS / B) * (vS / B)));
+    { const vS = 68, uS = A * Math.sqrt(Math.max(0, 1 - (vS / B) * (vS / B)));
       tower(uS, vS, 9, 22); tower(uS, -vS, 9, 22);
+      // outer sea-facing bastions guard the approach without closing the channel
+      const outerU = ISLANDS[S.i].r * 1.16; tower(outerU, 76, 10, 22); tower(outerU, -76, 10, 22);
       const bp = W(uS, vS), bh = heightAt(bp.x, bp.y); const fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xff8a2a, transparent: true, depthWrite: false })); fire.position.set(bp.x, Math.max(bh, Y) + 26, bp.y); fire.scale.set(4, 5, 1); g.add(fire); campFires.push(fire);
       const links = []; const a = W(uS, vS), b2 = W(uS, -vS);
-      for (let k = 0; k <= 40; k++) { const u = k / 40, x = a.x + (b2.x - a.x) * u, z = a.y + (b2.y - a.y) * u, y = 1.2 + 6 * Math.pow(2 * u - 1, 2) * 1; links.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(k % 2 ? Math.PI / 2 : 0, base, 0)), new THREE.Vector3(1, 1, 1))); }
+      for (let k = 0; k <= 40; k++) { if (k >= 12 && k <= 28) continue; // leave the middle of the channel clear for ships
+        const u = k / 40, x = a.x + (b2.x - a.x) * u, z = a.y + (b2.y - a.y) * u, y = 1.2 + 6 * Math.pow(2 * u - 1, 2); links.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(k % 2 ? Math.PI / 2 : 0, base, 0)), new THREE.Vector3(1, 1, 1))); }
       instanced(new THREE.TorusGeometry(0.9, 0.18, 4, 8), iron, links, g);
     }
     instanced(new THREE.BoxGeometry(1, 1, 1), stoneL, towerMerl, g);
