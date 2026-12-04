@@ -10044,7 +10044,7 @@ window.__pgBoot = () => {
       // a battery of guns on the quay, trained on the channel
       for (const a of [Math.PI * 0.42, -Math.PI * 0.42]) { const p = BW(R + 6, a), gun = new THREE.Group(); gun.position.set(p.x, QY, p.y); const mouth = W(A + 40, 0); gun.rotation.y = Math.atan2(mouth.x - p.x, mouth.y - p.y); g.add(gun);
         const carr = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.8, 2.6), wood); carr.position.y = 0.4; gun.add(carr); const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.46, 3.4, 10), iron); barrel.rotation.x = Math.PI / 2 - 0.08; barrel.position.set(0, 1.1, 1.4); gun.add(barrel);
-        colliders.push({ x: p.x, z: p.y, r: 1.4 }); FORT_GUNS.push({ x: p.x, y: QY + 2, z: p.y, reload: 3 + Math.random() * 3, faction: S.british ? 'british' : 'blackwater' }); }
+        colliders.push({ x: p.x, z: p.y, r: 1.4 }); FORT_GUNS.push({ x: p.x, y: QY + 2, z: p.y, reload: 3 + Math.random() * 3, faction: S.british ? 'british' : 'blackwater', home: c }); }
     }
     // the keep at the heart of the fort
     { const kp = W(-185, 0), kg = new THREE.Group(); kg.position.set(kp.x, Y - 0.3, kp.y); kg.rotation.y = base; g.add(kg);
