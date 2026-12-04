@@ -251,7 +251,7 @@
 </div><div class="foot"><button class="close">Close chart</button></div></div></div>
 <div id="menu" class="ovl"><div class="box" style="text-align:center;width:min(420px,calc(100vw - 32px))">
 <h2 id="mTitle" style="font-size:30px;margin-bottom:4px"></h2><p class="note" id="mSub" style="margin:0 0 16px"></p>
-<button class="mbtn" id="mPlay"></button><button class="mbtn" id="mSave">Save game</button><button class="mbtn" id="mAcct">Accounts and save codes</button><button class="mbtn" id="mSet">Settings</button><button class="mbtn" id="mSnd"></button><button class="mbtn" id="mCtl">Controls</button>
+<button class="mbtn" id="mPlay"></button><button class="mbtn" id="mSave">Save game</button><button class="mbtn" id="mAcct">Accounts and save codes</button><button class="mbtn" id="mSet">Settings</button><button class="mbtn" id="mSnd"></button><button class="mbtn" id="mCtl">Controls</button><button class="mbtn" id="mSpawn">Spawn location</button>
 <div id="mCtlBox" class="note" style="display:none;text-align:left;line-height:1.7"><b>WASD</b> walk &middot; <b>Shift</b> run &middot; <b>Space</b> jump &middot; <b>F</b> attack (hold and release: charged slam &middot; <b>Shift</b>+<b>F</b> running: dash strike &middot; in the air: plunging strike) &middot; <b>1 / 2</b> switch weapon &middot; <b>E</b> talk and interact &middot; <b>Drag</b> to look around<br><b>C</b> customize &middot; <b>Q</b> quests &middot; <b>M</b> map &middot; <b>I</b> swords &middot; <b>N</b> sound &middot; <b>Esc</b> this menu</div>
 </div></div>
 <div id="prompt"></div>
@@ -415,7 +415,7 @@ window.__pgBoot = () => {
   })();
   const SAVE_KEY = LEGACY + ':' + ACC.active;
   const DEFAULT_LOOK = { coat: 0x8e1f1f, shirt: 0xf2ead8, pants: 0x2d2a33, hat: 'tricorn', hatColor: 0x1c1c1c, feather: 0xf3f3f3, hair: 0x3b2414, beardOn: true, eyepatch: false, skin: 0xe0ac7e };
-  const STATE = { gold: 100, quests: {}, track: null, unlocked: {}, look: Object.assign({}, DEFAULT_LOOK), shipStyle: {}, shipKey: null, seen: false, mats: {}, swords: ['rusty'], sword: 'rusty' };
+  const STATE = { gold: 100, quests: {}, track: null, unlocked: {}, look: Object.assign({}, DEFAULT_LOOK), shipStyle: {}, shipKey: null, seen: false, mats: {}, swords: ['rusty'], sword: 'rusty', discoveredIslands: ['Gull Island'] };
   try {
     const sv = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (sv) { Object.assign(STATE, sv); STATE.look = Object.assign({}, DEFAULT_LOOK, sv.look || {}); STATE.quests = sv.quests || {}; STATE.unlocked = sv.unlocked || {}; STATE.shipStyle = sv.shipStyle || {}; STATE.mats = sv.mats || {}; STATE.swords = sv.swords || ['rusty']; STATE.sword = sv.sword || 'rusty'; }
@@ -3298,6 +3298,35 @@ window.__pgBoot = () => {
     const D = { base, dir, perp, len: 88 + inset, hw: 4.5, head: 15, headLen: 10, extraIsland: I.name };
     DOCKS.push(D);
     buildDock(D, scene);
+  }
+  STATE.discoveredIslands = Array.isArray(STATE.discoveredIslands) ? STATE.discoveredIslands : ['Gull Island'];
+  if (!STATE.discoveredIslands.includes('Gull Island')) STATE.discoveredIslands.push('Gull Island');
+  const DOCK_SPAWNS = [
+    { name: 'Gull Island', dock: DOCKS[0] },
+    { name: 'Port Coral', dock: DOCKS[1] },
+    ...DOCKS.slice(2).map(d => ({ name: d.extraIsland, dock: d })),
+  ];
+  function discoverNearbyIsland() {
+    if (inInterior || onShip || sailing || GUEST.on || RIDE.on || DUN.on || STOM.on) return;
+    for (const I of ISLANDS) {
+      if (Math.hypot(P.pos.x - I.c.x, P.pos.z - I.c.y) > I.r * 1.08 || heightAt(P.pos.x, P.pos.z) < 2) continue;
+      if (!STATE.discoveredIslands.includes(I.name)) {
+        STATE.discoveredIslands.push(I.name); save();
+        toast('Discovered ' + I.name + '! Its dock is now available as a spawn point.');
+      }
+    }
+  }
+  function spawnAtDiscoveredDock(name) {
+    const entry = DOCK_SPAWNS.find(d => d.name === name);
+    if (!entry || !STATE.discoveredIslands.includes(name)) return;
+    if (onShip) detach();
+    const D = entry.dock, at = D.base.clone().addScaledVector(D.dir, 5);
+    P.pos.set(at.x, DECK_Y + 0.15, at.y); P.vy = 0; P.grounded = true; P.speed = 0;
+    P.facing = Math.atan2(-D.dir.x, -D.dir.y); yaw = P.facing + Math.PI;
+    PLAYER.hp = PLAYER.max; snapCam = true;
+    player.root.visible = true; player.root.position.copy(P.pos);
+    closeSpawnMenu(); hideMenu();
+    toast('Ye arrived at ' + name + '.');
   }
   // Fort Blackwater's harbour piers (keep in step with the other side): out from the quay toward the middle of the basin
   for (const S of SITES) if (S.kind === 'fort') for (const a of FORT_PIER_ANGLES) {
@@ -14973,6 +15002,25 @@ window.__pgBoot = () => {
     mSnd.textContent = `Sound: ${SFX.muted ? 'off' : 'on'}`;
     mCtlBox.style.display = 'none'; menuEl.style.display = 'flex';
   }
+  const spawnPanel = document.createElement('div');
+  spawnPanel.id = 'spawnPanel';
+  spawnPanel.style.cssText = 'display:none;position:fixed;inset:0;z-index:10020;background:rgba(0,0,0,.82);align-items:center;justify-content:center;padding:18px';
+  spawnPanel.innerHTML = '<div style="width:min(420px,100%);max-height:80vh;overflow:auto;background:#211a12;border:2px solid #9b7845;border-radius:12px;padding:20px;color:#f4e6c8;text-align:center"><h2 style="font-family:Georgia,serif">Choose a dock</h2><p style="opacity:.8">Only islands ye have discovered can be selected.</p><div id="spawnChoices"></div><button class="mbtn" id="spawnClose">Back</button></div>';
+  document.body.appendChild(spawnPanel);
+  function closeSpawnMenu() { spawnPanel.style.display = 'none'; }
+  function openSpawnMenu() {
+    const list = spawnPanel.querySelector('#spawnChoices'); list.innerHTML = '';
+    for (const d of DOCK_SPAWNS) {
+      const known = STATE.discoveredIslands.includes(d.name), b = document.createElement('button');
+      b.className = 'mbtn'; b.textContent = known ? d.name : 'Undiscovered location';
+      b.disabled = !known; b.style.opacity = known ? '1' : '.42';
+      if (known) b.onclick = () => spawnAtDiscoveredDock(d.name);
+      list.appendChild(b);
+    }
+    spawnPanel.style.display = 'flex';
+  }
+  document.getElementById('mSpawn').onclick = openSpawnMenu;
+  document.getElementById('spawnClose').onclick = closeSpawnMenu;
   function hideMenu() { menuOpen = false; menuFirst = false; menuEl.style.display = 'none'; SFX.init(); if (TUT.pending) { TUT.pending = false; try { tutStart(); } catch (e) { console.error(e); tutFinish(true); } } }
   document.getElementById('menuBtn').onclick = () => { if (menuOpen) { if (!menuFirst) hideMenu(); } else if (!talk) showMenu(); };
   mPlay.onclick = hideMenu;
@@ -19296,6 +19344,7 @@ window.__pgBoot = () => {
       } else n.tag.style.display = 'none';
     }
 
+    discoverNearbyIsland();
     let promptHtml = null;
     if (talk || uiOpen) promptHtml = null;
     else if (DUN.on) promptHtml = dunPrompt();
