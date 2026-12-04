@@ -836,14 +836,14 @@ window.__pgBoot = () => {
   // back down outside, and a harbour bay is dug into the long end: a round basin with a channel out to sea.
   function fortLocal(S, x, z) { const dx = x - S.x, dz = z - S.z; return [dx * S.ux + dz * S.uz, -dx * S.uz + dz * S.ux]; }
   function fortBayDist(S, u, v) {
-  const bu = S.A * 0.6, endU = ISLANDS[S.i].r * 1.28;
+  const bu = S.A * 0.6, endU = ISLANDS[S.i].r * 1.62;
   const d1 = Math.hypot(u - bu, v) - 120;                                      // the basin
   const t = Math.max(0, Math.min(1, (u - bu) / (endU - bu)));
   const d2 = Math.hypot(u - (bu + (endU - bu) * t), v) - 58;                  // broad channel through the shore into open sea
   return Math.min(d1, d2);
 }
   function fortHeight(S, x, z, h) {
-  const dx = x - S.x, dz = z - S.z, reach = ISLANDS[S.i].r * 1.4;
+  const dx = x - S.x, dz = z - S.z, reach = ISLANDS[S.i].r * 1.8;
   if (dx * dx + dz * dz > reach * reach) return h;
   const [u, v] = fortLocal(S, x, z), e = (Math.hypot(u / S.A, v / S.B) - 1) * S.B;
   const w = sstep(60, 6, e); h += (S.h - h) * w;
@@ -9970,8 +9970,44 @@ window.__pgBoot = () => {
     // the sea gate: two great towers either side of the harbour channel, a beacon on one, and a chain boom slung between
     { const vS = 68, uS = A * Math.sqrt(Math.max(0, 1 - (vS / B) * (vS / B)));
       tower(uS, vS, 9, 22); tower(uS, -vS, 9, 22);
-      // outer sea-facing bastions guard the approach without closing the channel
-      const outerU = ISLANDS[S.i].r * 1.16; tower(outerU, 76, 10, 22); tower(outerU, -76, 10, 22);
+      // Long sea walls replace the low sandy banks on both sides of the approach.
+      // They run from the inner harbour towers out beyond the shoreline, with deep stone footings.
+      const outerU = ISLANDS[S.i].r * 1.62, wallV = 78;
+      const seaWall = (v) => {
+        const midU = (uS + outerU) * 0.5, len = outerU - uS;
+        const p = W(midU, v), yaw = base;
+        const footing = new THREE.Mesh(new THREE.BoxGeometry(15, 9, len + 10), stoneD);
+        footing.position.set(p.x, -1.5, p.y); footing.rotation.y = yaw; g.add(footing);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(8, 13, len + 10), stone);
+        body.position.set(p.x, 9.5, p.y); body.rotation.y = yaw; g.add(body);
+        const walk = new THREE.Mesh(new THREE.BoxGeometry(10, 1.2, len + 10), stoneL);
+        walk.position.set(p.x, 16.6, p.y); walk.rotation.y = yaw; g.add(walk);
+        for (let j = 0; j <= Math.floor(len / 10); j++) {
+          const q = W(uS + len * j / Math.floor(len / 10), v);
+          const mer = new THREE.Mesh(new THREE.BoxGeometry(9, 2, 4), stoneL);
+          mer.position.set(q.x, 18, q.y); mer.rotation.y = yaw; g.add(mer);
+        }
+        for (let j = 0; j <= Math.floor(len / 8); j++) {
+          const q = W(uS + len * j / Math.floor(len / 8), v);
+          colliders.push({ x:q.x, z:q.y, r:5.2 });
+        }
+      };
+      seaWall(wallV); seaWall(-wallV);
+      // A monumental outer sea gate: paired gate towers and a high stone arch.
+      tower(outerU, wallV, 13, 29); tower(outerU, -wallV, 13, 29);
+      const gp = W(outerU, 0);
+      const arch = new THREE.Mesh(new THREE.BoxGeometry(13, 7, wallV * 2 + 18), stoneD);
+      arch.position.set(gp.x, 27, gp.y); arch.rotation.y = base; g.add(arch);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(15, 2, wallV * 2 + 22), stoneL);
+      lintel.position.set(gp.x, 31.5, gp.y); lintel.rotation.y = base; g.add(lintel);
+      // Raised portcullis leaves the full ship channel open beneath the arch.
+      const portcullis = new THREE.Group(); portcullis.position.set(gp.x, 16, gp.y); portcullis.rotation.y = base; g.add(portcullis);
+      for (let k = -7; k <= 7; k++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 14, 0.8), iron);
+        bar.position.set(k * 8.5, 8, 0); portcullis.add(bar);
+        const cross = new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, wallV * 2), iron);
+        cross.position.set(k * 8.5, 3, 0); portcullis.add(cross);
+      }
       const bp = W(uS, vS), bh = heightAt(bp.x, bp.y); const fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xff8a2a, transparent: true, depthWrite: false })); fire.position.set(bp.x, Math.max(bh, Y) + 26, bp.y); fire.scale.set(4, 5, 1); g.add(fire); campFires.push(fire);
       const links = []; const a = W(uS, vS), b2 = W(uS, -vS);
       for (let k = 0; k <= 40; k++) { if (k >= 12 && k <= 28) continue; // leave the middle of the channel clear for ships
