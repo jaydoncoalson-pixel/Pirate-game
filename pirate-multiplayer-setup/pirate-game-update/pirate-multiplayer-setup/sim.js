@@ -219,7 +219,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
         }
       } else {
         r.state = 'patrol'; r.target = null;
-        if (!r.wpt || Math.hypot(r.wpt.x - r.x, r.wpt.z - r.z) < 120) raiderWaypoint(r);
+        if (!r.wpt || Math.hypot(r.wpt.x - r.x, r.wpt.z - r.z) < 120) { if (r.british) britishWaypoint(r); else raiderWaypoint(r); }
         desired = Math.atan2(r.wpt.x - r.x, r.wpt.z - r.z); want = r.leaving ? 30 : r.raid ? 24 : r.galleon ? 11 : 14;
       }
       if (r.heldBy) { if (r.heldBy !== 'kraken' && !players.has(r.heldBy)) r.heldBy = null; else { desired = r.heading; want = 0; r.speed = 0; } }   // a kraken has her
