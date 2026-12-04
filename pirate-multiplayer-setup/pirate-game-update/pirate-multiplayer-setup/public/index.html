@@ -3251,6 +3251,18 @@ window.__pgBoot = () => {
     { base: DOCK_BASE, dir: DOCK_DIR, perp: PERP, len: DOCK_LEN, hw: DOCK_HW, head: DOCK_HEAD, headLen: DOCK_HEADLEN },
     { base: PORT_DOCK_BASE, dir: PORT.toHome, perp: PORT_FRAME.perp, len: PORT_DOCK_LEN, hw: DOCK_HW, head: 18, headLen: 12 },
   ];
+  // Add dedicated timber piers to the remaining named spawn islands. Each pier
+  // faces Gull Island, sits at the island's shoreline, and uses the same geometry
+  // and walkable-collision rules as the two original harbours.
+  const EXTRA_DOCK_ISLANDS = [1, 2, 3, 4, 8, 9]; // Palm Key, Jungle Isle, Smoke Peak, Skull Isle, Mermaid Cove, Driftwood Isle
+  for (const islandIndex of EXTRA_DOCK_ISLANDS) {
+    const I = ISLANDS[islandIndex], dir = I.toHome.clone().normalize();
+    const base = I.c.clone().addScaledVector(dir, I.r * 0.94 - 20);
+    const perp = new THREE.Vector2(-dir.y, dir.x);
+    const D = { base, dir, perp, len: 88, hw: 4.5, head: 15, headLen: 10, extraIsland: I.name };
+    DOCKS.push(D);
+    buildDock(D, scene);
+  }
   // Fort Blackwater's harbour piers (keep in step with the other side): out from the quay toward the middle of the basin
   for (const S of SITES) if (S.kind === 'fort') for (const a of FORT_PIER_ANGLES) {
     const bu = S.A * 0.6, cx = S.x + S.ux * bu, cz = S.z + S.uz * bu, ox = Math.cos(a), ov = Math.sin(a);   // pier root direction from the basin centre (fort-local)
