@@ -20,7 +20,7 @@ const TICK_MS = 50;          // simulation: 20 ticks a second
 const SNAP_MS = 100;         // world snapshots to browsers: 10 a second
 const PUBLIC = path.join(__dirname, 'public');
 // Admin key for server-wide admin actions (time and weather). Set ADMIN_KEY in Render's Environment tab.
-// If it is not set, any player using the in-game admin account can change the server's time and weather.
+// If it is not set, only the bob3 account can use admin commands (time, weather, gifts, raids, the Kraken).
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const ENV_MS = 1000;        // time-and-weather updates to browsers: once a second
 // Peer-to-peer topics the server still passes along unchanged (player-vs-player effects).
@@ -127,6 +127,19 @@ function ebiteOk(me, d) {
   return (+d.dmg || 0) <= 45;
 }
 
+// a captain striking or shooting another captain: both must really be close together (a pistol reaches 120 m at most),
+// and no one can land more than a couple of hard blows' worth of damage a second. Anything else is dropped.
+const PVP_RANGE = 180, PVP_PER_SEC = 160;
+function pvpOk(me, d) {
+  const tq = d && players.get(d.to), a = me.p, b = tq && tq.p;
+  if (!tq || tq === me || !a || !b || ![a.x, a.z, b.x, b.z].every(v => typeof v === 'number' && Number.isFinite(v))) return false;
+  if (Math.hypot(a.x - b.x, a.z - b.z) > PVP_RANGE) return false;
+  const dmg = Math.min(70, Math.max(0, +d.dmg || 0)); if (!dmg) return false;
+  const now = Date.now(); if (!me.pvp || now - me.pvp.t > 1000) me.pvp = { t: now, n: 0 };
+  if (me.pvp.n + dmg > PVP_PER_SEC) return false;
+  me.pvp.n += dmg; d.dmg = dmg; return true;
+}
+
 // a horn serpent biting another captain's serpent: both serpents must be out and close together; an Elder's bite needs the true horn
 function sbiteOk(me, d) {
   const el = me.p && me.p.el, tq = d && players.get(d.to), el2 = tq && tq.p && tq.p.el;
@@ -175,6 +188,8 @@ setInterval(() => { for (const e of FW.values()) { e[0] *= 0.99; e[1] *= 0.99; }
 setInterval(() => { if (fwDirty) { fwDirty = false; broadcastRaw(serverEmit('fctl', { isles: fwSnap() })); } }, 2000);
 
 const env = createEnv();
+// admin commands: with ADMIN_KEY set, whoever has the key; without it, only the owner's account (bob3). Never a guest.
+const adminAllowed = (me, d) => ADMIN_KEY ? !!(d && d.key === ADMIN_KEY) : (me.acct || '').toLowerCase() === 'bob3';
 
 const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
 wss.on('connection', ws => {
@@ -217,7 +232,7 @@ wss.on('connection', ws => {
     } else if (m.t === 'emit' && typeof m.topic === 'string') {
       if (m.topic === 'admin_env') {                                    // admin: change time/weather for everyone
         const d = m.data || {};
-        if (ADMIN_KEY && d.key !== ADMIN_KEY) { send(ws, serverEmit('admin_denied', { what: 'env' })); return; }
+        if (!adminAllowed(me, d)) { send(ws, serverEmit('admin_denied', { what: 'env' })); return; }
         if (env.admin(d)) { broadcastRaw(serverEmit('env', env.snapshot())); console.log(`admin ${me.name}: ${d.reset ? 'reset time and weather' : JSON.stringify({ time: d.time, weather: d.weather })}`); }
         return;
       }
@@ -232,8 +247,7 @@ wss.on('connection', ws => {
       }
       if (m.topic === 'gift') {                                         // admin: gift gold to a player (or everyone)
         const d = m.data || {}, amount = Math.floor(+d.amount || 0);
-        const ok = ADMIN_KEY ? d.key === ADMIN_KEY : (me.acct || '').toLowerCase() === 'bob3';   // with no ADMIN_KEY set, only the bob3 account
-        if (!ok) { send(ws, serverEmit('admin_denied', { what: 'gift' })); return; }
+        if (!adminAllowed(me, d)) { send(ws, serverEmit('admin_denied', { what: 'gift' })); return; }
         if (!(amount > 0 && amount <= 1000000)) return;
         const to = d.to === 'all' ? [...players].filter(([pid]) => pid !== id) : players.has(d.to) ? [[d.to, players.get(d.to)]] : [];
         // each player's game confirms the gift arrived; if one doesn't (an old page that doesn't know about gifts), the admin is told
@@ -247,13 +261,14 @@ wss.on('connection', ws => {
         return;
       }
       if (m.topic === 'raidadmin') {                                    // admin: start or stop a Blackwater raid
-        const d = m.data || {}, ok = ADMIN_KEY ? d.key === ADMIN_KEY : (me.acct || '').toLowerCase() === 'bob3';
-        if (!ok) { send(ws, serverEmit('admin_denied', { what: 'raid' })); return; }
+        const d = m.data || {};
+        if (!adminAllowed(me, d)) { send(ws, serverEmit('admin_denied', { what: 'raid' })); return; }
         sim.raidAdmin(d.cmd); console.log(`admin ${me.name}: raid ${d.cmd}`); return;
       }
+      if (m.topic === 'pvp' && !pvpOk(me, m.data)) return;
       if (m.topic === 'ebite' && !ebiteOk(me, m.data)) return;
       if (m.topic === 'sbite' && !sbiteOk(me, m.data)) return;
-      if (m.topic === 'kadmin' && ADMIN_KEY && !(m.data && m.data.key === ADMIN_KEY)) { send(ws, serverEmit('admin_denied', { what: 'kraken' })); return; }
+      if (m.topic === 'kadmin' && !adminAllowed(me, m.data)) { send(ws, serverEmit('admin_denied', { what: 'kraken' })); return; }
       if (abyss.handle(id, m.topic, m.data, players)) return;
       if (sim.handle(id, m.topic, m.data, players)) return;           // world events: the server decides
       if (RELAY_TOPICS.has(m.topic)) broadcastRaw({ t: 'emit', topic: m.topic, data: m.data, from: id }, id);
@@ -291,4 +306,4 @@ setInterval(() => {
 }, TICK_MS);
 
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { accounts.flushSync(); process.exit(0); });   // never lose the last few saves on shutdown
-server.listen(PORT, () => console.log(`Pirate server on http://localhost:${PORT}${ADMIN_KEY ? '' : ' (no ADMIN_KEY set: admin time/weather is open to the admin account)'}`));
+server.listen(PORT, () => console.log(`Pirate server on http://localhost:${PORT}${ADMIN_KEY ? '' : ' (no ADMIN_KEY set: admin commands are open to the bob3 account only)'}`));

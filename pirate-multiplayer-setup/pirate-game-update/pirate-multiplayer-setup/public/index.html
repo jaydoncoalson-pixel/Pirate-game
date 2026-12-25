@@ -12137,7 +12137,7 @@ window.__pgBoot = () => {
       bob(r, dt, t); krTilt(r, t);
       if (r.eHold) elderHoldRaider(r, t);   // seized by the Elder Serpent
       if (r.krLift > 0) { r.group.position.y += r.krLift; r.group.rotation.z += Math.sin(t * 11) * 0.25; r.group.rotation.x += Math.sin(t * 7) * 0.15; }   // hauled out of the sea by the Elder Kraken
-      r.group.visible = r.british || r.state === 'sinking' ? true : Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 6000;
+      r.group.visible = r.state === 'sinking' || (r.british ? Math.hypot(r.group.position.x - camera.position.x, r.group.position.z - camera.position.z) < 9000 : Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 6000);   // (Royal Navy ships from further off, measured from where the ship really is)
       const cd = Math.hypot(r.x - P.pos.x, r.z - P.pos.z);
       if (!inInterior && cd < 700) {
         tmp2.set(r.x, r.group.position.y + r.T.H + 16, r.z).project(camera);
@@ -13169,7 +13169,7 @@ window.__pgBoot = () => {
     const lines = ['Only the worthy can obtain this sword.'];
     if (!worthy) lines.push(`Help those who call on ye across these islands. Ye have answered ${done} of the ${TIDE_NEED} I need to see, captain.`);
     if (worthy) lines.push('Ye have answered every soul who called on ye for help, from Gull Island to Port Coral. Ye are worthy, captain.', 'Take the Tidecaller, forged in the deep. May the tides guide yer blade.');
-    else lines.push(`Ye have answered ${done} of the ${total} souls who called on ye for help. Return when every one of them has been answered.`, 'Until then, the blade stays in the stone.');
+    else lines.push(`Ye have answered ${done} of the ${TIDE_NEED} souls who called on ye for help. Return when every one of them has been answered.`, 'Until then, the blade stays in the stone.');
     if (!worthy && MERM.pulls === 2) lines.push('And heed me well, little pirate: lay a hand on my blade once more before ye are worthy, and ye will not live to regret it.');
     talk = { npc: { def: { name: 'The Mermaid of the Cove', lines: [] }, pos: new THREE.Vector3(MERM_POS.x, 0, MERM_POS.z) }, line: 0, lines,
       end: () => { if (worthy) claimTidecaller(); MERM.state = 'releasing'; MERM.t = 0; } };
@@ -18856,56 +18856,210 @@ window.__pgBoot = () => {
     if ((POL.creakT -= dt) <= 0) { POL.creakT = 6 + Math.random() * 9; if ((onShip || sailing) && ship && Math.abs(ship.speed) > 2) try { SFX.creak(); } catch (e) {} }
   }
   applySettings(false);
-  // ---- scenery baking: the islands are built from thousands of small meshes (every plank, crate and roof). Once the
-  // world has settled, any that haven't moved, changed or blinked for a few seconds are merged into a few big meshes per
-  // material and area, and the originals are hidden (kept in place). A watcher restores a batch the moment any of its
-  // originals moves, hides or changes colour, so scripted scenery keeps working.
-  const BAKE = { snap: null, recs: [], i: 0, state: 0, t: 0 };
-  const _bm = new THREE.Matrix4();
-  function sceneryCandidates() {
+  // ---- scenery: shared shapes, baked batches, and far-off landmarks put away ----
+  // The world is built from tens of thousands of small meshes (every plank, crate, roof and cannon on every island, dock
+  // and fort), and nearly all of them are copies of a few thousand shapes. Three things keep that affordable:
+  //  1. SHARING: once the world has been still for a few seconds, identical shapes in the static scenery are found and
+  //     every copy is pointed at one shared shape (it saves a couple of hundred megabytes). Flat sheets (sails, flags,
+  //     banners) and anything that changed while we watched are never shared, so nothing that's animated is touched.
+  //  2. BAKING: near each island or landmark, once its scenery has been still for a few seconds, its meshes are merged
+  //     into a few big ones per material and area (built into the island's own space and parented to it, so they hide
+  //     and show with it). The originals stay in place, hidden from the camera, so scripts that move or show them still
+  //     find them; a watcher restores a batch the moment any of its originals moves, hides or changes colour.
+  //     An island left far behind for a minute drops its batches (they're rebuilt when ye come back), so memory stays flat.
+  //  3. DISTANCE: low landmarks outside the islands (docks, forts and the like) are put away beyond 6 km, as islands are.
+  const BAKE = { roots: new Map(), queue: [], recs: [], wi: 0, t0: 0, share: null, statics: null, scanT: 0 };
+  const _bkM = new THREE.Matrix4(), _bkInv = new THREE.Matrix4(), _bkN = new THREE.Matrix3(), _bkV = new THREE.Vector3();
+  const bakeSig = o => matSig(o.material) + '|' + (o.material.map ? o.material.map.uuid : '') + '|' + (o.material.vertexColors ? 1 : 0);
+  const geoVer = g => { let v = g.index ? g.index.version : 0; for (const k in g.attributes) v = v * 31 + g.attributes[k].version; return v; };
+  // the moving things in the world: never treated as scenery
+  function movingGroups() {
+    const s = new Set();
+    try { for (const r of raiders) if (r.group) s.add(r.group); } catch (e) {}
+    try { if (ship) s.add(ship.group); } catch (e) {}
+    try { for (const e of ESC.list) if (e.group) s.add(e.group); } catch (e) {}
+    try { if (MP && MP.peers) for (const p of MP.peers.values()) { if (p.ship && p.ship.group) s.add(p.ship.group); if (p.ch && p.ch.root) s.add(p.ch.root); } } catch (e) {}
+    try { if (player) s.add(player.root); } catch (e) {}
+    return s;
+  }
+  // a static root's meshes that can be baked / shared: plain meshes, not part of a character, a single material
+  function bakeCands(root) {
     const out = [];
-    for (const I of ISLANDS) I.group.traverse(o => {
-      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.children.length || Array.isArray(o.material) || !o.geometry.attributes.normal) return;
-      if (o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length) return;
-      for (let p = o; p; p = p.parent) { if (!p.visible || (p.userData && p.userData.rig)) return; }
-      out.push(o); });
+    root.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.bakeMesh || Array.isArray(o.material) || !o.geometry || !o.geometry.attributes.position || !o.geometry.attributes.normal) return;
+      const g = o.geometry; if (g.morphAttributes && Object.keys(g.morphAttributes).length) return;
+      for (let p = o; p && p !== root; p = p.parent) if (p.userData && p.userData.rig) return;
+      out.push(o);
+    });
     return out;
   }
-  const sigOf = o => matSig(o.material) + '|' + (o.material.map ? o.material.map.uuid : '') + '|' + (o.material.vertexColors ? 1 : 0) + '|' + (o.geometry.attributes.position.version);
-  function bakeSnapshot() { const m = new Map(); for (const o of sceneryCandidates()) { o.updateMatrixWorld(); m.set(o, { e: o.matrixWorld.elements.slice(), s: sigOf(o) }); } return m; }
-  function bakeScenery() {
-    const now = sceneryCandidates(), groups = new Map(), CELL = 500;
-    for (const o of now) { const a = BAKE.snap.get(o); if (!a || a.s !== sigOf(o)) continue; const e = o.matrixWorld.elements; let same = true; for (let k = 0; k < 16; k++) if (Math.abs(e[k] - a.e[k]) > 1e-5) { same = false; break; } if (!same) continue;
-      const m = o.material, cx = Math.floor(e[12] / CELL), cz = Math.floor(e[14] / CELL), key = matSig(m) + '|' + (m.map ? m.map.uuid : '') + '|' + (m.vertexColors ? 1 : 0) + '|' + cx + ',' + cz;
-      if (!groups.has(key)) groups.set(key, []); groups.get(key).push(o); }
-    let merged = 0, calls = 0;
-    for (const ms of groups.values()) {
-      if (ms.length < 3) continue;
-      const m0 = ms[0].material, uv = !!m0.map, col = !!m0.vertexColors;
-      if ((uv && ms.some(o => !o.geometry.attributes.uv)) || (col && ms.some(o => !o.geometry.attributes.color))) continue;
-      const parts = ms.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld); return g; });
-      let n = 0; for (const g of parts) n += g.attributes.position.count;
-      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uvs = uv ? new Float32Array(n * 2) : null, cols = col ? new Float32Array(n * 3) : null; let o3 = 0, o2 = 0;
-      for (const g of parts) { pos.set(g.attributes.position.array, o3); nor.set(g.attributes.normal.array, o3); if (uvs) uvs.set(g.attributes.uv.array, o2); if (cols) cols.set(g.attributes.color.array, o3); o3 += g.attributes.position.count * 3; o2 += g.attributes.position.count * 2; g.dispose(); }
-      const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); if (uvs) mg.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); if (cols) mg.setAttribute('color', new THREE.BufferAttribute(cols, 3)); mg.computeBoundingSphere();
-      const mesh = new THREE.Mesh(mg, m0); mesh.matrixAutoUpdate = false; mesh.castShadow = ms.some(o => o.castShadow); mesh.receiveShadow = ms.some(o => o.receiveShadow); scene.add(mesh);
-      const rec = { mesh, ms, snap: ms.map(o => ({ e: o.matrixWorld.elements.slice(), s: sigOf(o) })) };
-      for (const o of ms) o.layers.set(30);   // hidden from the camera but left in place, so scripts that move or show them still find them
-      BAKE.recs.push(rec); merged += ms.length; calls++;
-    }
-    console.log(`scenery baked: ${merged} meshes into ${calls}`);
+  // the landmarks outside the islands (docks, forts...): top-level groups that held perfectly still while we watched
+  function findStatics(snap) {
+    const mov = movingGroups(), out = [];
+    for (const [c, e] of snap) { if (mov.has(c) || !c.parent) continue; c.updateMatrixWorld(); const m = c.matrixWorld.elements; let same = true; for (let k = 0; k < 16; k++) if (Math.abs(m[k] - e[k]) > 1e-6) { same = false; break; } if (same) out.push(c); }
+    return out;
   }
-  function unbake(rec) { scene.remove(rec.mesh); rec.mesh.geometry.dispose(); for (const o of rec.ms) o.layers.set(0); rec.dead = true; }
+  function staticSnap() {
+    const mov = movingGroups(), isl = new Set(ISLANDS.map(I => I.group)), m = new Map();
+    for (const c of scene.children) {
+      if (!c.isGroup || isl.has(c) || mov.has(c) || (c.userData && c.userData.rig)) continue;
+      let n = 0; c.traverse(o => { if (o.isMesh) n++; });
+      if (n < 12) continue;   // odds and ends too small to matter (any characters inside are skipped one by one)
+      c.updateMatrixWorld(); m.set(c, c.matrixWorld.elements.slice());
+    }
+    return m;
+  }
+
+  // ---------------------------------------------------------------- 1. sharing identical shapes
+  function geoHash(g) {
+    let h = (g.index ? g.index.count : -1) + ':' + g.groups.length;
+    for (const k of Object.keys(g.attributes).sort()) {
+      const a = g.attributes[k], arr = a.array; h += '|' + k + a.itemSize + (a.normalized ? 'n' : '') + ':' + a.count;
+      let s = 0; const n = a.count * a.itemSize, step = Math.max(1, (n / 48) | 0);
+      for (let i = 0; i < n; i += step) s = (s * 31 + Math.round((a.isInterleavedBufferAttribute ? a.getX(i / a.itemSize | 0) : arr[i]) * 1e5)) | 0;
+      h += ':' + s;
+    }
+    return h;
+  }
+  function sameGeo(a, b) {
+    if (!!a.index !== !!b.index || a.groups.length !== b.groups.length) return false;
+    const ka = Object.keys(a.attributes), kb = Object.keys(b.attributes); if (ka.length !== kb.length) return false;
+    const eq = (x, y) => { if (x.isInterleavedBufferAttribute || y.isInterleavedBufferAttribute || x.itemSize !== y.itemSize || x.normalized !== y.normalized || x.array.length !== y.array.length || x.array.constructor !== y.array.constructor) return false; const p = x.array, q = y.array; for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false; return true; };
+    for (const k of ka) if (!b.attributes[k] || !eq(a.attributes[k], b.attributes[k])) return false;
+    if (a.index && !eq(a.index, b.index)) return false;
+    for (let i = 0; i < a.groups.length; i++) { const x = a.groups[i], y = b.groups[i]; if (x.start !== y.start || x.count !== y.count || x.materialIndex !== y.materialIndex) return false; }
+    return a.drawRange.start === b.drawRange.start && a.drawRange.count === b.drawRange.count;
+  }
+  const shareable = g => g.type !== 'PlaneGeometry' && !g.userData.noShare && !Object.values(g.attributes).some(a => a.usage !== THREE.StaticDrawUsage || a.isInterleavedBufferAttribute) && !(g.morphAttributes && Object.keys(g.morphAttributes).length);
+  // everything in the world that can share shapes: every group except the player, their own ship and other captains
+  // (whose ships can be built as wrecks, with holes cut in the hull); characters and Blackwater ships included
+  function shareRoots() {
+    const skip = new Set(); try { skip.add(player.root); if (ship) skip.add(ship.group); if (MP && MP.peers) for (const p of MP.peers.values()) { if (p.ship && p.ship.group) skip.add(p.ship.group); if (p.ch && p.ch.root) skip.add(p.ch.root); } } catch (e) {}
+    return scene.children.filter(c => !skip.has(c) && (c.isGroup || c.isObject3D && c.children.length));
+  }
+  function shareCands(R) { const out = []; R.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.bakeMesh || !o.geometry || !o.geometry.attributes.position) return; out.push(o); }); return out; }
+  // start: note every candidate shape's version; a few seconds later, share the ones that haven't changed (a little each frame)
+  function shareBegin(roots) {
+    const vers = new Map(), list = [];
+    for (const R of roots) for (const o of shareCands(R)) { const g = o.geometry; if (!vers.has(g)) vers.set(g, geoVer(g)); list.push(o); }
+    BAKE.share = { vers, list, i: 0, reg: new Map(), t: performance.now(), saved: 0, n: 0, shapes: 0 };
+  }
+  function shareStep(budgetMs) {
+    const S = BAKE.share, end = performance.now() + budgetMs;
+    while (S.i < S.list.length && performance.now() < end) {
+      for (let k = 0; k < 40 && S.i < S.list.length; k++) {
+        const o = S.list[S.i++], g = o.geometry;
+        if (!o.parent || !shareable(g) || S.vers.get(g) !== geoVer(g)) continue;   // gone, animated, or changed while we watched
+        if (g.userData.sharedRep) continue;
+        const h = geoHash(g), bucket = S.reg.get(h) || [];
+        let rep = null; for (const c of bucket) if (c === g || sameGeo(c, g)) { rep = c; break; }
+        if (!rep) { bucket.push(g); S.reg.set(h, bucket); g.userData.sharedRep = true; S.shapes++; continue; }
+        if (rep !== g) { let b = 0; for (const a of Object.values(g.attributes)) b += a.array.byteLength; if (g.index) b += g.index.array.byteLength; o.geometry = rep; S.saved += b; S.n++; }
+      }
+    }
+    if (S.i >= S.list.length) { console.log(`scenery shapes shared: ${S.n} copies now use ${S.shapes} shapes (${Math.round(S.saved / 1e6)} MB freed)`); BAKE.share = 'done'; }
+  }
+
+  // ---------------------------------------------------------------- 2. baking batches near each island / landmark
+  function rootState(R) { let st = BAKE.roots.get(R); if (!st) { st = { state: 'idle', t: 0, snap: null, recs: [], hiddenT: 0 }; BAKE.roots.set(R, st); } return st; }
+  function visibleTo(o, stop) { for (let p = o; p && p !== stop; p = p.parent) if (!p.visible) return false; return true; }
+  const invOf = R => _bkInv.copy(R.matrixWorld).invert();   // (the renderer brings every matrix up to date each frame)
+  function rootSnap(R) {
+    const m = new Map(); R.updateMatrixWorld(true); const inv = invOf(R).clone();
+    for (const o of bakeCands(R)) { if (!visibleTo(o, R) || o.layers.mask !== 1) continue; const mt = o.material; if (mt.transparent && mt.opacity < 1) continue; if (o.geometry.drawRange.count !== Infinity) continue;
+      m.set(o, { e: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld).elements.slice(), s: bakeSig(o), g: o.geometry, v: geoVer(o.geometry) }); }
+    return m;
+  }
+  const stillSame = (o, R, a, inv) => { if (!o.parent || !visibleTo(o, R) || o.geometry !== a.g || geoVer(o.geometry) !== a.v || bakeSig(o) !== a.s) return false; const e = _bkM.multiplyMatrices(inv, o.matrixWorld).elements; for (let k = 0; k < 16; k++) if (Math.abs(e[k] - a.e[k]) > 1e-4) return false; return true; };
+  // group the still meshes of a root by material and 500 m cell, and queue a batch for each group of 3 or more
+  function rootPlan(R, st) {
+    const groups = new Map(), CELL = 500, inv = invOf(R).clone();
+    for (const [o, a] of st.snap) { if (!stillSame(o, R, a, inv)) continue;
+      const key = a.s + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + '|' + Math.floor(a.e[12] / CELL) + ',' + Math.floor(a.e[14] / CELL);
+      if (!groups.has(key)) groups.set(key, []); groups.get(key).push(o); }
+    for (const ms of groups.values()) if (ms.length >= 3) BAKE.queue.push({ R, st, ms, snap: ms.map(o => st.snap.get(o)) });
+  }
+  function bakeOne(job) {
+    const { R, st, ms, snap } = job;
+    if (st.state !== 'baking') return;
+    const inv = invOf(R).clone(); if (!ms.every((o, j) => stillSame(o, R, snap[j], inv))) return;   // something moved since we looked: leave this lot alone
+    const m0 = ms[0].material, uv = !!m0.map, col = !!m0.vertexColors;
+    if ((uv && ms.some(o => !o.geometry.attributes.uv)) || (col && ms.some(o => !o.geometry.attributes.color))) return;
+    let nv = 0, ni = 0; for (const o of ms) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uvs = uv ? new Float32Array(nv * 2) : null, cols = col ? new Float32Array(nv * 3) : null, idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let vo = 0, io = 0;
+    for (let j = 0; j < ms.length; j++) {
+      const o = ms[j], g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, C = g.attributes.color;
+      _bkM.fromArray(snap[j].e); _bkN.getNormalMatrix(_bkM); const flip = _bkM.determinant() < 0;
+      for (let i = 0; i < P.count; i++) {
+        _bkV.fromBufferAttribute(P, i).applyMatrix4(_bkM); pos[(vo + i) * 3] = _bkV.x; pos[(vo + i) * 3 + 1] = _bkV.y; pos[(vo + i) * 3 + 2] = _bkV.z;
+        _bkV.fromBufferAttribute(N, i).applyMatrix3(_bkN).normalize(); nor[(vo + i) * 3] = _bkV.x; nor[(vo + i) * 3 + 1] = _bkV.y; nor[(vo + i) * 3 + 2] = _bkV.z;
+        if (uvs) { uvs[(vo + i) * 2] = U.getX(i); uvs[(vo + i) * 2 + 1] = U.getY(i); }
+        if (cols) { cols[(vo + i) * 3] = C.getX(i); cols[(vo + i) * 3 + 1] = C.getY(i); cols[(vo + i) * 3 + 2] = C.getZ(i); }
+      }
+      const n = g.index ? g.index.count : P.count;
+      for (let t = 0; t < n; t += 3) {   // a mirrored part has its triangles wound the other way: turn them back round
+        const a = g.index ? g.index.getX(t) : t, b = g.index ? g.index.getX(t + 1) : t + 1, c = g.index ? g.index.getX(t + 2) : t + 2;
+        idx[io++] = vo + a; if (flip) { idx[io++] = vo + c; idx[io++] = vo + b; } else { idx[io++] = vo + b; idx[io++] = vo + c; }
+      }
+      vo += P.count;
+    }
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (uvs) mg.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); if (cols) mg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    mg.setIndex(new THREE.BufferAttribute(idx, 1)); mg.computeBoundingSphere();
+    const mesh = new THREE.Mesh(mg, m0); mesh.matrixAutoUpdate = false; mesh.userData.bakeMesh = true;
+    mesh.castShadow = ms[0].castShadow; mesh.receiveShadow = ms[0].receiveShadow; R.add(mesh); mesh.updateMatrixWorld(true);
+    for (const o of ms) o.layers.set(30);   // hidden from the camera but left in place, so scripts that move or show them still find them
+    const rec = { R, st, mesh, ms, snap }; st.recs.push(rec); BAKE.recs.push(rec);
+  }
+  function unbake(rec) {
+    if (rec.dead) return; rec.dead = true;
+    if (rec.mesh.parent) rec.mesh.parent.remove(rec.mesh); rec.mesh.geometry.dispose();
+    for (const o of rec.ms) o.layers.set(0);
+  }
+  function rootDrop(st) { for (const rec of st.recs) unbake(rec); st.recs = []; st.state = 'idle'; st.snap = null; }
+
   function updateBake(dt) {
-    const wall = performance.now(); if (!BAKE.t) BAKE.t = wall;
-    if (BAKE.state === 0) { if (wall - BAKE.t > 2500) { BAKE.snap = bakeSnapshot(); BAKE.state = 1; BAKE.t = wall; } return; }
-    if (BAKE.state === 1) { if (wall - BAKE.t > 4000) { try { bakeScenery(); } catch (e) { console.error(e); } BAKE.state = 2; BAKE.snap = null; } return; }
-    // watch a slice of the originals each frame
-    const R = BAKE.recs; if (!R.length) return;
-    for (let k = 0; k < 6; k++) { const rec = R[BAKE.i = (BAKE.i + 1) % R.length]; if (rec.dead) continue;
-      for (let j = 0; j < rec.ms.length; j++) { const o = rec.ms[j], a = rec.snap[j]; let vis = true; for (let p = o; p; p = p.parent) if (!p.visible) { vis = false; break; }
-        const e = o.matrixWorld.elements; let moved = !vis || a.s !== sigOf(o) || !o.parent; if (!moved) for (let q = 12; q < 15; q++) if (Math.abs(e[q] - a.e[q]) > 1e-4) { moved = true; break; }
-        if (moved) { unbake(rec); break; } } }
+    const now = performance.now(); if (!BAKE.t0) BAKE.t0 = now;
+    if (menuOpen) return;   // (the world hasn't settled while the menu's up)
+    // the world list, once everything has had a few seconds to settle
+    if (!BAKE.statics) {
+      if (!BAKE.snap0) { if (now - BAKE.t0 > 3000) { BAKE.snap0 = staticSnap(); BAKE.t1 = now; } return; }
+      if (now - BAKE.t1 < 4000) return;
+      BAKE.statics = findStatics(BAKE.snap0); BAKE.snap0 = null;
+      BAKE.lod = BAKE.statics.map(c => { const b = new THREE.Box3().setFromObject(c), s = b.getBoundingSphere(new THREE.Sphere()); return { c, x: s.center.x, z: s.center.z, r: s.radius, h: b.max.y - b.min.y, hid: false }; })
+        .filter(L => L.h < 100 && L.r < 1500);   // the tall landmarks (the Spire and the like) are meant to be seen from far off, and ones spread over the map are left alone
+      shareBegin(shareRoots());
+      return;
+    }
+    if (BAKE.share && BAKE.share !== 'done') { if (now - BAKE.share.t > 3000) shareStep(5); return; }   // a few ms a frame until it's done
+    // 3. landmarks beyond 6 km put away (only ones we hid are brought back, so a script hiding one is respected)
+    const cx = camera.position.x, cz = camera.position.z;
+    for (const L of BAKE.lod) { const far = Math.hypot(cx - L.x, cz - L.z) > 6000 + L.r;
+      if (far && L.c.visible) { L.c.visible = false; L.hid = true; } else if (!far && L.hid) { L.c.visible = true; L.hid = false; } }
+    // 2. bake near roots: still for 3 s -> plan -> build a batch or two a frame
+    if ((BAKE.scanT -= dt) <= 0) {
+      BAKE.scanT = 0.5;
+      const roots = [...ISLANDS.map(I => I.group), ...BAKE.statics];
+      for (const R of roots) {
+        const st = rootState(R), vis = R.visible && !!R.parent;
+        if (!vis) { if (st.state === 'baked' || st.state === 'baking') { st.hiddenT += 0.5; if (st.hiddenT > 60) rootDrop(st); } else if (st.state === 'watch') st.state = 'idle'; continue; }
+        st.hiddenT = 0;
+        if (st.state === 'idle') { st.snap = rootSnap(R); st.t = now; st.state = 'watch'; }
+        else if (st.state === 'watch' && now - st.t > 3000) { st.state = 'baking'; rootPlan(R, st); st.snap = null; BAKE.queue.push({ done: st }); }
+      }
+    }
+    const end = now + 4;
+    while (BAKE.queue.length && performance.now() < end) { const job = BAKE.queue.shift(); if (job.done) { if (job.done.state === 'baking') job.done.state = 'baked'; continue; } try { bakeOne(job); } catch (e) { console.error(e); } }
+    // the watcher: a slice of the baked originals each frame; any that moved, hid or changed bring their batch back apart
+    BAKE.recs = BAKE.recs.filter(r => !r.dead);
+    let budget = 1500; const R = BAKE.recs;
+    for (let k = 0; k < R.length && budget > 0; k++) {
+      const rec = R[BAKE.wi = (BAKE.wi + 1) % R.length]; if (rec.dead || !rec.R.visible) continue;
+      budget -= rec.ms.length; const inv = invOf(rec.R);
+      for (let j = 0; j < rec.ms.length; j++) if (!stillSame(rec.ms[j], rec.R, rec.snap[j], inv)) { unbake(rec); break; }
+    }
   }
   // one frame; if anything in it throws, log it and carry on with the next frame rather than freezing the game
   let tickErrs = 0;
