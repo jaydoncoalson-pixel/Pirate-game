@@ -4302,6 +4302,20 @@ window.__pgBoot = () => {
     }
     return G;
   })();
+  // ---- the people of Crown's Reach: one on each of the Royal Navy's three piers, where captains come ashore ----
+  const CROWN_QUAY = (() => {
+    const S = SITES.find(S => S.kind === 'fort' && S.british); if (!S) return null;
+    const P = DOCKS.filter(d => d.fortSite === S.name); if (P.length < 3) return null;
+    const at = (d, back, side) => new THREE.Vector2(d.base.x - d.dir.x * back + d.perp.x * side, d.base.y - d.dir.y * back + d.perp.y * side);
+    return { S, gov: at(P[1], -10, 3.5), qm: at(P[0], -10, 3.5), clerk: at(P[2], -10, -3.5), fGov: P[1].dir.clone(), fQm: P[0].dir.clone(), fClerk: P[2].dir.clone() };   // (on each pier's deck, ten metres out from the quay wall, to one side of the walkway, facing the ships coming in)
+  })();
+  if (CROWN_QUAY) NPC_DEFS.push(
+    { name: 'Governor Ashby', crown: 'governor', at: CROWN_QUAY.gov, face: CROWN_QUAY.fGov, look: { coat: 0x172c4b, shirt: 0xf8f4ec, pants: 0xe8e4d8, hat: 'tricorn', hatColor: 0x111827, feather: 0xf3f3f3, hair: 0xe8e8e8, longHair: true, skin: 0xeac6a2, belt: 0xc9a646 },
+      lines: ["Welcome to Crown's Reach, captain. The Royal Navy keeps the peace in these waters."] },
+    { name: 'Quartermaster Dawes', crown: 'qm', at: CROWN_QUAY.qm, face: CROWN_QUAY.fQm, look: { coat: 0x9b2028, shirt: 0xf2ead8, pants: 0xe0ded5, hat: 'tricorn', hatColor: 0x172c4b, beard: 0x5b4635, hair: 0x5b4635, skin: 0xc68c67, belt: 0x20242a },
+      lines: ["Stores of the Royal Navy, captain."] },
+    { name: 'Clerk Pemberton', crown: 'clerk', at: CROWN_QUAY.clerk, face: CROWN_QUAY.fClerk, look: { coat: 0x3a3a44, shirt: 0xf2ead8, pants: 0x2a2a30, hat: 'cap', hatColor: 0x2a2a30, hair: 0x8a6a4a, skin: 0xf0c8a0, scale: 0.95 },
+      lines: ["Every debt to the Crown is written down here, captain. Every one."] });
   const tagLayer = document.getElementById('tags');
   const hudTitle = document.querySelector('#hud h1');
   const npcs = NPC_DEFS.map(def => {
@@ -7171,6 +7185,21 @@ window.__pgBoot = () => {
   const COVE_SHORE = beachSpot(ISLANDS[8], -1, 2.2, 0.9);
   const matList = m => Object.entries(m).map(([k, n]) => `${n} ${MATS[k].name.toLowerCase()}`).join(' and ');
   const QUESTS = {
+    crown_marque: { title: 'Letters of marque', reward: 1500, giver: 'Governor Ashby', hint: "Governor Ashby, on the quay at Crown's Reach, wants captains to take the fight to Blackwater.",
+      req: () => STATE.faction !== 'brethren' && !crownFoe(),
+      start: ["So ye're the captain they talk about in the taverns. Good.", "Blackwater's ships prey on every honest hull in these waters. Sink three of them, and the Crown will pay ye handsomely."],
+      done: ["The Admiralty sends its thanks, captain. The Crown remembers its friends."],
+      stages: [
+        { type: 'kill', what: 'raider', n: 3, text: 'Sink 3 Blackwater ships for the Crown' },
+        { type: 'talk', npc: 'Governor Ashby', text: "Report to Governor Ashby at Crown's Reach", lines: ["Three of Blackwater's ships on the bottom! Here, captain: the Crown's gold, as promised."] } ] },
+    crown_galleons: { title: "The Admiral's orders", reward: 3000, giver: 'Governor Ashby', hint: "Governor Ashby at Crown's Reach has orders from the Admiral.",
+      req: () => STATE.quests.crown_marque === 'done' && STATE.faction !== 'brethren' && !crownFoe(),
+      start: ["The Admiral wants Blackwater's galleons. Their great ships carry the plunder and the powder.", "Sink two of them, captain. Do that, and I'll put yer name on a standing commission."],
+      done: ['A fine piece of work, captain.'],
+      stages: [
+        { type: 'kill', what: 'galleon', n: 2, text: 'Sink 2 Blackwater galleons' },
+        { type: 'talk', npc: 'Governor Ashby', text: "Report to Governor Ashby at Crown's Reach", lines: ['Two galleons! The Admiral will drink to ye tonight.', "Yer commission, captain. Sail for the Royal Navy and every Blackwater ship ye sink earns ye the Crown's bounty."],
+          end: () => { STATE.unlocked = STATE.unlocked || {}; STATE.unlocked.crownCommission = true; save(); } } ] },
     treasure: { title: "Blackwater's buried gold", reward: 900, giver: 'Old Barnaby', hint: 'Old Barnaby, at the end of the Gull Island dock, has a story to tell.',
       start: ["Arr, ye've got the look of a captain with a spine.", "Captain Blackwater buried his gold on Skull Isle, but nobody knows where. Only his old crew ever saw the map.", "One o' them, Sailor Bram, drinks his days away in Port Coral, far to the east. Find him."],
       done: ["Ye found Blackwater's gold? Har! I knew ye had it in ye, captain."],
@@ -8215,7 +8244,7 @@ window.__pgBoot = () => {
     { key: 'deck', label: 'Deck planks', type: 'swatch', set: 'deck' },
     { key: 'fig', label: 'Figurehead', type: 'choice', choices: [['none', 'Ship\'s own'], ['mermaid', 'Mermaid (+6% speed)'], ['dragon', 'Dragon (+8% cannon damage)'], ['skull', 'Skull (8% less hull damage)'], ['eagle', 'Eagle (+10% turning)'], ['lion', 'Lion (+10% hull)']] },
     { key: 'lamps', label: 'Hull lanterns', type: 'toggle' },
-    { key: 'flag', label: 'Flag', type: 'choice', choices: [['jolly', 'Jolly Roger'], ['skullswords', 'Skull & cutlasses'], ['redskull', 'Red skull'], ['hourglass', 'Hourglass'], ['red', 'Red banner'], ['black', 'Plain black'], ['white', 'White'], ['green', 'Green'], ['blue', 'Blue'], ['purple', 'Purple'], ['pale', 'Pale Ghost', 'flag_pale'], ['widow', 'Crimson Widow', 'flag_widow'], ['duke', 'Iron Duke', 'flag_duke'], ['bone', 'Bone Galleon', 'flag_bone'], ['legacy', 'Legacy', 'flag_legacy']] },
+    { key: 'flag', label: 'Flag', type: 'choice', choices: [['jolly', 'Jolly Roger'], ['skullswords', 'Skull & cutlasses'], ['redskull', 'Red skull'], ['hourglass', 'Hourglass'], ['red', 'Red banner'], ['british', 'Union flag (Royal Navy)', 'britFlag'], ['black', 'Plain black'], ['white', 'White'], ['green', 'Green'], ['blue', 'Blue'], ['purple', 'Purple'], ['pale', 'Pale Ghost', 'flag_pale'], ['widow', 'Crimson Widow', 'flag_widow'], ['duke', 'Iron Duke', 'flag_duke'], ['bone', 'Bone Galleon', 'flag_bone'], ['legacy', 'Legacy', 'flag_legacy']] },
   ];
   const SERP_SW = {
     scale: [0x0c1412, 0x1f6e5e, 0x0e3a2a, 0x123c6e, 0x0a2440, 0x5a0a0e, 0x2a0a3a, 0x3a3a3a, 0xd8d2c0, 0x8a6a10, 0x101010, 0x2a5a1a],
@@ -8555,6 +8584,7 @@ window.__pgBoot = () => {
       else if (n.def.name === 'Tom the smith' && !(questTalk('Tom the smith') || {}).end) openForgeChat(n);   // quest business first, otherwise his forge
       else if (n.def.name === 'Trader Quint' && !(questTalk('Trader Quint') || {}).end) openTrade(n);
       else if (n.def.name === 'Gus' && !questTalk('Gus')) openCookChat(n);   // the Salty Gull's kitchen
+      else if (n.def.crown && !(questTalk(n.def.name) || {}).end) openCrown(n);   // the people of Crown's Reach
       else { const q = npcs.includes(n) ? questTalk(n.def.name) : null; talk = { npc: n, line: 0, lines: q ? q.lines : null, end: q ? q.end : null }; if ((talk.lines || n.def.lines).length) showLine(); else talk = null; }
       return;
     }
@@ -8591,6 +8621,7 @@ window.__pgBoot = () => {
     rapier:   { name: 'Rapier', desc: 'Light and lightning quick, with a long reach. Strikes fast but not deep.', dmg: 22, cool: 0.28, reach: 3.4, arc: 0.55, cost: { iron: 3, pearl: 2 }, gold: 150, look: { style: 'rapier', blade: 0xf0f2f5, guard: 0xd4af37, len: 1.25, curve: 0, width: 0.04, basket: true } },
     scimitar: { name: 'Scimitar', desc: 'A broad curved blade that sweeps through a very wide arc.', dmg: 34, cool: 0.5, reach: 3.0, arc: -0.3, cost: { iron: 5, pearl: 1 }, gold: 120, look: { style: 'scimitar', blade: 0xdfe3e8, guard: 0xd4af37, len: 1.0, curve: 0.55, width: 0.16 } },
     saber:    { name: 'Navy Saber', desc: 'Forged from captured raider steel. Fine, balanced and deadly.', dmg: 42, cool: 0.45, reach: 3.1, arc: 0.15, cost: { steel: 4, iron: 2 }, gold: 250, look: { style: 'saber', blade: 0xc8d4e0, guard: 0x2f5d8a, len: 1.1, curve: 0.25, width: 0.1, basket: true } },
+    officer:  { name: "Officer's Sword", desc: "A Royal Navy officer's sword, straight-backed and keen, from the quartermaster at Crown's Reach. Quick in the hand, with a long reach.", dmg: 46, cool: 0.42, reach: 3.25, arc: 0.15, cost: {}, gold: 2400, crown: true, look: { style: 'saber', blade: 0xeef2f6, guard: 0xd4ae4a, len: 1.15, curve: 0.12, width: 0.09, basket: true } },
     golden:   { name: "Captain's Golden Sabre", desc: 'Gold-plated with a pearl hilt. Every pirate on the seas will know yer name.', dmg: 48, cool: 0.45, reach: 3.1, arc: 0.15, cost: { pearl: 6, steel: 2 }, gold: 500, look: { style: 'golden', blade: 0xe8c44a, guard: 0xf2ead8, len: 1.1, curve: 0.25, width: 0.11, basket: true } },
     flame:    { name: 'Flame Blade', desc: 'Fire gems set in raider steel. The blade burns with volcanic heat.', dmg: 58, cool: 0.45, reach: 3.2, arc: 0.1, cost: { gem: 2, steel: 4, iron: 2 }, gold: 400, look: { style: 'flame', blade: 0xff5a1f, guard: 0x2a2a2a, len: 1.1, curve: 0.3, width: 0.12, glow: true } },
     tidecaller: { name: 'Tidecaller', desc: "The mermaid's blade, forged in the deep: the strongest blade a captain can earn. Passives: every hit throws an undertow that strikes foes around yer target and mends ye, yer ship sails 20% faster and her hull mends itself, swim 60% faster and heal while swimming, +30% damage at night. R: Tidal Wave smashes ships, serpents and the Kraken ahead of ye. G: Whirlpool drags ships in and grinds them. T: Riptide carries ye forward on a rush of water, cutting down everything in the way.", dmg: 100, cool: 0.36, reach: 3.9, arc: -0.1, cost: {}, gold: 0, legendary: true, look: { style: 'tidecaller', blade: 0x5fe0e8, guard: 0xe8d9a8, len: 1.25, curve: 0.2, width: 0.12, glow: true, glowColor: 0x7ff0ff, basket: true } },
@@ -8764,6 +8795,41 @@ window.__pgBoot = () => {
   function buyFood(id, n) { const I = ITEMS[id], cost = I.price * n; if (STATE.gold < cost) { toast(`Ye need ${cost} gold for that.`); return false; }
     const left = addItem(id, n, true); if (left === n) { toast('Yer hold is full.'); return false; }
     addGold(-I.price * (n - left), `Bought ${n - left} ${I.name.toLowerCase()}`); try { SFX.pickup(); } catch (e) {} return true; }
+  // ---- the people of Crown's Reach ----
+  const QM_STOCK = [
+    { label: "Officer's sword", sub: 'a Royal Navy officer\'s blade', price: 2400, have: () => STATE.swords.includes('officer'), buy: () => { STATE.swords.push('officer'); toast("The Officer's sword is yers. Equip it from the Swords panel (I)."); } },
+    { label: 'Navy pistol', sub: 'brass-mounted service pistol', price: 1200, have: () => (STATE.pistols || []).includes('navy'), buy: () => { (STATE.pistols = STATE.pistols || []).push('navy'); toast('The Navy pistol is yers. Equip it from the Swords panel (I).'); } },
+    { label: 'Royal Navy uniform', sub: 'red coat, white breeches, blue tricorn', price: 600, have: () => false, buy: () => { Object.assign(STATE.look, { coat: 0x9b2028, shirt: 0xf2ead8, pants: 0xe8e4d8, hat: 'tricorn', hatColor: 0x172c4b, belt: 0x20242a }); rebuildPlayer(); toast('Ye look every inch an officer of the Crown.'); } },
+    { label: 'Royal Navy colours', sub: 'the Union flag for yer ship (Royal Navy captains only)', price: 800, navy: true, have: () => !!(STATE.unlocked && STATE.unlocked.britFlag), buy: () => { STATE.unlocked = STATE.unlocked || {}; STATE.unlocked.britFlag = true; STATE.shipStyle.flag = 'british'; try { rebuildShip(); } catch (e) {} toast("Yer ship flies the Crown's colours. Change flags any time in Customize (C)."); } },
+  ];
+  function openQuartermaster(n) {
+    const mul = crownMul(), opts = QM_STOCK.filter(it => !it.navy || STATE.faction === 'navy').map(it => { const pr = Math.round(it.price * mul / 10) * 10, own = it.have();
+      return { label: `${it.label} <span>— ${it.sub} · ${own ? 'yers already' : pr.toLocaleString() + ' gold'}</span>`, fn: () => {
+        if (own) { toast('Ye have that already, captain.'); return; }
+        if (STATE.gold < pr) { toast(`That's ${pr.toLocaleString()} gold, captain.`); return; }
+        addGold(-pr, it.label); it.buy(); save(); setTimeout(() => openQuartermaster(n), 60); } }; });
+    opts.push({ label: 'Nothing today', fn: () => {} });
+    openChoice(n, `${STATE.faction === 'navy' ? 'A Royal Navy captain? Then ye pay the service price.' : STATE.faction === 'brethren' ? "Brethren, eh? Ye'll pay the full rate, and then some." : 'Stores of the Royal Navy, captain.'} What'll it be? (You have ${STATE.gold.toLocaleString()} gold.)`, opts);
+  }
+  function openCrown(n) {
+    const k = n.def.crown, say = lines => { talk = { npc: n, line: 0, lines }; showLine(); };
+    if (crownFoe() && k !== 'clerk') { say(k === 'governor' ? ["Guards! That's the pirate who fired on the Crown!", "Ye'll get no audience here while the Crown wants yer head. Settle it with the clerk on the quay, if ye've the gold."] : ["I don't serve outlaws, captain. Settle yer fine with the clerk first."]); return; }
+    if (k === 'governor') {
+      const q = questTalk(n.def.name); if (q && q.lines) { say(q.lines); return; }   // (a quest of his under way: he asks after it)
+      if (STATE.faction === 'brethren') { say(["The Brethren? Hmph. Ye may walk my quay, captain, but the Crown has no work for the pirates' sworn men.", 'Mind yer manners while ye\'re here. My soldiers are watching ye.']); return; }
+      if (STATE.quests.crown_galleons === 'done') { say(STATE.faction === 'navy' ? ['Captain! Yer commission stands: every Blackwater ship ye sink earns ye the Crown\'s bounty.', 'God save the King, and confound Blackwater.'] : ['Ye have done the Crown great service, captain.', 'Sign on with the Royal Navy (see the clerk on the quay) and yer commission will pay ye for every Blackwater ship ye sink.']); return; }
+      say(['Welcome to Crown\'s Reach, captain. The Royal Navy keeps the peace in these waters.', 'Mind ye keep it too.']); return;
+    }
+    if (k === 'clerk') {
+      const opts = [];
+      if (crownFoe()) opts.push({ label: `Pay the fine <span>· ${crownFine().toLocaleString()} gold</span>`, fn: () => { const c = crownFine(); if (STATE.gold < c) { toast(`The fine is ${c.toLocaleString()} gold. Ye haven't got it.`); return; } addGold(-c, 'Fine paid to the Crown'); STATE.crownHeat = 0; save(); crownHud(); toast("Yer record is cleared. The redcoats will leave ye be, captain."); } });
+      if (!STATE.faction) opts.push({ label: 'Sign on with the Royal Navy <span>· their side in the faction war</span>', fn: () => joinFaction('navy') });
+      opts.push({ label: 'Good day', fn: () => {} });
+      openChoice(n, crownFoe() ? `Ah. Yer name is in the ledger, captain: wanted for crimes against the Crown. A fine of ${crownFine().toLocaleString()} gold settles it. (You have ${STATE.gold.toLocaleString()} gold.)` : `Yer record with the Crown is clean, captain.${STATE.faction === 'brethren' ? ' Keep it that way: we watch the Brethren closely.' : ''}`, opts);
+      return;
+    }
+    openQuartermaster(n);
+  }
   function openCookChat(n, galley) {
     const menu = galley ? ['hardtack', 'rum', 'fish', 'stew'] : ['apple', 'hardtack', 'rum', 'fish', 'chicken', 'stew'];
     openChoice(n, galley ? `Stew's on, captain! Ship's rations, ship's prices. What'll it be? (You have ${STATE.gold.toLocaleString()} gold.)` : `Hungry, captain? Nothin' mends a body like a hot meal. What'll it be? (You have ${STATE.gold.toLocaleString()} gold.)`,
@@ -9434,7 +9500,7 @@ window.__pgBoot = () => {
     swordList.innerHTML = (atForge ? '' : '<p class="note" style="margin:0 0 10px">Visit Tom the smith on Gull Island to forge new blades. Ye can switch between the blades ye own from anywhere.</p>') + `<p class="note" style="margin:0 0 12px;opacity:.9"><b>Sword moves:</b> ${SWORD_MOVES}</p>`;
     Object.entries(SWORDS).forEach(([id, S]) => {
       const owned = STATE.swords.includes(id), eq = STATE.sword === id;
-      if (S.admin && !owned) return;
+      if ((S.admin || S.crown) && !owned) return;   // (the Officer's sword is bought at Crown's Reach, not forged)
       const afford = Object.entries(S.cost).every(([k, v]) => (STATE.mats[k] || 0) >= v) && STATE.gold >= S.gold;
       const card = document.createElement('div'); card.className = 'sword' + (eq ? ' eq' : '');
       const cv = document.createElement('canvas'); cv.width = 200; cv.height = 68; drawSwordIcon(cv, S.look); card.appendChild(cv);
@@ -10213,16 +10279,22 @@ window.__pgBoot = () => {
     if (!garrison && !FORT.toldSilent) { FORT.toldSilent = true; if (Math.hypot(P.pos.x - FORT.x, P.pos.z - FORT.z) < 600) toast("Fort Blackwater's garrison is beaten! The guns fall silent... and the commander's strongbox is unguarded."); }
     if (garrison) FORT.toldSilent = false;
     const tgt = ship && !ship.sinking && !ship.submerged && (sailing || onShip || inInterior) ? ship : null;
+    const offline = !(window.__mpOnline && window.__mpOnline());
     for (const G of FORT_GUNS) {
-      const garrisonHere = bandits.some(b => b.home && b.home.x === G.home.x && b.home.z === G.home.z && b.state !== 'dead' && b.state !== 'gone' && (G.faction !== 'british' || b.hostile));
+      const garrisonHere = bandits.some(b => b.home && b.home.x === G.home.x && b.home.z === G.home.z && b.state !== 'dead' && b.state !== 'gone');
       G.reload -= dt;
-      if (!garrisonHere || !tgt || G.reload > 0) continue;
-      const d = Math.hypot(tgt.x - G.x, tgt.z - G.z); if (d > 480 || d < 30) continue;
+      if (!garrisonHere || G.reload > 0) continue;
+      const atYe = tgt && (G.faction !== 'british' || crownFoe()) ? Math.hypot(tgt.x - G.x, tgt.z - G.z) : 1e9;
+      if (!(atYe <= 480 && atYe >= 30)) {   // nothing to fire on but a Blackwater ship? Crown's Reach's guns take her (offline: online the server runs the battery)
+        if (G.faction !== 'british' || !offline || G.reload > -1) continue;
+        let foe = null, fd = 480; for (const r of raiders) { if (r.british || (r.state !== 'patrol' && r.state !== 'attack') || r.local) continue; const d = Math.hypot(r.x - G.x, r.z - G.z); if (d < fd && d > 30) { fd = d; foe = r; } }
+        if (!foe) continue;
+        G.reload = 5 + Math.random() * 4; fortShot(G, foe, fd, { npc: foe }); continue;
+      }
+      const d = atYe;
       G.reload = 5 + Math.random() * 4;
-      const T = d / 140, ax = tgt.x + Math.sin(tgt.heading) * tgt.speed * T + (Math.random() - 0.5) * 14, az = tgt.z + Math.cos(tgt.heading) * tgt.speed * T + (Math.random() - 0.5) * 14;
-      const m = new THREE.Mesh(fortBallGeo, fortBallMat); m.position.set(G.x, G.y, G.z); scene.add(m);
-      FORT_BALLS.push({ m, x0: G.x, y0: G.y, z0: G.z, x1: ax, z1: az, t: 0, T });
-      SFX.cannon({ x: G.x, z: G.z }); puff(G.x, G.y, G.z, { color: 0xffb04a, size: 3, life: 0.2, grow: 0.6, op: 1 }); puff(G.x, G.y, G.z, { color: 0xbbbbbb, size: 5, life: 2.4, grow: 3, vy: 1, op: 0.75 });
+      fortShot(G, tgt, d, {});
+      if (G.faction === 'british') { if (!CROWN.gunT || clock.elapsedTime - CROWN.gunT > 30) { CROWN.gunT = clock.elapsedTime; toast("The guns of Crown's Reach are firin' on ye!"); } continue; }
       if (!FORT.warnT || clock.elapsedTime - FORT.warnT > 30) { FORT.warnT = clock.elapsedTime; toast("Fort Blackwater's guns are firin' on ye!"); }
     }
     for (let i = FORT_BALLS.length - 1; i >= 0; i--) {
@@ -10230,9 +10302,21 @@ window.__pgBoot = () => {
       B.m.position.set(B.x0 + (B.x1 - B.x0) * u, B.y0 + (1 - B.y0) * u + Math.sin(u * Math.PI) * B.T * 22, B.z0 + (B.z1 - B.z0) * u);
       if (u < 1) continue;
       scene.remove(B.m); FORT_BALLS.splice(i, 1);
+      if (B.npc || B.vis) {   // at a Blackwater ship
+        const r = B.npc; if (r && (r.state === 'patrol' || r.state === 'attack') && Math.hypot(r.x - B.x1, r.z - B.z1) < Math.max(12, r.T.L * 0.5)) { if (B.npc && !B.vis) npcShipHit(r, 30); SFX.crash({ x: r.x, z: r.z }); puff(B.x1, 3, B.z1, { color: 0x8a6a4a, size: 3, life: 1, grow: 2, vy: 2, op: 0.8 }); }
+        else wSplash(B.x1, 1, B.z1, true);
+        continue;
+      }
       if (ship && !ship.sinking && Math.hypot(ship.x - B.x1, ship.z - B.z1) < Math.max(10, ship.T.L * 0.45)) { damageShip(ship, 9); SFX.crash({ x: ship.x, z: ship.z }); puff(B.x1, 3, B.z1, { color: 0x8a6a4a, size: 3, life: 1, grow: 2, vy: 2, op: 0.8 }); }
       else wSplash(B.x1, 1, B.z1, true);
     }
+  }
+  // one shot from a fort gun, lobbed at where the ship will be (opts.npc: at a Blackwater ship; opts.vis: just for show)
+  function fortShot(G, tg, d, opts) {
+    const T = d / 140, ax = tg.x + Math.sin(tg.heading || 0) * (tg.speed || 0) * T + (Math.random() - 0.5) * 14, az = tg.z + Math.cos(tg.heading || 0) * (tg.speed || 0) * T + (Math.random() - 0.5) * 14;
+    const m = new THREE.Mesh(fortBallGeo, fortBallMat); m.position.set(G.x, G.y, G.z); scene.add(m);
+    FORT_BALLS.push(Object.assign({ m, x0: G.x, y0: G.y, z0: G.z, x1: ax, z1: az, t: 0, T }, opts));
+    SFX.cannon({ x: G.x, z: G.z }); puff(G.x, G.y, G.z, { color: 0xffb04a, size: 3, life: 0.2, grow: 0.6, op: 1 }); puff(G.x, G.y, G.z, { color: 0xbbbbbb, size: 5, life: 2.4, grow: 3, vy: 1, op: 0.75 });
   }
   const playerTargetable = () => !RIDE.on && !onShip && !GUEST.on && !sailing && !inInterior && !STOM.on && !STOM.done && !MERM.held && !DUN.on;
   function updateBandits(dt) {
@@ -10253,12 +10337,12 @@ window.__pgBoot = () => {
       }
       if (window.__mpBanditFollow && window.__mpBanditFollow(b, dt)) continue;
       const tg = window.__mpTarget ? window.__mpTarget(b) : { x: P.pos.x, z: P.pos.z, remote: null };
-      if (b.faction === 'british' && !b.hostile) { if (b.state === 'chase') b.state = 'idle'; b.target = null; }
+      if (b.faction === 'british' && !crownFoe()) { if (b.state === 'chase') b.state = 'idle'; b.target = null; }
       can = tg.remote ? true : playerTargetable();
       const alive = tg.remote ? true : PLAYER.hp > 0;
       const dx = tg.x - b.pos.x, dz = tg.z - b.pos.z, d = Math.hypot(dx, dz);
-      if (b.state === 'idle' && can && d < 24 && alive && (b.faction !== 'british' || b.hostile)) b.state = 'chase';
-      if (b.state === 'chase' && (!can || d > 45 || !alive || (b.faction === 'british' && !b.hostile))) b.state = 'idle';
+      if (b.state === 'idle' && can && d < 24 && alive && (b.faction !== 'british' || crownFoe())) b.state = 'chase';
+      if (b.state === 'chase' && (!can || d > 45 || !alive || (b.faction === 'british' && !crownFoe()))) b.state = 'idle';
       let spd = 0, action = null, tx, tz, want = 0;
       if (b.state === 'chase') {
         tx = tg.x; tz = tg.z;
@@ -11036,7 +11120,7 @@ window.__pgBoot = () => {
       e.hp = Math.min(e.maxHp, e.hp + dt * 1.5);
       // an enemy close by? turn to bring the guns to bear
       let foe = null, fd = 450;
-      for (const r of raiders) { if ((r.state !== 'patrol' && r.state !== 'attack') || r.captured) continue; const d = Math.hypot(r.x - e.x, r.z - e.z); if (d < fd) { fd = d; foe = r; } }
+      for (const r of raiders) { if ((r.state !== 'patrol' && r.state !== 'attack') || r.captured || (r.british && !crownFoe())) continue; const d = Math.hypot(r.x - e.x, r.z - e.z); if (d < fd) { fd = d; foe = r; } }
       let desired, want;
       if (foe) {
         const dx = foe.x - e.x, dz = foe.z - e.z, b = Math.atan2(dx, dz);
@@ -11663,16 +11747,50 @@ window.__pgBoot = () => {
   // and storming its fort all win influence there for yer side; the side with the most influence controls the island,
   // and its captains buy 10% cheaper and sell 10% dearer at that island's trading post. Online, every captain's deeds
   // count toward their side's control; the map shows who holds what.
-  const FACTIONS = { navy: { name: 'the Navy', col: '#2b6ad0' }, brethren: { name: 'the Brethren', col: '#c0392b' } };
+  const FACTIONS = { navy: { name: 'the Royal Navy', col: '#2b6ad0' }, brethren: { name: 'the Brethren', col: '#c0392b' } };
+  // ===================== the Crown's standing =====================
+  // Strike any British soldier or ship and the whole Crown turns on ye: every redcoat, the guns of Crown's Reach and the
+  // Royal Navy's patrol (online, only on ye: other captains are left be). It fades in ten minutes or so, or the clerk on the
+  // quay at Crown's Reach takes a fine to clear it. Brethren captains are watched closer (their offences count half again
+  // and everything at Crown's Reach costs them half again); Royal Navy captains pay less.
+  const CROWN_MAX = 100, CROWN_DECAY = 1 / 6;   // (heat lost a second: 100 fades in ten minutes)
+  const crownHeat = () => STATE.crownHeat || 0;
+  const crownFoe = () => crownHeat() > 0;
+  const crownMul = () => STATE.faction === 'navy' ? 0.75 : STATE.faction === 'brethren' ? 1.5 : 1;   // prices and fines at Crown's Reach
+  const crownFine = () => Math.max(50, Math.round(crownHeat() * 20 * crownMul() / 10) * 10);
+  function crownOffend(kind) {
+    const was = crownHeat(), mul = STATE.faction === 'brethren' ? 1.5 : 1;
+    const base = { hit: 60, ship: 70, sink: 100 }[kind] || 60, more = { hit: 6, ship: 8, sink: 100 }[kind] || 6;
+    STATE.crownHeat = Math.min(CROWN_MAX, was > 0 ? was + more * mul : base * mul);
+    if (!was) { toast("Ye've struck at the Crown! Every redcoat, gun and Royal Navy ship will fire on ye till it's forgotten, or ye pay a fine at Crown's Reach."); try { SFX.horn(); } catch (e) {} }
+    if (kind === 'sink') toast("Ye sank a ship o' the Royal Navy! The Crown wants yer head.");
+    CROWN.saveT = 0; save(); crownHud();
+  }
+  const CROWN = { el: null, t: 0, saveT: 0 };
+  function crownHud() {
+    if (!CROWN.el) { const g = document.getElementById('gold'); if (!g) return; CROWN.el = document.createElement('div'); CROWN.el.id = 'crownWanted';
+      CROWN.el.style.cssText = 'margin-top:6px;padding:5px 12px;border-radius:16px;background:rgba(40,10,8,.82);border:1px solid #c0392b;color:#ffcfc4;font:14px Georgia,serif;text-align:right;display:none'; g.after(CROWN.el); }
+    const h = crownHeat(); CROWN.el.style.display = h > 0 ? 'block' : 'none';
+    if (h > 0) CROWN.el.textContent = `⚔ Wanted by the Crown · ${Math.max(1, Math.ceil(h / CROWN_DECAY / 60))} min`;
+  }
+  function updateCrown(dt) {
+    if (!(crownHeat() > 0)) { if (CROWN.el && CROWN.el.style.display !== 'none') crownHud(); return; }
+    STATE.crownHeat = Math.max(0, crownHeat() - dt * CROWN_DECAY);
+    if ((CROWN.t -= dt) <= 0) { CROWN.t = 1; crownHud(); }
+    if ((CROWN.saveT += dt) > 15) { CROWN.saveT = 0; save(); }
+    if (!crownHeat()) { STATE.crownHeat = 0; save(); crownHud(); toast('The Crown has let yer crimes lie... for now. The redcoats will leave ye be.'); }
+  }
   const FW = { isles: {} };   // island name -> [navy points, brethren points, owner]
   const facIsles = () => ISLANDS.filter(I => I.kind !== 'islet' || I.name === 'Turtle Cay').map(I => I.name);
   function nearestIsle(x, z, within) { let best = null, bd = within; for (const I of ISLANDS) { const d = Math.hypot(I.c.x - x, I.c.y - z) - I.r; if (d < bd) { bd = d; best = I.name; } } return best; }
   function factionGain(isl, pts) {
     if (!STATE.faction || !isl || !(pts > 0)) return; pts = Math.min(50, Math.round(pts));
     if (window.__mpOnline && window.__mpOnline() && window.__mpFgain) { window.__mpFgain(isl, pts, STATE.faction); return; }
-    const e = FW.isles[isl] = FW.isles[isl] || [0, 0, null]; e[STATE.faction === 'navy' ? 0 : 1] += pts; e[2] = facOwner(e); STATE.fw = FW.isles; save();
+    if (isl === CROWNS_REACH && STATE.faction !== 'navy') return;   // the Royal Navy's own harbour: the Brethren can't take it
+    const e = FW.isles[isl] = FW.isles[isl] || [0, 0, null]; e[STATE.faction === 'navy' ? 0 : 1] += pts; e[2] = facOwner(e, isl); STATE.fw = FW.isles; save();
   }
-  function facOwner(e) { const [n, b] = e; if (Math.max(n, b) < 20) return null; return n > b * 1.1 ? 'navy' : b > n * 1.1 ? 'brethren' : null; }
+  const CROWNS_REACH = "Crown's Reach";
+  function facOwner(e, isl) { if (isl === CROWNS_REACH) return 'navy'; const [n, b] = e; if (Math.max(n, b) < 20) return null; return n > b * 1.1 ? 'navy' : b > n * 1.1 ? 'brethren' : null; }
   const facPerk = isl => !!(STATE.faction && FW.isles[isl] && FW.isles[isl][2] === STATE.faction);
   function setFactionCtl(isles) { if (isles && typeof isles === 'object') FW.isles = isles; if (uiOpen === 'quests') renderQuests(); }
   function joinFaction(f) {
@@ -11758,7 +11876,7 @@ window.__pgBoot = () => {
     try { updateBladeTrail(dt); } catch (e) {}
   }
   function hitBandit(b, dmg) {
-    if (b.faction === 'british') b.hostile = true;
+    if (b.faction === 'british') crownOffend('hit');
     if (window.__mpBanditDmg && window.__mpBanditDmg(b, dmg)) return;
     b.hp -= dmg; b.state = 'chase'; SFX.hit(b.pos);
     puff(b.pos.x, b.pos.y + 1.4, b.pos.z, { color: 0xb02020, size: 0.9, life: 0.4, grow: 1, op: 0.9 });
@@ -11825,11 +11943,12 @@ window.__pgBoot = () => {
   const balls = [], pendingShots = [];
   const ballGeo = new THREE.SphereGeometry(0.45, 8, 6), ballMat = lam(0x1a1a1a), FIRE_BALL = new THREE.MeshBasicMaterial({ color: 0xff8a2a });
   const gunCount = ent => ent.T.gunRows && ent.T.gunRows.length ? Math.min(ent.T.guns, ent.T.maxGuns || 8) : 2;
-  function fireBroadside(ent, side, enemy) {
+  function fireBroadside(ent, side, enemy, vis) {
     if (ent.escort && !ent.visualOnly && window.__mpEfire) window.__mpEfire(ent.slot, side);   // show other captains yer escort's broadside
     if (ent === ship && !enemy && window.__mpFire) window.__mpFire(side);
     const n = gunCount(ent);
-    for (let i = 0; i < n; i++) pendingShots.push({ ent, side, enemy, lz: (n > 1 ? -0.3 + 0.55 * i / (n - 1) : 0) * ent.T.L, delay: i * 0.06 + Math.random() * 0.04 });
+    const npc = !enemy && raiders.includes(ent);   // one fleet firing on the other
+    for (let i = 0; i < n; i++) pendingShots.push({ ent, side, enemy, npc, vis: !!vis, lz: (n > 1 ? -0.3 + 0.55 * i / (n - 1) : 0) * ent.T.L, delay: i * 0.06 + Math.random() * 0.04 });
     ent.roll -= side * 0.05;
   }
   // Monke's great gun: one huge ball, 1000 damage, fired wherever ye're looking (it locks on to a ship there if there is one)
@@ -11868,10 +11987,10 @@ window.__pgBoot = () => {
     const x = ent.x + lx * c + lz * s, z = ent.z - lx * s + lz * c, y = ent.group.position.y + T.H * 0.38;
     const rx = p.side * c, rz = -p.side * s, spd = 115 + Math.random() * 15;
     const m = new THREE.Mesh(ballGeo, ballMat); m.position.set(x, y, z); scene.add(m); SFX.cannon({ x, z });
-    const b = { m, vx: rx * spd + s * ent.speed + (Math.random() - 0.5) * 6, vy: 7 + Math.random() * 4, vz: rz * spd + c * ent.speed + (Math.random() - 0.5) * 6, enemy: p.enemy, from: ent, life: 6, dmg: shotDamage(ent, p.enemy), ammo: ent === ship ? ammoNow() : null, visual: !!ent.visualOnly };
+    const b = { m, vx: rx * spd + s * ent.speed + (Math.random() - 0.5) * 6, vy: 7 + Math.random() * 4, vz: rz * spd + c * ent.speed + (Math.random() - 0.5) * 6, enemy: p.enemy, from: ent, life: 6, dmg: p.npc ? (ent.galleon ? 10 : 8) : shotDamage(ent, p.enemy), ammo: ent === ship ? ammoNow() : null, visual: !!ent.visualOnly || !!p.vis, npc: !!p.npc };
     if (b.ammo === 'fire') { m.material = FIRE_BALL; } else if (b.ammo === 'chain') m.scale.set(1.5, 0.7, 0.7);
     else if (b.ammo === 'grape') { m.scale.setScalar(0.6); b.dmg *= 0.5; b.life = 1.6; }
-    const tg = aimTarget(ent, p.side, x, z, rx, rz);
+    const tg = p.npc ? (ent.npcFoe && (ent.npcFoe.state === 'patrol' || ent.npcFoe.state === 'attack') ? ent.npcFoe : null) : aimTarget(ent, p.side, x, z, rx, rz);
     if (!p.enemy && ent === ship && !(tg && Math.hypot(tg.x - x, tg.z - z) < Math.hypot(MONKE.x - x, MONKE.z - z)) && monkeClaimBall(b, x, z, rx, rz)) {}   // shot fired at Monke locks on to him
     else if (tg) aimShot(b, x, y, z, tg, p.lz / T.L);
     if (p.enemy && SMOKE.t > 0 && ship && Math.hypot(ship.x - SMOKE.x, ship.z - SMOKE.z) < 160) { b.vx += (Math.random() - 0.5) * 50; b.vz += (Math.random() - 0.5) * 50; b.vy += (Math.random() - 0.5) * 6; }   // firing blind into the smoke
@@ -11941,7 +12060,7 @@ window.__pgBoot = () => {
       const x = m.position.x, y = m.position.y, z = m.position.z;
       let hit = false;
       if (b.visual) {   // another captain's escort firing: just for show (their own game deals the damage)
-        for (const tg of raiders) { if (tg.state !== 'patrol' && tg.state !== 'attack') continue; const dx = x - tg.x, dz = z - tg.z, hh = tg.heading, lx = dx * Math.cos(hh) - dz * Math.sin(hh), lz = dx * Math.sin(hh) + dz * Math.cos(hh), gy = tg.group.position.y;
+        for (const tg of raiders) { if ((tg.state !== 'patrol' && tg.state !== 'attack') || tg === b.from) continue; const dx = x - tg.x, dz = z - tg.z, hh = tg.heading, lx = dx * Math.cos(hh) - dz * Math.sin(hh), lz = dx * Math.sin(hh) + dz * Math.cos(hh), gy = tg.group.position.y;
           if (Math.abs(lx) < tg.T.B / 2 + 0.6 && Math.abs(lz) < tg.T.L / 2 && y < gy + tg.T.H && y > gy - 3) { hit = true; puff(x, y, z, { color: 0x6b4423, size: 3, life: 0.8, grow: 1.5, vy: 3, op: 0.9 }); SFX.crash({ x, z }); break; } }
         if (!hit && y < waveHeight(x, z, t)) { hit = true; puff(x, y + 1.5, z, { color: 0xffffff, size: 4, life: 0.9, grow: 1.2, vy: 9, op: 0.9 }); }
         if (hit || b.life <= 0) { scene.remove(m); balls.splice(i, 1); } continue;
@@ -11950,12 +12069,12 @@ window.__pgBoot = () => {
       if (!hit && b.enemy && !RIDE.on && elderBallHit(x, y, z, b.dmg || 11)) { hit = true; SFX.crash({ x, z }); }   // shot that strikes the Elder Serpent's body
       if (!hit && b.enemy && RIDE.on && ELD.on && Math.hypot(x - ELD.x, z - ELD.z) < 45 && y < 50) { elderHurt(b.dmg || 11); hit = true; wSplash(x, 2, z, true); SFX.crash({ x, z }); toast(`A cannonball slams into ${mountName()} beneath ye!`); }   // shot at while riding
       if (!hit && b.enemy && (krSwimming() || seaRunning()) && !(sailing || onShip || inInterior) && Math.hypot(x - P.pos.x, z - P.pos.z) < 4 && y < 4) { hit = true; hurtPlayer(28); wSplash(x, 2, z, true); SFX.crash({ x, z }); toast('A cannonball crashes into the water right on top of ye!'); }   // shot at while swimming
-      const targets = hit ? [] : b.enemy ? (ship && !ship.sinking ? [ship] : []).concat(liveEscorts()) : raiders.filter(r => r.state === 'patrol' || r.state === 'attack');
+      const targets = hit ? [] : b.enemy ? (ship && !ship.sinking ? [ship] : []).concat(liveEscorts()) : b.npc ? raiders.filter(r => (r.state === 'patrol' || r.state === 'attack') && r !== b.from && !!r.british !== !!b.from.british) : raiders.filter(r => r.state === 'patrol' || r.state === 'attack');
       for (const tg of targets) {
         const dx = x - tg.x, dz = z - tg.z, hh = tg.heading;
         const lx = dx * Math.cos(hh) - dz * Math.sin(hh), lz = dx * Math.sin(hh) + dz * Math.cos(hh), gy = tg.group.position.y;
         if (Math.abs(lx) < tg.T.B / 2 + 0.6 && Math.abs(lz) < tg.T.L / 2 && y < gy + tg.T.H && y > gy - 3) {
-          hit = true; damageShip(tg, b.dmg || (b.enemy ? 6 : 11)); shotEffects(b, tg); SFX.crash({ x, z }); if (tg === ship) { try { shipScar(x, y, z); } catch (e) {} }
+          hit = true; if (b.npc) npcShipHit(tg, b.dmg || 8); else { damageShip(tg, b.dmg || (b.enemy ? 6 : 11)); shotEffects(b, tg); } SFX.crash({ x, z }); if (tg === ship) { try { shipScar(x, y, z); } catch (e) {} }
           if (tg === ship && b.from && b.from.remote && b.from.peer) { ELD.threats.set(b.from.peer, clock.elapsedTime); ship.lastBy = { peer: b.from.peer, t: clock.elapsedTime }; }   // the Elder Serpent remembers who fired on ye
           puff(x, y, z, { color: 0x6b4423, size: 3, life: 0.8, grow: 1.5, vy: 3, op: 0.9 });
           puff(x, y + 1, z, { color: 0x888888, size: 4, life: 2, grow: 2, vy: 2, op: 0.6 });
@@ -11975,8 +12094,17 @@ window.__pgBoot = () => {
       if (hit || b.life <= 0) { scene.remove(m); balls.splice(i, 1); }
     }
   }
+  // one fleet's shot striking the other's ship (offline: online the server decides, and these shots are only for show)
+  function npcShipHit(tg, n) {
+    if (window.__mpOnline && window.__mpOnline() && !tg.local) return;
+    if (tg.state !== 'patrol' && tg.state !== 'attack') return;
+    tg.hp -= n; tg.lastHit = 0;
+    if (tg.hp <= 0) { tg.hp = 0; tg.state = 'sinking'; tg.sinkT = 0; SFX.crash(tg);
+      if (Math.hypot(tg.x - P.pos.x, tg.z - P.pos.z) < 1500) toast(tg.british ? 'Blackwater guns sink a ship o\' the Royal Navy!' : `The Royal Navy sinks a Blackwater ${tg.galleon ? 'galleon' : 'raider'}!`); }
+  }
   function damageShip(tg, n, pierce) {
     if (tg.escort) { escortHurt(tg, n); return; }
+    if (tg.british && tg !== ship) crownOffend('ship');   // firing on the Royal Navy
     if (tg === ship && window.__god) return;
     if (tg === ship && !pierce) n *= armorMul();   // iron plating
     if (tg === ship && TUT.on) n = Math.min(n, Math.max(0, tg.hp - tg.maxHp * 0.35));   // the opening: only the Beast sinks her
@@ -11986,6 +12114,8 @@ window.__pgBoot = () => {
     if (tg === ship) { if (tg.hp <= 0) sinkPlayerShip(); }
     else if (tg.hp <= 0 && tg.state !== 'sinking') {
       tg.state = 'sinking'; tg.sinkT = 0; SFX.crash(tg);
+      if (tg.british) { crownOffend('sink'); if (STATE.faction === 'brethren') factionGain(nearestIsle(tg.x, tg.z, 2500), 6); return; }   // a Royal Navy ship: no Blackwater plunder, only the Crown's wrath
+      if (STATE.faction === 'navy' && STATE.unlocked && STATE.unlocked.crownCommission && !tg.tut) addGold(150, "The Crown's bounty");   // a commissioned captain
       if (tg.admiral) { tg.captured = false; admiralDefeated(tg, 'sink'); return; }   // the flagship: her own prize
       if (tg.legend) { legendDefeated(tg); return; }   // this week's legend
       if (!tg.captured && !(KR.lock === tg && KR.ally <= 0)) { bountyClaim(tg, 'sink'); noteWrath(); factionGain(nearestIsle(tg.x, tg.z, 2500), tg.galleon ? 8 : 5); }
@@ -12081,6 +12211,7 @@ window.__pgBoot = () => {
   try { buildAbyss(); } catch (e) { console.error(e); }
   try { syncIsle(); } catch (e) { console.error(e); }
   if (STATE.fw && typeof STATE.fw === 'object') FW.isles = STATE.fw;   // offline: yer own tally
+  if (!FW.isles[CROWNS_REACH]) FW.isles[CROWNS_REACH] = [100, 0, 'navy'];   // Crown's Reach always flies the Royal Navy's colours
   function bob(r, dt, t) {
     const T = r.T, L = T.L, B = T.B, sx = Math.sin(r.heading), sz = Math.cos(r.heading);
     const hC = waveHeight(r.x, r.z, t), hF = waveHeight(r.x + sx * L * 0.4, r.z + sz * L * 0.4, t), hB = waveHeight(r.x - sx * L * 0.4, r.z - sz * L * 0.4, t);
@@ -12093,7 +12224,7 @@ window.__pgBoot = () => {
   function updateRaiders(dt, t) {
     const target0 = ship && !ship.sinking && !ship.submerged && (sailing || onShip || inInterior) ? ship : (krSwimming() || seaRunning() || RIDE.on) && !DUN.on ? P.pos : null;   // in the water, or running on it, ye're the target
     for (const r of raiders) {
-      const target = (TUT.on && !r.tut) || (r.british && !r.hostile) ? null : target0;   // the opening: only its own raiders come for ye
+      const target = (TUT.on && !r.tut) || (r.british && !crownFoe()) ? null : target0;   // the opening: only its own raiders come for ye
       // Online, the server sails the raiders; this only follows its snapshots.
       const net = !!(window.__mpRaiderSync && window.__mpRaiderSync(r, dt));
       if (r.state === 'gone') { if (!net) { r.respawnT -= dt; if (r.respawnT <= 0) spawnRaider(r); } continue; }
@@ -12107,7 +12238,19 @@ window.__pgBoot = () => {
       if (!net) {
       let desired = r.heading, want = 14;
       const tdx = target ? target.x - r.x : 0, tdz = target ? target.z - r.z : 0, td = Math.hypot(tdx, tdz);
-      if (target && td < (r.admiral ? 7000 : cargoLoad() > 0 ? 1700 : 1000) && !r.captured && !r.boarded) {   // a loaded hold draws them from further off; the Admiral hunts ye across the sea   // (a crew fighting off boarders, or a prize that's struck, isn't working the guns)
+      // the other fleet: a Royal Navy ship goes for any Blackwater ship nearby (before ye); a Blackwater ship for a Royal
+      // Navy one, if it's nearer than ye
+      let nf = null, nd = 1e9; r.npcFoe = null;
+      if (!TUT.on && !r.captured && !r.boarded && !r.local && !r.admiral && !r.legend && !(KR.lock === r || r.eHold)) for (const o of raiders) { if (o === r || (o.state !== 'patrol' && o.state !== 'attack') || !!o.british === !!r.british || o.captured || o.local || o.tut) continue; const d = Math.hypot(o.x - r.x, o.z - r.z); if (d < nd) { nd = d; nf = o; } }
+      const reach = r.admiral ? 7000 : cargoLoad() > 0 ? 1700 : 1000;
+      if (nf && nd < (r.british ? 1200 : 800) && (r.british || !target || td >= reach || nd < td)) {
+        r.state = 'attack'; r.npcFoe = nf; r.huntsShip = false;
+        const ndx = nf.x - r.x, ndz = nf.z - r.z, b = Math.atan2(ndx, ndz);
+        if (nd > 180) { desired = b; want = 30; }   // close to a cable's length, then turn to bring the guns round
+        else { const a1 = b + Math.PI / 2, a2 = b - Math.PI / 2; desired = Math.abs(angDiff(r.heading, a1)) < Math.abs(angDiff(r.heading, a2)) ? a1 : a2; want = 22; }
+        if (nd < 260) { const fwd = (ndx * Math.sin(r.heading) + ndz * Math.cos(r.heading)) / nd, side = ndx * Math.cos(r.heading) - ndz * Math.sin(r.heading) > 0 ? 1 : -1;
+          if (Math.abs(fwd) < 0.45 && r.reload[side] <= 0) { fireBroadside(r, side, false); r.reload[side] = 3.2 + Math.random() * 1.5; } }
+      } else if (target && td < reach && !r.captured && !r.boarded) {   // a loaded hold draws them from further off; the Admiral hunts ye across the sea   // (a crew fighting off boarders, or a prize that's struck, isn't working the guns)
         if (r.state !== 'attack' && !warned) { warned = true; toast('Blackwater raiders! At the wheel, press Space to fire the guns on the side ye\'re lookin\'.'); }
         r.huntsShip = target === ship;
         if (r.state !== 'attack' && !r.admiral) r.boarder = target === ship && Math.random() < (r.galleon ? 0.55 : 0.35) + (cargoLoad() > 0 ? 0.2 : 0);   // some mean to grapple and board rather than trade broadsides
@@ -18408,10 +18551,18 @@ window.__pgBoot = () => {
 
       // Raiders: the server sails them, fires their guns and decides when they sink.
       MP.room.on('rsnap', m => { if (m.peer !== 'server' || !Array.isArray(m.data)) return; const t = performance.now(); for (const e of m.data) { const r = raiders[e[0]]; if (r) { const o = r.net; r.net = { x: e[1], z: e[2], h: e[3], hp: e[4], st: RST[e[5]] || 'patrol', sp: e[6], steer: e[7], tg: e[8], t }; if (o && t > o.t) { const s = (t - o.t) / 1000; r.net.vx = Math.max(-45, Math.min(45, (e[1] - o.x) / s)); r.net.vz = Math.max(-45, Math.min(45, (e[2] - o.z) / s)); } } } });
-      MP.room.on('rfire', m => { const d = m.data; if (m.peer !== 'server' || !d) return; const r = raiders[d.i]; if (!r || (r.state !== 'patrol' && r.state !== 'attack')) return; if (Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 2500) return; try { fireBroadside(r, d.s > 0 ? 1 : -1, true); } catch (e) {} });
+      MP.room.on('rfire', m => { const d = m.data; if (m.peer !== 'server' || !d) return; const r = raiders[d.i]; if (!r || (r.state !== 'patrol' && r.state !== 'attack')) return; if (Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 2500) return;
+        try { if (Number.isInteger(d.f) && raiders[d.f]) { r.npcFoe = raiders[d.f]; fireBroadside(r, d.s > 0 ? 1 : -1, false, true); } else fireBroadside(r, d.s > 0 ? 1 : -1, true); } catch (e) {} });   // (f: at the other fleet's ship, just for show)
+      MP.room.on('ffire', m => { const d = m.data; if (m.peer !== 'server' || !d) return; const r = raiders[d.i]; if (!r || Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 2500) return;   // Crown's Reach's battery firing on a Blackwater ship
+        let G = null, gd = 1e9; for (const g of FORT_GUNS) { if (g.faction !== 'british') continue; const dd = Math.hypot(g.x - r.x, g.z - r.z); if (dd < gd) { gd = dd; G = g; } }
+        if (G) try { fortShot(G, r, gd, { npc: r, vis: true }); } catch (e) {} });
       MP.room.on('rsunk', m => {
         const d = m.data; if (m.peer !== 'server' || !d) return; const r = raiders[d.i]; if (!r) return;
         if (r.state !== 'sinking' && r.state !== 'gone') { r.state = 'sinking'; r.sinkT = 0; r.hp = 0; try { SFX.crash(r); } catch (e) {} }
+        const near = Math.hypot(r.x - P.pos.x, r.z - P.pos.z) < 1500;
+        if (d.npc) { if (near) toast(d.brit ? 'Blackwater guns sink a ship o\' the Royal Navy!' : `The Royal Navy sinks a Blackwater ${d.gal ? 'galleon' : 'raider'}!`); return; }   // one fleet sank the other's ship
+        if (d.brit) { if (d.by === MP.me) { crownOffend('sink'); if (STATE.faction === 'brethren') factionGain(nearestIsle(r.x, r.z, 2500), 6); } else if (near) toast(`${(MP.peers.get(d.by)?.name || 'Another captain')} sank a ship o' the Royal Navy!`); return; }
+        if (d.by === MP.me && STATE.faction === 'navy' && STATE.unlocked && STATE.unlocked.crownCommission) addGold(150, "The Crown's bounty");
         if (d.by === MP.me) { try { if (!d.kr) { bountyClaim(r, 'sink'); noteWrath(); factionGain(nearestIsle(r.x, r.z, 2500), d.gal ? 8 : 5); } } catch (e) {} } else try { bountyVoid(r); } catch (e) {}
         if (d.by !== MP.me) { if (Math.hypot(r.x - P.pos.x, r.z - P.pos.z) < 700) toast(`${(MP.peers.get(d.by)?.name || 'Another captain')} sank a Blackwater ${d.gal ? 'galleon' : 'raider'}!`); return; }
         questEvent('raider', d.gal ? 'galleon' : 'brig'); STATE.raiderKills = (STATE.raiderKills || 0) + 1; try { lootRoll(d.gal ? 'galleon' : 'brig'); } catch (e) {}
@@ -18573,7 +18724,7 @@ window.__pgBoot = () => {
         if (DUN.on) { const d = dunDoor(); _mpV.set(d.x, heightAt(d.x, d.z) - 30, d.z); }   // down in the vaults: out of sight under the skull
         const r = v => Math.round(v * 100) / 100;
         const st = { x: r(_mpV.x), y: r(_mpV.y), z: r(_mpV.z), f: r(_mpE.y), cy: r(yaw), s: r(P.speed || 0), look: gearLook(), lg: STATE.legacy || 0, sw: STATE.sword, vw: VOID.st !== 'none' ? [Math.round(VOID.x), Math.round(VOID.z), +VOID.face.toFixed(2), +VOID.t.toFixed(1), VOID.st === 'leave' ? +VOID.leaveT.toFixed(1) : 0] : 0, tf: STATE.sword === 'seasword' && (SEAF.on || SEAF.intro > 0) ? 1 : 0, kd: SEAF.on && KA.dive ? 1 : 0, kb: SEAF.on && KA.breachT > 0 ? 1 : 0, ks: SEAF.on && KA.spinT > 0 ? 1 : 0, ki: SEAF.on && KA.inkT > 0 ? 1 : 0, kg: SEAF.on && KA.grab ? Math.round(KA.grab.d || 0) : 0, kt: SEAF.on && KA.stormT > 0 ? 1 : 0, a: PLAYER.slashT > 0 ? 1 : 0, sh: null, ob: null, eat: ELD.on && !ELD.leaving && ELD.mode === 'attack' && ELD.pick && (ELD.pick.kind === 'player' || ELD.pick.kind === 'person') ? ELD.pick.peer : null, esr: ELD.on && !ELD.leaving ? (() => { const T = ELD.mode === 'attack' ? ELD.pick : ELD.tg; return T && T.kind === 'rserp' ? T.peer : null; })() : null,   /* eat: whose ship or self his serpent's been sent after; esr: whose serpent he's going for */   /* ob must be cleared every send: presence is merged, so a stale 'aboard' would glue them to their deck after they jump off */
-          md: playerTargetable() && PLAYER.hp > 0 ? 1 : 0,   // md: on foot and fair game for bandits
+          md: playerTargetable() && PLAYER.hp > 0 ? 1 : 0, cw: crownFoe() ? 1 : 0,   // cw: wanted by the Crown (the British fight ye)   // md: on foot and fair game for bandits
           sl: ELD.on && STATE.serpLook && Object.keys(STATE.serpLook).length ? STATE.serpLook : null,   // yer serpent's colours, so others see him as ye've painted him
           swm: krSwimming() ? 1 : 0, wwk: seaRunning() ? 1 : 0, rid: RIDE.on ? (ELD.K.elder ? 2 : 1) : 0,   // (2 = riding the Elder Serpent) rid: riding a serpent (fair game for Blackwater ships, the Beast and the mist serpents)   // wwk: running on the water (Blackwater ships and the Beast will come for ye)   // swm: swimming in deep water, where the Kraken can take ye
           w: player.props.blade && player.props.blade.visible ? 1 : player.props.pistol && player.props.pistol.visible ? 2 : 0,   // w: weapon in hand
@@ -19905,6 +20056,7 @@ window.__pgBoot = () => {
     try { updateVoid(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     try { updateCursed(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     try { updateBake(dt); } catch (e) { if (tickErrs++ < 8) console.error(e); }
+    try { updateCrown(dt); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     if (CMB.shake > 0) { const k = CMB.shake * CMB.shake * 0.5 * SETTINGS.shake / 100; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; CMB.shake = Math.max(0, CMB.shake - 0.033 * 3); }
     renderer.render(DUN.on ? DUN.scene : inInterior ? interior.scene : (STOM.on || STOM.done) && STOM.scene ? STOM.scene : scene, camera);
     requestAnimationFrame(tick);

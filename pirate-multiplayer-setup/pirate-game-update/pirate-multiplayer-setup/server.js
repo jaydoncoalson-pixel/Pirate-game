@@ -175,11 +175,12 @@ setInterval(() => { const now = Date.now(); for (const [k, t] of psunkSeen) if (
 // add to it, and tells everyone who holds what.
 const FW_ISLES = new Set(['Gull Island', 'Palm Key', 'Jungle Isle', 'Smoke Peak', 'Skull Isle', 'Port Coral', 'Turtle Cay', 'Mermaid Cove', 'Driftwood Isle', 'Thornback Isle', 'Greenhollow', 'Storm Reach', 'Tidewater Isle', "Corsair's Rest", 'Hollow Cay', 'Saltbone Key', "Crown's Reach"]);
 const FW = new Map();   // island -> [navy, brethren]
-const fwOwner = e => { const [n, b] = e; if (Math.max(n, b) < 20) return null; return n > b * 1.1 ? 'navy' : b > n * 1.1 ? 'brethren' : null; };
-const fwSnap = () => { const o = {}; for (const [k, e] of FW) o[k] = [Math.round(e[0]), Math.round(e[1]), fwOwner(e)]; return o; };
+const fwOwner = (e, isl) => { if (isl === "Crown's Reach") return 'navy'; const [n, b] = e; if (Math.max(n, b) < 20) return null; return n > b * 1.1 ? 'navy' : b > n * 1.1 ? 'brethren' : null; };
+const fwSnap = () => { const o = {}; if (!FW.has("Crown's Reach")) FW.set("Crown's Reach", [100, 0]); for (const [k, e] of FW) o[k] = [Math.round(e[0]), Math.round(e[1]), fwOwner(e, k)]; return o; };
 let fwDirty = false;
 function onFgain(me, d) {
   if (!d || !FW_ISLES.has(d.isl) || (d.f !== 'navy' && d.f !== 'brethren')) return;
+  if (d.isl === "Crown's Reach" && d.f !== 'navy') return;   // the Royal Navy's own harbour: the Brethren can't take it
   const now = Date.now(); me.fw = me.fw && now - me.fw.t < 60000 ? me.fw : { t: now, pts: 0 };
   const pts = Math.max(0, Math.min(50, Math.round(+d.pts || 0), 200 - me.fw.pts)); if (!pts) return; me.fw.pts += pts;
   const e = FW.get(d.isl) || [0, 0]; e[d.f === 'navy' ? 0 : 1] += pts; FW.set(d.isl, e); fwDirty = true;

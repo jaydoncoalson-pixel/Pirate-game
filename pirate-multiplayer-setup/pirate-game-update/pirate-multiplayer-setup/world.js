@@ -294,7 +294,7 @@ function fortPosts(S) {
   }
   return out;
 }
-function fortGarrison(S) { return fortPosts(S).map(([x, z, a]) => ({ name: S.name, home: { x: S.x, z: S.z }, post: { x, z }, x, z, facing: a })); }
+function fortGarrison(S) { return fortPosts(S).map(([x, z, a]) => ({ name: S.name, home: { x: S.x, z: S.z }, post: { x, z }, x, z, facing: a, british: !!S.british })); }
 const BANDIT_SPAWNS = [
   ...campBandits({ x: ISLANDS[9].c.x, z: ISLANDS[9].c.y }, 4, 'Bandit'),
   ...campBandits({ x: SPOT_X.x + 14, z: SPOT_X.z + 10 }, 3, 'Blackwater thug'),
