@@ -14,6 +14,7 @@ const { createEnv } = require('./env');
 const W = require('./world');
 const { createAccounts } = require('./accounts');
 const { createVoyage } = require('./voyage');
+const { createDisasters } = require('./disasters');
 
 const PORT = +process.env.PORT || 8080;
 const MAX_PLAYERS = +process.env.MAX_PLAYERS || 16;
@@ -191,6 +192,9 @@ const voyage = createVoyage({
   broadcast: (topic, data) => broadcastRaw(serverEmit(topic, data)),
 });
 setInterval(() => { try { voyage.tick(1, players); } catch (e) { console.error('voyage:', e.message); } }, 1000);
+// ---------- natural disasters (disasters.js) ----------
+const disasters = createDisasters({ broadcast: (topic, data) => broadcastRaw(serverEmit(topic, data)) });
+setInterval(() => { try { disasters.tick(1, players); } catch (e) { console.error('disasters:', e.message); } }, 1000);
 setInterval(() => { if (players.size) broadcastRaw(warMsg()); }, 4000);
 const WAR_KEY = 'war';
 let warReady = false;
@@ -231,6 +235,7 @@ wss.on('connection', ws => {
       send(ws, serverEmit('bounties', { list: bountyList() }));
       send(ws, warMsg());
       send(ws, serverEmit('enc', voyage.list()));
+      send(ws, serverEmit('dis', disasters.list()));
       send(ws, serverEmit('lvsnap', abyss.snapshot()));
       { const ri = sim.raidInfo(); send(ws, serverEmit('raidtier', { tier: ri.tier, mul: ri.mul })); for (const i of ri.subs) send(ws, serverEmit('raidsub', { i, mul: ri.mul })); if (ri.list.length || ri.best.length) send(ws, serverEmit('raidboard', { list: ri.list, best: ri.best })); }
       broadcastRaw({ t: 'join', id, name }, id);
@@ -255,6 +260,11 @@ wss.on('connection', ws => {
       if (m.topic === 'psunk') { onPsunk(id, me, m.data); return; }
       if (m.topic === 'fgain') { onFgain(me, m.data); return; }
       if (m.topic === 'eclaim') { voyage.claim(id, me, m.data); return; }
+      if (m.topic === 'disadmin') {                                     // admin: a natural disaster now
+        const d = m.data || {};
+        if (!adminAllowed(me, d)) { send(ws, serverEmit('admin_denied', { what: 'disaster' })); return; }
+        if (disasters.admin(String(d.k || ''), me)) console.log(`admin ${me.name}: disaster ${d.k}`); return;
+      }
       if (m.topic === 'gift_ack') {                                     // a player's game confirms a gift arrived
         const g = giftsPending.get(String((m.data || {}).id || '')); if (!g) return;
         clearTimeout(g.timer); giftsPending.delete(String(m.data.id));
