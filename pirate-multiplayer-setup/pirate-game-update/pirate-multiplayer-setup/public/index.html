@@ -10016,6 +10016,7 @@ window.__pgBoot = () => {
       colliders.push({ x: p.x, z: p.y, r: R + 0.4 });
       const G = { x: p.x + Math.sin(out) * 3, y: t.position.y + top + 2, z: p.y + Math.cos(out) * 3, reload: 2 + Math.random() * 5 }; FORT_GUNS.push(Object.assign(G, { faction: S.british ? 'british' : 'blackwater', home: c })); return G;
     };
+    if (!S.british) {   // (Crown's Reach has its own ramparts, bastions and gate: buildBritishBase)
     // the curtain wall round the ellipse, with a gap for the land gate (facing Gull Island) and the harbour channel
     const M = 56, gateW = 8 / Math.max(A, B) * 1.6;
     const inGate = t => Math.abs(Math.atan2(Math.sin(t - S.gt), Math.cos(t - S.gt))) < gateW;
@@ -10042,6 +10043,7 @@ window.__pgBoot = () => {
       const port = new THREE.Group(); port.position.set(p.x, Y + 8.6, p.y); port.rotation.y = gyaw; g.add(port);
       for (let k = -5; k <= 5; k += 1.25) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4, 0.18), iron); bar.position.set(2.7, 0, k); port.add(bar); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.6, 4), iron); sp.position.set(2.7, -2.3, k); sp.rotation.x = Math.PI; port.add(sp); }
       for (let y = -1.5; y <= 1.5; y += 1) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 10.5), iron); bar.position.set(2.7, y, 0); port.add(bar); }
+    }
     }
     // the sea gate: two great towers either side of the harbour channel, a beacon on one, and a chain boom slung between
     { const vS = 145, uS = A * Math.sqrt(Math.max(0, 1 - (vS / B) * (vS / B)));
@@ -10176,6 +10178,8 @@ window.__pgBoot = () => {
         const carr = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.8, 2.6), wood); carr.position.y = 0.4; gun.add(carr); const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.46, 3.4, 10), iron); barrel.rotation.x = Math.PI / 2 - 0.08; barrel.position.set(0, 1.1, 1.4); gun.add(barrel);
         colliders.push({ x: p.x, z: p.y, r: 1.4 }); FORT_GUNS.push({ x: p.x, y: QY + 2, z: p.y, reload: 3 + Math.random() * 3, faction: S.british ? 'british' : 'blackwater', home: c }); }
     }
+    if (S.british) buildBritishBase(S, { g, W, base, Y, A, B, c, bayD, ell });   // the Royal Navy's station
+    else {
     // the keep at the heart of the fort
     { const kp = W(-185, 0), kg = new THREE.Group(); kg.position.set(kp.x, Y - 0.3, kp.y); kg.rotation.y = base; g.add(kg);
       const body = new THREE.Mesh(new THREE.BoxGeometry(32, 26, 32), stone); body.position.y = 13; kg.add(body);
@@ -10250,16 +10254,213 @@ window.__pgBoot = () => {
       const nl = Math.hypot(S.gu, S.gv), p = W(du - S.gv / nl * 9 * sd, dv + S.gu / nl * 9 * sd), br = new THREE.Group(); br.position.set(p.x, Y, p.y); g.add(br);
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 2.2, 6), iron); leg.position.y = 1.1; br.add(leg); const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.35, 0.6, 10), iron); bowl.position.y = 2.4; br.add(bowl);
       const fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xff7a2a, transparent: true, depthWrite: false })); fire.position.y = 3.2; fire.scale.set(1.6, 2, 1); br.add(fire); campFires.push(fire); colliders.push({ x: p.x, z: p.y, r: 0.6 }); } }
+    }
     // the garrison, each at their post (same posts as the server's fortPosts)
     fortPosts(S).forEach(([hx, hz, a]) => {
       const look = Object.assign(banditLook(), S.british ? { hat: 'tricorn', hatColor: 0x172c4b, shirt: 0x9b2028, coat: 0x172c4b, pants: 0xe0ded5, belt: 0x20242a } : { hat: 'tricorn', hatColor: 0x1c1c1c, shirt: 0x2a2a2a, coat: 0x1c1c22 });
       const ch = makeCharacter(look); addProp(ch, 'blade'); scene.add(ch.root);
       const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = `${S.name}<div class="ehp"><div></div></div>`; tagLayer.appendChild(tag);
-      bandits.push({ ch, tag, bar: tag.querySelector('.ehp div'), name: S.name, faction: S.british ? 'british' : 'blackwater', hostile: !S.british, home: { x: c.x, z: c.z }, post: { x: hx, z: hz }, pos: new THREE.Vector3(hx, heightAt(hx, hz), hz), facing: a, hp: 50, max: 50, state: 'idle', atkT: 0, slashT: 0, hitAt: 0, target: null, wait: crand() * 3, deadT: 0 });
+      bandits.push({ ch, tag, bar: tag.querySelector('.ehp div'), name: S.name, faction: S.british ? 'british' : 'blackwater', hostile: !S.british, home: { x: c.x, z: c.z }, post: { x: hx, z: hz }, postF: a, pos: new THREE.Vector3(hx, heightAt(hx, hz), hz), facing: a, hp: 50, max: 50, state: 'idle', atkT: 0, slashT: 0, hitAt: 0, target: null, wait: crand() * 3, deadT: 0 });
     });
     if (!S.british) FORT = { x: c.x, z: c.z, home: c, silentT: 0 };
   }
+  // Crown's Reach's sentries (keep in step with world.js): gate, Governor's door, drill line, flagstaff, avenue, chapel, mess
+  const BRITISH_POSTS = [[-232, -8, -1, 0], [-232, 8, -1, 0], [-186, -10, 1, 0], [-186, 10, 1, 0], [-82, -25, -1, 0], [-82, -15, -1, 0], [-82, -5, -1, 0], [-82, 5, -1, 0], [-82, 15, -1, 0], [-82, 25, -1, 0],
+    [-112, -6, 1, 0], [-112, 6, 1, 0], [-10, -14, 1, 0], [-10, 14, 1, 0], [-30, -104, 0, 1], [-30, 96, 0, -1]];
+  // ===================== Crown's Reach: the Royal Navy's station =====================
+  // Not a pirate's castle but a Georgian naval station: low pale ramparts with grassed tops and wide embrasures, pointed
+  // star-fort bastions with guns and lookout turrets, a classical land gate with the royal arms, a gravel parade ground
+  // round a ship's-mast flagstaff, the Governor's House with its columned portico and hedged garden, red-brick barracks,
+  // a chapel with a spire, the officers' mess, a powder magazine behind its blast wall, a signal mast dressed with flags
+  // over the harbour, lamp-posts and an avenue of trees down to the quay, and a park of guns with their shot stacked.
+  // (u runs toward the harbour, v across; the harbour itself is built with Fort Blackwater's, above.)
+  function buildBritishBase(S, ctx) {
+    const { g, W, base, Y, A, B, c, bayD, ell } = ctx;
+    const mat = (col, o) => new THREE.MeshLambertMaterial(Object.assign({ color: col }, o || {}));
+    const Mt = { stone: mat(0xe2dbc8), stoneS: mat(0xc7bea7), coping: mat(0xf2ede1), brick: mat(0x9a4836), slate: mat(0x4a5561, { side: THREE.DoubleSide }), white: mat(0xf4f1e9),
+      glass: mat(0x2a3846), door: mat(0x1c2f55), grass: mat(0x5f8c3d), gravel: mat(0xd3c9ae), wood: mat(0x6a4a2e), iron: mat(0x2b2f35), red: mat(0x9b2028), gold: mat(0xc9a646),
+      hedge: mat(0x2f5c2b), leaf: mat(0x3d6e31), lamp: new THREE.MeshBasicMaterial({ color: 0xffd38a }), mast: mat(0xe9e4d6), black: mat(0x1e2226) };
+    g.updateMatrixWorld(true); const gInv = new THREE.Matrix4().copy(g.matrixWorld).invert();
+    const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    const add = (o, m, x, y, z, ry) => { m.position.set(x, y, z); if (ry) m.rotation.y = ry; o.add(m); return m; };
+    const grp = (u, v, yaw = 0, y = Y - 0.2) => { const p = W(u, v), o = new THREE.Group(); o.position.set(p.x, y, p.y); o.rotation.y = base + yaw; g.add(o); o.updateMatrixWorld(true); return o; };
+    // the many small repeated parts (window sashes, lamps, hedges, shot, embrasures) are instanced
+    const INS = new Map(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+    const put = (key, geo, m, o, x, y, z, ry = 0, sx = 1, sy = 1, sz = 1) => { let L = INS.get(key); if (!L) INS.set(key, L = { geo, m, list: [] });
+      o.updateMatrixWorld(true); L.list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.setFromEuler(_e.set(0, ry, 0)), new THREE.Vector3(sx, sy, sz)).premultiply(o.matrixWorld).premultiply(gInv)); };
+    const collide = (o, hw, hd) => colliders.push({ box: true, x: o.position.x, z: o.position.z, hw, hd, rot: o.rotation.y });
+    // a hipped roof w x d, rh high (the ridge runs along x)
+    const hipRoof = (w, d, rh, m) => { const r = Math.max(0, (w - d) / 2), P = [];
+      const q = (a, b, cc, e) => P.push(...a, ...b, ...cc, ...a, ...cc, ...e), t = (a, b, cc) => P.push(...a, ...b, ...cc);
+      const A0 = [-w / 2, 0, d / 2], A1 = [w / 2, 0, d / 2], A2 = [w / 2, 0, -d / 2], A3 = [-w / 2, 0, -d / 2], R0 = [-r, rh, 0], R1 = [r, rh, 0];
+      q(A0, A1, R1, R0); q(A2, A3, R0, R1); t(A3, A0, R0); t(A1, A2, R1);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.computeVertexNormals(); return new THREE.Mesh(geo, m); };
+    // a gable roof w (along the ridge) x d, rh high
+    const gable = (w, d, rh, m) => { const sh = new THREE.Shape(); sh.moveTo(-d / 2, 0); sh.lineTo(0, rh); sh.lineTo(d / 2, 0); sh.lineTo(-d / 2, 0);
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }); geo.translate(0, 0, -w / 2); geo.rotateY(Math.PI / 2); return new THREE.Mesh(geo, m); };
+    const winG = new THREE.BoxGeometry(1, 1, 1);
+    // a row of sash windows on a face: white frame, dark panes, a glazing bar
+    const sashes = (o, n, w, y, z, h = 2.4, ww = 1.5) => { for (let k = 0; k < n; k++) { const x = -w / 2 + w * (k + 0.5) / n;
+      put('frame', winG, Mt.white, o, x, y, z, 0, ww + 0.25, h + 0.25, 0.18); put('pane', winG, Mt.glass, o, x, y, z + 0.06, 0, ww, h, 0.14); put('bar', winG, Mt.white, o, x, y, z + 0.14, 0, 0.1, h, 0.06); put('sill', winG, Mt.coping, o, x, y - h / 2 - 0.2, z + 0.1, 0, ww + 0.5, 0.18, 0.4); } };
+    // a Georgian building, front toward local +z: plinth, walls, band courses, quoins, cornice, hipped slate roof, chimneys, sash windows
+    const georgian = (o, w, d, fl, wallM, opt = {}) => {
+      const H = fl * 4.4 + 0.8;
+      add(o, box(w + 0.4, 0.8, d + 0.4, Mt.stoneS), 0, 0.4, 0);
+      add(o, box(w, H - 0.8, d, wallM), 0, 0.8 + (H - 0.8) / 2, 0);
+      for (let k = 1; k < fl; k++) add(o, box(w + 0.15, 0.22, d + 0.15, Mt.coping), 0, 0.8 + k * 4.4, 0);
+      add(o, box(w + 0.9, 0.55, d + 0.9, Mt.coping), 0, H + 0.27, 0);
+      if (wallM !== Mt.stone) for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let y = 1.4; y < H - 0.3; y += 1.1) put('quoin', winG, Mt.coping, o, sx * (w / 2 - 0.3), y, sz * (d / 2 - 0.3), 0, (y / 1.1 | 0) % 2 ? 1.0 : 0.75, 0.5, (y / 1.1 | 0) % 2 ? 0.75 : 1.0);
+      add(o, hipRoof(w + 0.9, d + 0.9, opt.rh || Math.min(7, d * 0.42), Mt.slate), 0, H + 0.55, 0);
+      for (const sx of [-1, 1]) { add(o, box(1.6, 3.6, 2.4, wallM === Mt.stone ? Mt.stoneS : Mt.brick), sx * (w / 2 - 3), H + 2.6, 0); add(o, box(1.9, 0.35, 2.7, Mt.coping), sx * (w / 2 - 3), H + 4.5, 0); }
+      const cols = opt.cols || Math.max(2, Math.round(w / 4.2));
+      for (let k = 0; k < fl; k++) { const y = 0.8 + k * 4.4 + 2.2; for (const sz of [1, -1]) { const side = new THREE.Group(); side.rotation.y = sz > 0 ? 0 : Math.PI; o.add(side); sashes(side, cols, w - 3, y, d / 2 + 0.02); } }
+      if (opt.door !== false) { add(o, box(2.2, 3.4, 0.3, Mt.door), 0, 2.5, d / 2 + 0.1); add(o, box(3.2, 0.5, 0.5, Mt.coping), 0, 4.4, d / 2 + 0.15); add(o, box(3.6, 0.3, 1.6, Mt.stoneS), 0, 0.15, d / 2 + 0.8); }
+      return H;
+    };
+    // ---------------- the ramparts: low, pale, sloped, grassed on top, with wide embrasures; and the star bastions ----------------
+    const M = 56, gateT = Math.PI, gateW = 12 / Math.max(A, B);
+    const inGate = t => Math.abs(Math.atan2(Math.sin(t - gateT), Math.cos(t - gateT))) < gateW;
+    const inBay = t => { const [u, v] = ell(t); return bayD(u, v) < 6; };
+    const scarpShape = new THREE.Shape(); scarpShape.moveTo(-4.8, 0); scarpShape.lineTo(-2.6, 8.5); scarpShape.lineTo(2.2, 8.5); scarpShape.lineTo(2.6, 0); scarpShape.lineTo(-4.8, 0);   // outside (-x) slopes, inside steeper
+    const bankShape = new THREE.Shape(); bankShape.moveTo(2.0, 8.4); bankShape.lineTo(4.4, 8.4); bankShape.lineTo(11.5, 0); bankShape.lineTo(2.0, 0); bankShape.lineTo(2.0, 8.4);   // the earth bank behind it, grassed
+    const wallSeg = (u0, v0, u1, v1) => {
+      const L = Math.hypot(u1 - u0, v1 - v0); if (L < 0.5) return;
+      // which way is out: away from the fort's middle
+      const mu = (u0 + u1) / 2, mv = (v0 + v1) / 2, tu = (u1 - u0) / L, tv = (v1 - v0) / L; let nu = -tv, nv = tu; if (nu * mu + nv * mv < 0) { nu = -nu; nv = -nv; }
+      const p = W(mu, mv), o = new THREE.Group(); o.position.set(p.x, Y - 0.6, p.y); o.rotation.y = base + Math.atan2(nu, nv); g.add(o);   // local -x points out of the fort, z along the wall
+      const sg = new THREE.ExtrudeGeometry(scarpShape, { depth: L + 0.3, bevelEnabled: false }); sg.translate(0, 0, -(L + 0.3) / 2);
+      o.add(new THREE.Mesh(sg, Mt.stone));
+      { const a = W(u0, v0), b2 = W(u1, v1), gy = Math.min(heightAt(a.x, a.y), heightAt(b2.x, b2.y)); if (gy < Y - 1.5) add(o, box(7.6, Y - gy + 2, L + 0.3, Mt.stoneS), -1.1, -(Y - gy + 2) / 2, 0); }
+      add(o, box(4.6, 0.35, L + 0.3, Mt.grass), -0.2, 8.65, 0);   // the grassed top
+      { const bg = new THREE.ExtrudeGeometry(bankShape, { depth: L + 0.3, bevelEnabled: false }); bg.translate(0, 0, -(L + 0.3) / 2); o.add(new THREE.Mesh(bg, Mt.grass)); }   // and the grassed bank sloping down inside
+      add(o, box(0.5, 0.5, L + 0.3, Mt.coping), -4.7, 0.25, 0);   // the plinth line
+      o.updateMatrixWorld(true);
+      for (let z = -L / 2 + 2.2; z < L / 2 - 1.5; z += 5.6) put('merlon', winG, Mt.coping, o, -2.4, 9.55, z, 0, 0.9, 1.4, 3.6);   // the parapet, wide merlons between broad embrasures
+      const n = Math.ceil(L / 3); for (let k = 0; k <= n; k++) { const uu = u0 + (u1 - u0) * k / n, vv = v0 + (v1 - v0) * k / n, w = W(uu, vv), w2 = W(uu - nu * 6.5, vv - nv * 6.5); colliders.push({ x: w.x, z: w.y, r: 2.8 }); colliders.push({ x: w2.x, z: w2.y, r: 4.2 }); }   // (the bank too)
+    };
+    for (let k = 0; k < M; k++) { const t0 = k / M * Math.PI * 2, t1 = (k + 1) / M * Math.PI * 2;
+      for (let q = 0; q < 6; q++) { const s0 = t0 + (t1 - t0) * q / 6, s1 = t0 + (t1 - t0) * (q + 1) / 6, sm = (s0 + s1) / 2; if (inGate(sm) || inBay(sm)) continue; const [u0, v0] = ell(s0), [u1, v1] = ell(s1); wallSeg(u0, v0, u1, v1); } }
+    // the bastions: pointed, standing out from the wall, a gun on the salient and a sentry turret at the tip
+    const bastion = t => {
+      const [u, v] = ell(t); if (bayD(u, v) < 40) return;
+      const nu0 = Math.cos(t) / A, nv0 = Math.sin(t) / B, nl = Math.hypot(nu0, nv0), nu = nu0 / nl, nv = nv0 / nl;
+      const o = grp(u, v, Math.atan2(-nv, nu), Y - 0.6);   // local +z points out of the fort
+      const sh = new THREE.Shape(); sh.moveTo(-15, -2); sh.lineTo(-17, 13); sh.lineTo(0, 30); sh.lineTo(17, 13); sh.lineTo(15, -2); sh.lineTo(-15, -2);
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 8.5, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); o.add(new THREE.Mesh(geo, Mt.stone));
+      const top = new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: false }); top.rotateX(-Math.PI / 2); top.scale(0.9, 1, 0.9); add(o, new THREE.Mesh(top, Mt.grass), 0, 8.5, 0.5);
+      { const p0 = W(u + nu * 14, v + nv * 14), gy = heightAt(p0.x, p0.y); if (gy < Y - 1.5) { const fg = new THREE.ExtrudeGeometry(sh, { depth: Y - gy + 2, bevelEnabled: false }); fg.rotateX(-Math.PI / 2); add(o, new THREE.Mesh(fg, Mt.stoneS), 0, -(Y - gy + 2), 0); } }
+      for (const [x, z, ry] of [[-16, 6, 0], [16, 6, 0], [-8.5, 21.5, -0.79], [8.5, 21.5, 0.79]]) put('merlon', winG, Mt.coping, o, x, 9.25, z, ry, 0.9, 1.4, 3.6);
+      // the sentry turret (a guérite) at the salient
+      add(o, new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.6, 10), Mt.coping), 0, 9.8, 28.6); add(o, new THREE.Mesh(new THREE.SphereGeometry(1.45, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), Mt.slate), 0, 11.1, 28.6);
+      add(o, box(0.5, 1.1, 0.3, Mt.glass), 0, 10.1, 29.85);
+      // a gun on its naval carriage, run out over the salient
+      const gun = new THREE.Group(); gun.position.set(0, 8.85, 20); o.add(gun);
+      add(gun, box(1.5, 0.7, 2.6, Mt.wood), 0, 0.45, 0); for (const sx of [-0.8, 0.8]) for (const sz of [-0.9, 0.9]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.25, 10), Mt.wood); wh.rotation.z = Math.PI / 2; add(gun, wh, sx, 0.4, sz); }
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 3.4, 10), Mt.black); br.rotation.x = Math.PI / 2 - 0.08; add(gun, br, 0, 1.05, 1.1);
+      o.updateMatrixWorld(true); const tip = new THREE.Vector3(0, 10, 24).applyMatrix4(o.matrixWorld);
+      FORT_GUNS.push({ x: tip.x, y: tip.y, z: tip.z, reload: 2 + Math.random() * 5, faction: 'british', home: c });
+      for (const [x, z, r] of [[0, 10, 15], [0, 22, 8]]) { const pp = new THREE.Vector3(x, 0, z).applyMatrix4(o.matrixWorld); colliders.push({ x: pp.x, z: pp.z, r }); }
+    };
+    for (const t of [Math.PI - 0.62, Math.PI + 0.62, Math.PI - 1.28, Math.PI + 1.28, Math.PI - 1.9, Math.PI + 1.9]) bastion(t);
+    // ---------------- the land gate: a classical arch with a pediment and the royal arms; sentry boxes either side ----------------
+    const sentryBox = (o, x, z, ry) => { const sb = new THREE.Group(); sb.position.set(x, 0, z); sb.rotation.y = ry; o.add(sb);
+      for (let k = 0; k < 6; k++) add(sb, box(1.5, 0.45, 1.5, k % 2 ? Mt.white : Mt.red), 0, 0.23 + k * 0.45, 0);
+      add(sb, box(1.0, 2.2, 0.1, Mt.black), 0, 1.2, 0.72); const rf = new THREE.Mesh(new THREE.ConeGeometry(1.25, 0.9, 4), Mt.slate); rf.rotation.y = Math.PI / 4; add(sb, rf, 0, 3.2, 0); };
+    { const [gu, gv] = ell(gateT), o = grp(gu + 2, gv, Math.PI);   // local +z points out of the fort
+      for (const sx of [-1, 1]) { add(o, box(6, 13, 9, Mt.stone), sx * 7, 6.5, 0); add(o, box(6.6, 0.6, 9.6, Mt.coping), sx * 7, 13.3, 0);
+        for (const zz of [4.6, -4.6]) { add(o, box(1.1, 10, 1.1, Mt.white), sx * 5.6, 5.4, zz); add(o, box(1.1, 10, 1.1, Mt.white), sx * 8.4, 5.4, zz); } colliders.push((() => { o.updateMatrixWorld(true); const pp = new THREE.Vector3(sx * 7, 0, 0).applyMatrix4(o.matrixWorld); return { x: pp.x, z: pp.z, r: 5.2 }; })()); }
+      add(o, box(20, 3, 9, Mt.stone), 0, 11.5, 0); add(o, box(21, 0.6, 9.8, Mt.coping), 0, 13.2, 0);
+      const ps = new THREE.Shape(); ps.moveTo(-10.5, 0); ps.lineTo(0, 4.5); ps.lineTo(10.5, 0); ps.lineTo(-10.5, 0); const pg = new THREE.ExtrudeGeometry(ps, { depth: 1.2, bevelEnabled: false });
+      add(o, new THREE.Mesh(pg, Mt.coping), 0, 13.5, 3.9); const pg2 = pg.clone(); add(o, new THREE.Mesh(pg2, Mt.coping), 0, 13.5, -5.1);
+      add(o, box(3.6, 3.6, 0.3, Mt.door), 0, 15.3, 5.2); add(o, box(2.6, 2.6, 0.35, Mt.red), 0, 15.3, 5.3); add(o, box(1.1, 1.6, 0.4, Mt.gold), 0, 15.3, 5.4);   // the royal arms
+      for (const sx of [-1, 1]) { const leaf = box(3.6, 8.2, 0.35, Mt.wood); add(o, leaf, sx * 5.6, 4.2, 3.6, sx * 1.2); }   // the gates, standing open
+      sentryBox(o, -12.5, 7.5, 0); sentryBox(o, 12.5, 7.5, 0);
+      { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 9, 6), Mt.mast); add(o, pole, 0, 22, 0); const fl = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.7), new THREE.MeshLambertMaterial({ map: britishBannerTex(), side: THREE.DoubleSide })); fl.position.set(0, 25, 2.2); fl.rotation.y = Math.PI / 2; o.add(fl); }
+      o.updateMatrixWorld(true); for (const sx of [-1, 1]) { const pp = new THREE.Vector3(sx * 7, 0, 0).applyMatrix4(o.matrixWorld); FORT_GUNS.push({ x: pp.x, y: Y + 14, z: pp.z, reload: 3 + Math.random() * 3, faction: 'british', home: c }); } }
+    // ---------------- the parade ground, its avenues and the flagstaff ----------------
+    const pave = (u0, u1, v0, v1) => { const o = grp((u0 + u1) / 2, (v0 + v1) / 2, 0, Y); add(o, box(Math.abs(v1 - v0), 0.12, Math.abs(u1 - u0), Mt.gravel), 0, 0.02, 0); };
+    pave(-172, -44, -42, 42);                     // the parade ground
+    pave(-44, 14, -8, 8);                          // the avenue down to the harbour
+    pave(-244, -234, -43, 43); pave(-238, -172, -43, -37); pave(-238, -172, 37, 43); pave(-196, -172, -6, 6);   // from the gate round the Governor's garden, and from his steps to the parade
+    { const o = grp(-112, 0, 0, Y);   // the flagstaff: rigged like a ship's mast, a yard across it, stays down to a railed base with a gun at each corner
+      add(o, box(7, 0.6, 7, Mt.stoneS), 0, 0.3, 0); for (const [x, z] of [[-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2], [3.2, 3.2]]) { add(o, box(0.18, 1.2, 0.18, Mt.white), x, 1.2, z); }
+      for (const [x, z, ry] of [[0, -3.2, 0], [0, 3.2, 0], [-3.2, 0, Math.PI / 2], [3.2, 0, Math.PI / 2]]) add(o, box(6.4, 0.12, 0.12, Mt.white), x, 1.7, z, ry);
+      add(o, new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 26, 10), Mt.mast), 0, 13.6, 0); add(o, new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 10, 8), Mt.mast), 0, 31, 0);
+      add(o, new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), Mt.gold), 0, 36.2, 0);
+      const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 12, 6), Mt.mast); yard.rotation.z = Math.PI / 2; add(o, yard, 0, 22, 0);
+      const stay = (a, b2) => { const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b2), d = vb.clone().sub(va), L = d.length(), m = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, L, 4), Mt.black); m.position.copy(va).add(vb).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); o.add(m); };
+      for (const [x, z] of [[-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2], [3.2, 3.2]]) stay([x, 1.7, z], [0, 24, 0]); stay([-6, 22, 0], [0, 34, 0]); stay([6, 22, 0], [0, 34, 0]);
+      const fg = new THREE.Group(); fg.position.set(0, 33.5, 0); fg.rotation.y = Math.PI / 2; o.add(fg); britishFlag(fg, 11, 6.6);
+      for (const [x, z, ry] of [[-4.6, -4.6, -2.36], [4.6, -4.6, 2.36], [-4.6, 4.6, -0.79], [4.6, 4.6, 0.79]]) { const gn = new THREE.Group(); gn.position.set(x, 0, z); gn.rotation.y = ry; o.add(gn);
+        add(gn, box(1.2, 0.6, 2, Mt.wood), 0, 0.5, 0); const bb = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 2.8, 10), Mt.black); bb.rotation.x = Math.PI / 2 - 0.05; add(gn, bb, 0, 1, 0.9); }
+      colliders.push({ x: o.position.x, z: o.position.z, r: 4.6 }); }
+    // ---------------- the Governor's House: cream stone, a columned portico under a pediment, a hedged garden ----------------
+    { const o = grp(-206, 0); const H = georgian(o, 36, 18, 2, Mt.stone, { cols: 9 });
+      // the portico: four columns, entablature and pediment, steps
+      for (let k = 0; k < 4; k++) { const x = -6 + k * 4; add(o, new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, H - 1.4, 12), Mt.white), x, 0.8 + (H - 1.4) / 2, 13.2); add(o, box(1.6, 0.5, 1.6, Mt.coping), x, H - 0.4, 13.2); add(o, box(1.6, 0.5, 1.6, Mt.coping), x, 1.05, 13.2); }
+      add(o, box(14.6, 1.2, 5.6, Mt.coping), 0, H + 0.2, 11.6);
+      { const ps = new THREE.Shape(); ps.moveTo(-7.3, 0); ps.lineTo(0, 3.6); ps.lineTo(7.3, 0); ps.lineTo(-7.3, 0); add(o, new THREE.Mesh(new THREE.ExtrudeGeometry(ps, { depth: 5.6, bevelEnabled: false }), Mt.coping), 0, H + 0.8, 8.8); }
+      add(o, box(1.6, 1.6, 0.2, Mt.gold), 0, H + 2.1, 14.45);   // a gilded crest in the pediment
+      for (let k = 0; k < 3; k++) add(o, box(14 - k * 0.8, 0.4, 2.4, Mt.stoneS), 0, 0.2 + k * 0.4, 16.8 - k * 1.1);
+      collide(o, 18.4, 9.4); sentryBox(o, -9.5, 15.8, 0); sentryBox(o, 9.5, 15.8, 0);
+      // the garden: clipped hedges round lawns either side of the path, and two round-headed trees
+      for (const sx of [-1, 1]) { const lw = grp(-206 + 22, sx * 26, 0, Y); add(lw, box(16, 0.1, 12, Mt.grass), 0, 0.06, 0);
+        for (let z = -6; z <= 6; z += 1.5) put('hedge', winG, Mt.hedge, lw, -sx * 8, 0.55, z, 0, 0.9, 1.1, 1.6); for (let x = -7; x <= 7; x += 1.5) { put('hedge', winG, Mt.hedge, lw, x, 0.55, -6.4, 0, 1.6, 1.1, 0.9); put('hedge', winG, Mt.hedge, lw, x, 0.55, 6.4, 0, 1.6, 1.1, 0.9); } }
+      for (const sx of [-1, 1]) { const tr = grp(-196, sx * 36); add(tr, new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 4, 6), Mt.wood), 0, 2, 0); add(tr, new THREE.Mesh(new THREE.SphereGeometry(3, 10, 8), Mt.leaf), 0, 5.6, 0); colliders.push({ x: tr.position.x, z: tr.position.z, r: 0.8 }); } }
+    // ---------------- the barracks: two long red-brick blocks facing across the parade ground, with a veranda on the parade side ----------------
+    for (const sv of [-1, 1]) { const o = grp(-108, sv * 64, sv > 0 ? Math.PI / 2 : -Math.PI / 2);   // front (+z) toward the parade
+      georgian(o, 86, 13, 2, Mt.brick, { cols: 18, rh: 5 }); collide(o, 43.4, 6.9);
+      add(o, box(84, 0.3, 3.4, Mt.slate), 0, 4.2, 8.2); for (let x = -40; x <= 40; x += 5) add(o, box(0.3, 4, 0.3, Mt.white), x, 2.1, 9.6); }
+    // ---------------- the chapel, its tower and spire ----------------
+    { const o = grp(-30, -122, 0); const nave = 26, wd = 12, H = 9;   // the nave runs along u; the tower at its -u end
+      add(o, box(wd, H, nave, Mt.stone), 0, H / 2, 0); add(o, box(wd + 0.5, 0.4, nave + 0.5, Mt.coping), 0, H, 0);
+      const rf = gable(nave + 1, wd + 1.2, 6, Mt.slate); rf.rotation.y = Math.PI / 2; add(o, rf, 0, H + 0.2, 0);
+      for (const sx of [-1, 1]) for (let z = -8; z <= 8; z += 5.3) { put('frame', winG, Mt.white, o, sx * (wd / 2 + 0.02), 4.6, z, Math.PI / 2, 1.6, 4.6, 0.18); put('pane', winG, Mt.glass, o, sx * (wd / 2 + 0.07), 4.6, z, Math.PI / 2, 1.2, 4.2, 0.14); }
+      add(o, box(7, 17, 7, Mt.stone), 0, 8.5, -nave / 2 - 3); add(o, box(7.6, 0.6, 7.6, Mt.coping), 0, 17.2, -nave / 2 - 3);
+      for (const [x, z] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) add(o, new THREE.Mesh(new THREE.ConeGeometry(0.4, 2.2, 6), Mt.coping), x, 18.6, -nave / 2 - 3 + z);
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(3.6, 15, 8), Mt.slate); add(o, sp, 0, 25, -nave / 2 - 3); add(o, new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), Mt.gold), 0, 32.8, -nave / 2 - 3);
+      add(o, new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.2, 16), Mt.white), 0, 13.6, -nave / 2 - 6.55).rotation.x = Math.PI / 2;   // the clock face
+      add(o, box(0.12, 1.1, 0.1, Mt.black), 0, 13.9, -nave / 2 - 6.7); add(o, box(0.7, 0.12, 0.1, Mt.black), 0.3, 13.6, -nave / 2 - 6.7);
+      add(o, box(2.4, 3.8, 0.3, Mt.door), 0, 1.9, nave / 2 + 0.1);
+      colliders.push({ box: true, x: o.position.x, z: o.position.z, hw: wd / 2 + 0.3, hd: nave / 2 + 0.3, rot: o.rotation.y });
+      { o.updateMatrixWorld(true); const tp = new THREE.Vector3(0, 0, -nave / 2 - 3).applyMatrix4(o.matrixWorld); colliders.push({ x: tp.x, z: tp.z, r: 4.6 }); } }
+    // ---------------- the officers' mess: a smaller Georgian house in red brick ----------------
+    { const o = grp(-32, 118, Math.PI / 2); georgian(o, 24, 13, 2, Mt.brick, { cols: 6 }); collide(o, 12.4, 6.9); }   // (facing the parade side)
+    // ---------------- the powder magazine: a low vaulted store behind a thick blast wall ----------------
+    { const o = grp(-152, 104, 0); add(o, box(10, 4, 14, Mt.stoneS), 0, 2, 0);
+      const vault = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 14.4, 16, 1, false, 0, Math.PI), Mt.stone); vault.rotation.x = Math.PI / 2; vault.rotation.z = Math.PI / 2; add(o, vault, 0, 4, 0);
+      add(o, box(1.8, 2.6, 0.3, Mt.iron), 0, 1.4, 7.1);
+      for (const [x, z, w, d] of [[0, -11, 20, 1.6], [-9.2, 0, 1.6, 20.4], [9.2, 0, 1.6, 20.4]]) add(o, box(w, 4.2, d, Mt.brick), x, 2.1, z);
+      for (const sx of [-1, 1]) add(o, box(5.6, 4.2, 1.6, Mt.brick), sx * 7.2, 2.1, 11);   // (a gap in the blast wall before the door)
+      collide(o, 10, 12); }
+    // ---------------- the signal mast over the harbour, dressed with flags ----------------
+    { const o = grp(-8, -64, 0); add(o, box(3, 0.5, 3, Mt.stoneS), 0, 0.25, 0); add(o, new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 24, 8), Mt.mast), 0, 12, 0);
+      const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9, 6), Mt.mast); yard.rotation.z = Math.PI / 2; add(o, yard, 0, 19, 0);
+      const cols = [0x9b2028, 0xf2ead8, 0x1c2f55, 0xd8a72a, 0x2e6b3a, 0x9b2028, 0x1c2f55, 0xf2ead8];
+      for (const sx of [-1, 1]) for (let k = 0; k < 8; k++) { const u = (k + 0.5) / 8, x = sx * 4.5 * (1 - u) + sx * 9 * u, y = 19 * (1 - u) + 0.8 * u;
+        const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshLambertMaterial({ color: cols[(k + (sx > 0 ? 3 : 0)) % 8], side: THREE.DoubleSide })); add(o, fl, x, y - 0.5, 0); }
+      colliders.push({ x: o.position.x, z: o.position.z, r: 1.6 }); }
+    // ---------------- lamp-posts and trees down the avenue, and round the parade ground ----------------
+    const lamp = (u, v) => { const o = grp(u, v); put('lpost', winG, Mt.black, o, 0, 2, 0, 0, 0.18, 4, 0.18); put('lbox', winG, Mt.lamp, o, 0, 4.25, 0, 0, 0.55, 0.65, 0.55); put('lcap', winG, Mt.black, o, 0, 4.7, 0, 0.79, 0.75, 0.22, 0.75); colliders.push({ x: o.position.x, z: o.position.z, r: 0.35 }); };
+    for (let u = -36; u <= 6; u += 14) { lamp(u, -9.5); lamp(u, 9.5); }
+    for (const [u, v] of [[-172, -44], [-172, 44], [-44, -44], [-44, 44], [-108, -44], [-108, 44]]) lamp(u, v);
+    for (let u = -40; u <= 4; u += 11) for (const sv of [-1, 1]) { const o = grp(u + 5.5, sv * 15); add(o, new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 3.4, 6), Mt.wood), 0, 1.7, 0); add(o, new THREE.Mesh(new THREE.SphereGeometry(2.4, 9, 7), Mt.leaf), 0, 4.6, 0); colliders.push({ x: o.position.x, z: o.position.z, r: 0.7 }); }
+    // ---------------- the gun park: guns on their carriages in two rows, shot stacked in pyramids ----------------
+    { const shotG = new THREE.SphereGeometry(0.32, 8, 6);
+      for (const sv of [-1, 1]) for (let k = 0; k < 4; k++) { const o = grp(-60 + k * 5, sv * 32, sv > 0 ? Math.PI / 2 : -Math.PI / 2);
+        add(o, box(1.4, 0.7, 2.4, Mt.wood), 0, 0.55, 0); for (const sx of [-0.75, 0.75]) for (const sz of [-0.85, 0.85]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.24, 10), Mt.wood); wh.rotation.z = Math.PI / 2; add(o, wh, sx, 0.42, sz); }
+        const bb = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 3.2, 10), Mt.black); bb.rotation.x = Math.PI / 2 - 0.06; add(o, bb, 0, 1.15, 1.0); colliders.push({ x: o.position.x, z: o.position.z, r: 1.4 }); }
+      for (const sv of [-1, 1]) { const o = grp(-74, sv * 32); for (let lv = 0; lv < 4; lv++) for (let i = 0; i < 4 - lv; i++) for (let j = 0; j < 4 - lv; j++) put('shot', shotG, Mt.black, o, (i - (3 - lv) / 2) * 0.62, 0.32 + lv * 0.52, (j - (3 - lv) / 2) * 0.62); colliders.push({ x: o.position.x, z: o.position.z, r: 1.5 }); } }
+    for (const [, L] of INS) instanced(L.geo, L.m, L.list, g);
+  }
+  // the Union flag on a pole's halyard, waving like the fleet's banners do
+  function britishFlag(par, w, h) {
+    const geo = new THREE.PlaneGeometry(w, h, 10, 4); geo.translate(w / 2, 0, 0);
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: britishBannerTex(), side: THREE.DoubleSide })); par.add(m);
+    HMX.banners = HMX.banners || []; HMX.banners.push({ geo, w, h, hang: false, ph: Math.random() * 6 }); return m;
+  }
   function fortPosts(S) {   // keep in step with world.js
+    if (S.british) return BRITISH_POSTS.map(([u, v, du, dv]) => [S.x + S.ux * u - S.uz * v, S.z + S.uz * u + S.ux * v, Math.atan2(S.ux * du - S.uz * dv, S.uz * du + S.ux * dv)]);
     const out = [];
     for (let i = 0; i < S.n; i++) {
       const f = [0.22, 0.48, 0.74][i % 3], a = i / S.n * 6.28 + 0.3;
@@ -10356,7 +10557,9 @@ window.__pgBoot = () => {
           else if (b.slashT <= 0 && !(b.flinchT > 0)) { if (!b.strafe || Math.random() < dt * 0.6) b.strafe = Math.random() < 0.5 ? -1 : 1;   // circle ye between attacks
             const sx = Math.cos(b.facing) * b.strafe, sz = -Math.sin(b.facing) * b.strafe; moveWithCollision(b.pos, sx * 1.3 * dt, sz * 1.3 * dt, 0.45, [{ x: P.pos.x, z: P.pos.z, r: 0.6 }]); spd = 1.3; }
         }
-      } else if (!b.target || Math.hypot(b.target.x - b.pos.x, b.target.z - b.pos.z) < 0.8) {
+      } else if (b.faction === 'british' && b.post && Math.hypot(b.post.x - b.pos.x, b.post.z - b.pos.z) > 0.8) { tx = b.post.x; tz = b.post.z; want = 1.6; }   // a redcoat back to his post
+      else if (b.faction === 'british') { b.facing = angLerp(b.facing, b.postF ?? b.facing, Math.min(1, dt * 3)); }   // and standing to attention there
+      else if (!b.target || Math.hypot(b.target.x - b.pos.x, b.target.z - b.pos.z) < 0.8) {
         b.wait -= dt;
         if (b.wait <= 0) { const a = crand() * 6.28, r = crand() * 10, hp0 = b.post || b.home; b.target = { x: hp0.x + Math.cos(a) * r, z: hp0.z + Math.sin(a) * r }; b.wait = 2 + crand() * 4; }
       } else { tx = b.target.x; tz = b.target.z; want = 1.6; }

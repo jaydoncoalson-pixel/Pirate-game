@@ -284,7 +284,13 @@ function siteCamp(S) {
   return out;
 }
 // the fortress garrison: soldiers posted round the fort (same posts as the game's buildFort), each keeping to their post
+// Crown's Reach's sentries, in the fort's own frame (u toward the harbour, v across): at the land gate, the Governor's
+// door, the flagstaff, a drill line on the parade ground, the avenue down to the harbour, the chapel and the officers'
+// mess; each with the way they face. Keep in step with the game.
+const BRITISH_POSTS = [[-232, -8, -1, 0], [-232, 8, -1, 0], [-186, -10, 1, 0], [-186, 10, 1, 0], [-82, -25, -1, 0], [-82, -15, -1, 0], [-82, -5, -1, 0], [-82, 5, -1, 0], [-82, 15, -1, 0], [-82, 25, -1, 0],
+    [-112, -6, 1, 0], [-112, 6, 1, 0], [-10, -14, 1, 0], [-10, 14, 1, 0], [-30, -104, 0, 1], [-30, 96, 0, -1]];
 function fortPosts(S) {
+  if (S.british) return BRITISH_POSTS.map(([u, v, du, dv]) => [S.x + S.ux * u - S.uz * v, S.z + S.uz * u + S.ux * v, Math.atan2(S.ux * du - S.uz * dv, S.uz * du + S.ux * dv)]);
   const out = [];
   for (let i = 0; i < S.n; i++) {
     const f = [0.22, 0.48, 0.74][i % 3], a = i / S.n * 6.28 + 0.3;

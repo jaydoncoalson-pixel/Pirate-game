@@ -15,7 +15,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
   // ---------- state ----------
   const bandits = W.BANDIT_SPAWNS.map(s => ({
     name: s.name, home: s.home, post: s.post || s.home, x: s.x, z: s.z, facing: s.facing, british: !!s.british,
-    hp: 50, max: 50, state: 'idle', atkT: 0, slashT: 0, hitAt: 0, target: null, victim: null, wait: Math.random() * 3, deadT: 0,
+    postF: s.facing, hp: 50, max: 50, state: 'idle', atkT: 0, slashT: 0, hitAt: 0, target: null, victim: null, wait: Math.random() * 3, deadT: 0,
   }));
   const raiders = W.RAIDER_SPAWNS.map(s => ({
     home: s.home, T: s.T, galleon: s.galleon, maxHp: s.maxHp, baseHp: s.maxHp, raid: !!s.raid, british: !!s.british, hostile: false, leaving: false, leaveT: 0,
@@ -83,7 +83,9 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
           b.atkT -= dt;
           if (b.atkT <= 0 && b.slashT <= 0) { b.slashT = 0.4; b.hitAt = 0.2; b.atkT = 1.2 + Math.random() * 0.5; b.victim = tg.id; }
         }
-      } else if (!b.target || Math.hypot(b.target.x - b.x, b.target.z - b.z) < 0.8) {
+      } else if (b.british && Math.hypot(b.post.x - b.x, b.post.z - b.z) > 0.8) { tx = b.post.x; tz = b.post.z; want = 1.6; }   // a redcoat back to his post
+      else if (b.british) { b.facing = angLerp(b.facing, b.postF, Math.min(1, dt * 3)); }   // and standing to attention there
+      else if (!b.target || Math.hypot(b.target.x - b.x, b.target.z - b.z) < 0.8) {
         b.wait -= dt;
         if (b.wait <= 0) { const a = Math.random() * 6.28, r = Math.random() * 10; b.target = { x: b.post.x + Math.cos(a) * r, z: b.post.z + Math.sin(a) * r }; b.wait = 2 + Math.random() * 4; }
       } else { tx = b.target.x; tz = b.target.z; want = 1.6; }
