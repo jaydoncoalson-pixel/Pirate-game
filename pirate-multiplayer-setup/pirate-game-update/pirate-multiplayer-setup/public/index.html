@@ -1375,7 +1375,7 @@ window.__pgBoot = () => {
       list.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; im.frustumCulled = false;
       I.group.add(im);
     };
-    mk(PALM_TRUNK_GEO, trunkMat, floraBin.trunks); mk(PALM_LEAF_GEO, leafMat, floraBin.leaves);
+    mk(PALM_TRUNK_GEO, I.kind === 'volcano' ? (flushFlora.char || (flushFlora.char = new THREE.MeshLambertMaterial({ color: 0x1c1816 }))) : trunkMat, floraBin.trunks); mk(PALM_LEAF_GEO, leafMat, floraBin.leaves);   // (Smoke Peak's palms: charred poles)
     mk(ROCK_GEO, rockMat, floraBin.rocks); mk(ROCK_GEO, darkRockMat, floraBin.darkRocks); mk(BUSH_GEO, bushMat, floraBin.bushes);
   }
   const SPOTS = []; // places to keep clear of trees: {x, z, r}
@@ -1494,7 +1494,7 @@ window.__pgBoot = () => {
     HERMIT_POS = q.clone().addScaledVector(I.toHome, 5.2).addScaledVector(fr.perp, 2.5);
     SPOTS.push({ x: q.x, z: q.y, r: 14 });
   }
-  // --- Smoke Peak: a fire gem on the black sand ---
+  // --- Smoke Peak: a lava crystal on the black sand ---
   {
     const I = ISLANDS[3], q = beachSpot(I, 3.4, 6.5, -0.4), y = heightAt(q.x, q.y);
     gemMesh = new THREE.Group(); gemMesh.position.set(q.x, y + 1.3, q.y);
@@ -6713,7 +6713,7 @@ window.__pgBoot = () => {
     ledger: ["Gus's ledger", (g, M) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.26), M(0x5a2d16)); b.position.y = 0.03; b.rotation.y = 0.3; g.add(b); const s = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.065, 0.03), M(0xc9a646)); s.position.y = 0.03; s.rotation.y = 0.3; g.add(s); }],
     oranges: ["Jonah's thank-you oranges", (g, M) => { const c = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.26), M(0x8a5a33)); c.position.y = 0.045; g.add(c); [[-0.05, -0.06], [0.05, -0.06], [-0.05, 0.06], [0.05, 0.06], [0, 0]].forEach(([x, z], i) => { const o = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), M(0xf28a1c)); o.position.set(x, 0.12 + (i === 4 ? 0.04 : 0), z); g.add(o); }); }],
     oil: ["The first oil lamp from the lighthouse", (g, M) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.08, 10), M(0xb8902e)); b.position.y = 0.04; g.add(b); const gl = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.85 })); gl.position.y = 0.14; g.add(gl); }],
-    gem: ['A fire gem from Smoke Peak', (g, M) => { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08, 0), M(0x2f2926)); r.position.y = 0.05; g.add(r); const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xff4a1a })); c.scale.y = 1.6; c.position.y = 0.16; g.add(c); }],
+    gem: ['A lava crystal from Smoke Peak', (g, M) => { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08, 0), M(0x2f2926)); r.position.y = 0.05; g.add(r); const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xff4a1a })); c.scale.y = 1.6; c.position.y = 0.16; g.add(c); }],
     lostBell: ["A copy of Nell's harbour bell", (g, M) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.09, 0.13, 14, 1, true), M(0xd4a83a)); b.material.side = THREE.DoubleSide; b.position.y = 0.075; g.add(b); const t = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(0xd4a83a)); t.position.y = 0.14; g.add(t); }],
     bakerRun: ["Marta's spiced loaf", (g, M) => { const l = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), M(0xc98a4a)); l.scale.set(0.8, 0.55, 1.3); l.position.y = 0.05; g.add(l); }],
     supplyRun: ['A captured Blackwater flag', (g, M) => { const f = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.26), M(0x1a1a1a)); f.position.y = 0.025; g.add(f); const sk = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), M(0xeeeeee)); sk.position.y = 0.06; g.add(sk); }],
@@ -7262,12 +7262,12 @@ window.__pgBoot = () => {
         { type: 'talk', npc: 'Silas', cond: isNight, condText: "Not yet, captain. Come back after nightfall (8 in the evening).", text: 'Return to Silas after nightfall to light the lamp', lines: ["*whoosh* There she burns! Every ship from here to Port Coral can see her.", "Here's yer gold, captain, with my thanks."] },
       ] },
     gem: { title: 'Heart of the volcano', reward: 600, giver: 'Tom the smith', hint: 'Tom the smith, wandering the Gull Island streets, wants something rare.',
-      start: ["Captain, I've a mind to forge somethin' legendary. But I need a fire gem.", "A great one glows on the black sand of Smoke Peak, the volcano far to the north."],
-      done: ["That fire gem's makin' the finest steel I've ever worked."],
+      start: ["Captain, I've a mind to forge somethin' legendary. But I need a lava crystal.", "A great one glows on the black sand of Smoke Peak, the volcano far to the north."],
+      done: ["That lava crystal's makin' the finest steel I've ever worked."],
       stages: [
-        { type: 'spot', at: () => GEM_SPOT, r: 7, label: 'Take the fire gem', text: 'Find the great fire gem on the shore of Smoke Peak, far to the north', act: () => { gemMesh.visible = false; toast('Picked up a glowing fire gem!'); } },
-        { type: 'talk', npc: 'Tom the smith', text: 'Bring the fire gem to Tom the smith on Gull Island', lines: ["By my anvil, a real fire gem! Feel the heat comin' off it!", "But one gem won't hold the heat of a proper forge. I need three more, chipped from the volcano rocks, and four iron scrap for the frame."] },
-        { type: 'mats', mats: { gem: 3, iron: 4 }, text: 'Gather 3 fire gems on Smoke Peak and 4 iron scrap', at: () => ({ x: ISLANDS[3].c.x, z: ISLANDS[3].c.y }) },
+        { type: 'spot', at: () => GEM_SPOT, r: 7, label: 'Take the lava crystal', text: 'Find the great lava crystal on the shore of Smoke Peak, far to the north', act: () => { gemMesh.visible = false; toast('Picked up a glowing lava crystal!'); } },
+        { type: 'talk', npc: 'Tom the smith', text: 'Bring the lava crystal to Tom the smith on Gull Island', lines: ["By my anvil, a real lava crystal! Feel the heat comin' off it!", "But one gem won't hold the heat of a proper forge. I need three more, chipped from the volcano rocks, and four iron scrap for the frame."] },
+        { type: 'mats', mats: { gem: 3, iron: 4 }, text: 'Gather 3 lava crystals on Smoke Peak and 4 iron scrap', at: () => ({ x: ISLANDS[3].c.x, z: ISLANDS[3].c.y }) },
         { type: 'talk', npc: 'Tom the smith', need: { mats: { gem: 3, iron: 4 } }, text: 'Bring the gems and iron to Tom the smith', lines: ["That's a forge fit for a king! Here's yer gold.", "And gold cloth is yours now. Press C and try a golden hat or coat."], end: () => { STATE.unlocked.gold = true; } },
       ] },
     lostBell: { title: 'The bell of Gull Rocks', reward: 350, giver: 'Dockmaster Nell', hint: 'Dockmaster Nell has a salvage job waiting at Gull Rocks.',
@@ -7418,12 +7418,12 @@ window.__pgBoot = () => {
           { type: 'talk', npc: 'Marsh-warden Brin', text: 'Deliver the sugar to Marsh-warden Brin at his watch hut on Driftwood Isle', lines: ["Dace's sugar! The marsh folk'll dance for a week.", "Tell him I'll take twelve barrels next season."] },
           { type: 'talk', npc: 'Overseer Dace', text: 'Report back to Overseer Dace at the sugar mill', lines: ["Twelve barrels! Ha! Here, captain, take yer cut."] } ] },
       flame: { title: 'The eternal flame', reward: 750, giver: 'Pyre-keeper Ashra', hint: 'Pyre-keeper Ashra, at the fire temple on Smoke Peak, fears for the temple\'s flame.',
-        start: ["The temple's flame is guttering, captain. It hasn't gone out in a thousand years.", "It must be fed with fire gems from the mountain, and blessed with water from the hot springs, by moonlight.", "And the steam vents must be read: they tell us what the mountain wants."],
+        start: ["The temple's flame is guttering, captain. It hasn't gone out in a thousand years.", "It must be fed with lava crystals from the mountain, and blessed with water from the hot springs, by moonlight.", "And the steam vents must be read: they tell us what the mountain wants."],
         done: ["The flame burns bright, and the mountain sleeps easy. The fire remembers ye, captain."],
         stages: [
           { type: 'spot', at: P(() => X3 && X3.vents[0]), r: 16, label: 'Read the steam vent', text: 'Read the sulphur steam vent on the slopes of Smoke Peak', act: () => toast('The steam hisses and curls... it smells of iron and old fire.') },
           { type: 'spot', at: P(() => X3 && X3.springs[0]), r: 16, cond: isNight, condText: 'The water must be drawn by moonlight. Come back after dark.', label: 'Draw water from the hot spring', text: 'Draw water from the hot spring on Smoke Peak, after dark', act: () => toast('The water steams in the flask, and glows faintly in the moonlight.') },
-          { type: 'mats', mats: { gem: 2 }, text: 'Gather 2 fire gems on Smoke Peak' },
+          { type: 'mats', mats: { gem: 2 }, text: 'Gather 2 lava crystals on Smoke Peak' },
           { type: 'talk', npc: 'Pyre-keeper Ashra', need: { mats: { gem: 2 } }, text: 'Bring the gems and the spring water to Pyre-keeper Ashra at the fire temple', lines: ["The gems... and the water still warm. Stand back, captain.", "*FWOOM* There. A thousand years more."] } ] },
       falls: { title: 'Behind the waterfall', reward: 800, giver: 'Pearl-diver Lio', hint: 'Pearl-diver Lio, by the waterfall on Mermaid Cove, has found something.',
         start: ["There's a crack in the rock behind the waterfall, captain. I saw something glint in there, but I can't get past the falls alone.", "The old divers say the whale bones on Driftwood Isle point the way to every treasure in these seas. Look there too."],
@@ -7629,11 +7629,11 @@ window.__pgBoot = () => {
   };
   { const rest = Object.assign({}, QUESTS); for (const k in QUESTS) delete QUESTS[k]; Object.assign(QUESTS, STORYQ, rest); }
   QUESTS.emberforge = { title: 'The Emberbrand', reward: 500, giver: 'Pyre-keeper Ashra', hint: 'Pyre-keeper Ashra, at the fire temple on Smoke Peak, knows the old way of forging a fire blade.',
-    start: ["Ye've proven yerself to the mountain, captain. There is one more thing I can give ye.", "The old pyre-keepers forged blades of obsidian and quenched them in the lava lake. Emberbrands, they called them.", "Bring me three fire gems and four Blackwater steel, and I will forge ye one."],
+    start: ["Ye've proven yerself to the mountain, captain. There is one more thing I can give ye.", "The old pyre-keepers forged blades of obsidian and quenched them in the lava lake. Emberbrands, they called them.", "Bring me three lava crystals and four Blackwater steel, and I will forge ye one."],
     done: ["The Emberbrand suits ye. Mind ye don't set the ship alight."],
     stages: [
-      { type: 'mats', mats: { gem: 3, steel: 4 }, text: 'Gather 3 fire gems and 4 Blackwater steel' },
-      { type: 'talk', npc: 'Pyre-keeper Ashra', need: { mats: { gem: 3, steel: 4 } }, text: 'Bring the fire gems and steel to Pyre-keeper Ashra on Smoke Peak', lines: ["Three fire gems... they hum, don't they? Like the mountain's heart.", "*the obsidian goes into the lava, glowing white... and comes out black, with fire running in its veins*", "Emberbrand. It is yours, captain."],
+      { type: 'mats', mats: { gem: 3, steel: 4 }, text: 'Gather 3 lava crystals and 4 Blackwater steel' },
+      { type: 'talk', npc: 'Pyre-keeper Ashra', need: { mats: { gem: 3, steel: 4 } }, text: 'Bring the lava crystals and steel to Pyre-keeper Ashra on Smoke Peak', lines: ["Three lava crystals... they hum, don't they? Like the mountain's heart.", "*the obsidian goes into the lava, glowing white... and comes out black, with fire running in its veins*", "Emberbrand. It is yours, captain."],
         end: () => { if (!STATE.swords.includes('emberbrand')) STATE.swords.push('emberbrand'); save(); setTimeout(() => { SFX.fanfare(); try { tutCard('EMBERBRAND', 'LEGENDARY BLADE EARNED', 3.5); } catch (e) {} toast('Ye received the Emberbrand! Equip it from the Swords panel (I).'); }, 900); } },
     ] };   // (the story comes first in the quest list)
   // ---- quests of the wider sea ----
@@ -7706,8 +7706,8 @@ window.__pgBoot = () => {
       done: ["A smugglers' map! I knew that whistling meant something."],
       stages: [
         { type: 'spot', at: N_('hollowCave'), r: 7, label: 'Peer into the sea cave', text: 'Explore the sea cave on the far side of Hollow Cay', act: () => toast('Old crates, a lantern, and a smugglers\' map showing a wreck on Sunken Crown, far to the east.') },
-        { type: 'spot', at: N_('crownWreck'), r: 8, label: 'Search the wreck', text: 'Search the wreck on Sunken Crown, as the smugglers\' map shows', act: () => { toast('In the wreck\'s hold: a strongbox of silver and two fire gems.'); addMat('gem', 2); } },
-        { type: 'talk', npc: 'Beachcomber Pim', text: 'Tell Beachcomber Pim what the map led to', lines: ["Silver! Fire gems! And I sat on top of that map for three years.", "Keep the gems, captain. Ye did the sailing. I'll keep... the story."] },
+        { type: 'spot', at: N_('crownWreck'), r: 8, label: 'Search the wreck', text: 'Search the wreck on Sunken Crown, as the smugglers\' map shows', act: () => { toast('In the wreck\'s hold: a strongbox of tarnished silver.'); addGold(400, 'Silver from the wreck'); } },
+        { type: 'talk', npc: 'Beachcomber Pim', text: 'Tell Beachcomber Pim what the map led to', lines: ["Silver! And I sat on top of that map for three years.", "Keep the silver, captain. Ye did the sailing. I'll keep... the story."] },
       ] },
   });
   // where the survivors stand: on their beaches until they're found, then on the Gull Island dock
@@ -8652,7 +8652,7 @@ window.__pgBoot = () => {
     iron: { name: 'Iron', color: '#8a8f96', from: 'bandits and raider camps, floating cargo, flotsam' },
     steel: { name: 'Blackwater steel', color: '#5a6a7a', from: 'sinking Blackwater ships, forts and strongboxes' },
     pearl: { name: 'Pearls', color: '#f2ead8', from: 'oysters in the shallows of the little islands. Mind the reef sharks: prying them open draws them in' },
-    gem: { name: 'Fire gems', color: '#ff5a1f', from: 'the vents of Smoke Peak. Chip one out and the rock spits lava: run' },
+    gem: { name: 'Lava crystals', color: '#ff5a1f', from: 'Smoke Peak, ONLY during the Cataclysm (a tier III eruption): they grow along the lava rivers and in the vents. Chip one out and the rock spits lava' },
     hide: { name: 'Sharkskin', color: '#6a7c84', part: true, from: 'reef sharks guarding the oyster beds, the Megalodon, and now and then a very big fish' },
     scale: { name: 'Sea-beast scales', color: '#2fa89a', part: true, from: 'sea serpents, the Kraken, the Megalodon and the Leviathan' },
     amber: { name: 'Ambergris', color: '#d8c890', part: true, from: 'the Ghost Whale, and now and then the flotsam' },
@@ -8673,7 +8673,7 @@ window.__pgBoot = () => {
     saber:    { name: 'Navy Saber', desc: 'Forged from captured raider steel. Fine, balanced and deadly.', dmg: 42, cool: 0.45, reach: 3.1, arc: 0.15, cost: { steel: 4, iron: 2 }, gold: 250, look: { style: 'saber', blade: 0xc8d4e0, guard: 0x2f5d8a, len: 1.1, curve: 0.25, width: 0.1, basket: true } },
     officer:  { name: "Officer's Sword", desc: "A Royal Navy officer's sword, straight-backed and keen, from the quartermaster at Crown's Reach. Quick in the hand, with a long reach.", dmg: 46, cool: 0.42, reach: 3.25, arc: 0.15, cost: {}, gold: 2400, crown: true, look: { style: 'saber', blade: 0xeef2f6, guard: 0xd4ae4a, len: 1.15, curve: 0.12, width: 0.09, basket: true } },
     golden:   { name: "Captain's Golden Sabre", desc: 'Gold-plated with a pearl hilt. Every pirate on the seas will know yer name.', dmg: 48, cool: 0.45, reach: 3.1, arc: 0.15, cost: { pearl: 6, steel: 2 }, gold: 500, look: { style: 'golden', blade: 0xe8c44a, guard: 0xf2ead8, len: 1.1, curve: 0.25, width: 0.11, basket: true } },
-    flame:    { name: 'Flame Blade', desc: 'Fire gems set in raider steel. The blade burns with volcanic heat.', dmg: 58, cool: 0.45, reach: 3.2, arc: 0.1, cost: { gem: 2, steel: 4, iron: 2 }, gold: 400, look: { style: 'flame', blade: 0xff5a1f, guard: 0x2a2a2a, len: 1.1, curve: 0.3, width: 0.12, glow: true } },
+    flame:    { name: 'Flame Blade', desc: 'Lava crystals set in raider steel. The blade burns with volcanic heat.', dmg: 58, cool: 0.45, reach: 3.2, arc: 0.1, cost: { gem: 2, steel: 4, iron: 2 }, gold: 400, look: { style: 'flame', blade: 0xff5a1f, guard: 0x2a2a2a, len: 1.1, curve: 0.3, width: 0.12, glow: true } },
     tidecaller: { name: 'Tidecaller', desc: "The mermaid's blade, forged in the deep: the strongest blade a captain can earn. Passives: every hit throws an undertow that strikes foes around yer target and mends ye, yer ship sails 20% faster and her hull mends itself, swim 60% faster and heal while swimming, +30% damage at night. R: Tidal Wave smashes ships, serpents and the Kraken ahead of ye. G: Whirlpool drags ships in and grinds them. T: Riptide carries ye forward on a rush of water, cutting down everything in the way.", dmg: 100, cool: 0.36, reach: 3.9, arc: -0.1, cost: {}, gold: 0, legendary: true, look: { style: 'tidecaller', blade: 0x5fe0e8, guard: 0xe8d9a8, len: 1.25, curve: 0.2, width: 0.12, glow: true, glowColor: 0x7ff0ff, basket: true } },
     cursed: { name: 'The Cursed Blade', desc: "A blade of black steel that drinks the light, whispering in a voice only its bearer hears. Passives: every hit drains life to heal ye (12% of the damage), +25% damage against ships' crews and Blackwater soldiers. Claiming it raises the Revenant, a black ship with torn sails, faster than any afloat.", dmg: 105, cool: 0.37, reach: 4.4, arc: 0, cost: {}, gold: 0, legendary: true, claim: 'Only a chosen few can claim it, from a black altar in the uncharted waters, due north past the edge of the chart.', look: { style: 'cursed', blade: 0x060608, guard: 0x0b0a0c, len: 1.8, curve: 0.18, width: 0.2, glow: false } },
     ghost: { name: "Hollowell's Ghost Blade", desc: "A drowned captain's blade, come back from the deep. Passives: every hit drains life to heal ye, +40% damage at night, and 1 blow in 4 passes straight through ye. R: Wail of the Dead: a shriek from beyond the grave that tears at every foe around ye (30s).", dmg: 62, cool: 0.4, reach: 3.4, arc: 0.05, cost: {}, gold: 0, legendary: true, claim: "Only one who lays a restless captain to rest may wield it. Ask Mother Morrow, the gravedigger in Gull Town.", look: { style: 'ghost', blade: 0x9fffd0, guard: 0xd9d2bf, len: 1.25, curve: 0.1, width: 0.11, glow: true, glowColor: 0x9fffd0 } },
@@ -8690,7 +8690,7 @@ window.__pgBoot = () => {
     serpenttooth: { name: "Serpent's Tooth", desc: "A sea serpent's fang, long as a man's arm and still wet with venom. Light and quick. Passive: hits poison yer foe (venom stacks up to 3 times, 9 damage a second each).", dmg: 62, cool: 0.32, reach: 3.4, arc: 0.18, cost: {}, gold: 0, legendary: true,
       get claim() { return `Slay 5 sea serpents in the Mistwrack Shoals (${Math.min(5, STATE.serpKills || 0)}/5).`; }, look: { style: 'serpent', blade: 0x4ad88a, guard: 0x2e6a3a, len: 1.15, curve: 0.22, width: 0.12 } },
     emberbrand: { name: 'Emberbrand', desc: "Obsidian from the heart of Smoke Peak, quenched in its lava lake by the Pyre-keeper. Molten fire runs in its cracks. Passive: hits set foes ablaze, and every heavy finishing blow erupts in a ring of fire.", dmg: 82, cool: 0.48, reach: 3.4, arc: -0.1, cost: {}, gold: 0, legendary: true,
-      claim: 'Pyre-keeper Ashra, at the fire temple on Smoke Peak, can forge it from three fire gems.', look: { style: 'ember', blade: 0x3a2018, guard: 0xff6a1a, len: 1.2, curve: 0.12, width: 0.16 } },
+      claim: 'Pyre-keeper Ashra, at the fire temple on Smoke Peak, can forge it from three lava crystals.', look: { style: 'ember', blade: 0x3a2018, guard: 0xff6a1a, len: 1.2, curve: 0.12, width: 0.16 } },
   });
   if (!SWORDS[STATE.sword]) STATE.sword = 'rusty';
   // each blade's own passive (the magic blades keep the ones in their descriptions)
@@ -9215,7 +9215,7 @@ window.__pgBoot = () => {
     }
     if (S === 'ember') {
       // Emberbrand: black glassy obsidian split by a branching web of molten cracks, a glowing edge, jagged obsidian chips
-      // down the spine; a cross-guard of basalt blocks with lava in its seams and a fire gem at its heart; lava rings on
+      // down the spine; a cross-guard of basalt blocks with lava in its seams and a lava crystal at its heart; lava rings on
       // the grip and a blazing gem in the pommel
       const obs = metal(0x141010, 180), lavaE = metal(0xff6a1a, 60, 0xff3a00), basalt = matte(0x2a2420), basaltL = matte(0x3a322c), glow = new THREE.MeshBasicMaterial({ color: 0xff8a2a }), glowY = new THREE.MeshBasicMaterial({ color: 0xffd060 });
       gripKit(g, { len: 0.24, r: 0.033, mat: matte(0x1a1412), band: glow, bands: 5 });
@@ -9340,7 +9340,7 @@ window.__pgBoot = () => {
       SEA_BLADES.add(g); return g;
     }
     if (S === 'flame') {
-      // Flame Blade: black volcanic steel split by glowing seams of magma, a flame-tongued spine, a blackened guard with fire gems
+      // Flame Blade: black volcanic steel split by glowing seams of magma, a flame-tongued spine, a blackened guard with lava crystals
       const obs = metal(0x1a1414, 90, 0x0a0202), lava = new THREE.MeshBasicMaterial({ color: 0xff6a1a }), hot = new THREE.MeshBasicMaterial({ color: 0xffc14a }), ironB = metal(0x2a2a2e, 60);
       gripKit(g, { len: 0.2, r: 0.03, mat: matte(0x2a1210), band: ironB, bands: 5 });
       const gemM = new THREE.MeshBasicMaterial({ color: 0xff4a10 });
@@ -9467,7 +9467,7 @@ window.__pgBoot = () => {
         const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), lam(0x2f2926)); r.position.y = 0.1; g.add(r);
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xff6a2a, transparent: true, depthWrite: false, opacity: 0.8 })); sp.scale.set(3, 3, 1); sp.position.y = 0.9; g.add(sp);
       }
-      NODES.push({ kind, g, x: q.x, z: q.z, respawn: 0, label: { wood: 'Gather timber', pearl: 'Pry open the oyster', gem: 'Chip out the fire gem' }[kind] });
+      NODES.push({ kind, g, x: q.x, z: q.z, respawn: 0, label: { wood: 'Gather timber', pearl: 'Pry open the oyster', gem: 'Chip out the lava crystal' }[kind] });
     }
   }
   addNodes(ISLANDS[2], 'wood', 22, 4.5, 60); addNodes(ISLANDS[9], 'wood', 9, 4.5, 30); addNodes(ISLANDS[7], 'wood', 5, 4, 20); addNodes(ISLANDS[0], 'wood', 8, 6, 80); addNodes(ISLANDS[5], 'wood', 6, 6, 80);
@@ -9477,7 +9477,7 @@ window.__pgBoot = () => {
   // the fruits of the far islands: hardwood in their jungles, pearls in their shallows
   ['Thornback Isle', 'Greenhollow', 'Storm Reach'].forEach(n => { const I = ISLANDS.find(J => J.name === n); if (I) addNodes(I, 'wood', 10, 4.5, 60); });
   ['Saltbone Key', "Corsair's Rest", 'Hollow Cay', 'Tidewater Isle', 'Sunken Crown', 'Widow\'s Reach', 'Lantern Isle'].forEach(n => { const I = ISLANDS.find(J => J.name === n); if (I) addNodes(I, 'pearl', 5, -0.5, 1.6); });
-  function nearNode() { if (onShip || sailing || inInterior) return null; return NODES.find(n => n.respawn <= 0 && Math.hypot(n.x - P.pos.x, n.z - P.pos.z) < 3.6) || null; }
+  function nearNode() { if (onShip || sailing || inInterior) return null; const cat = disCataclysm(); return NODES.find(n => n.respawn <= 0 && (n.kind !== 'gem' || cat) && Math.hypot(n.x - P.pos.x, n.z - P.pos.z) < (n.temp ? 4.5 : 3.6)) || null; }
   function gather(n) {
     SFX[n.kind === 'wood' ? 'chop' : n.kind === 'gem' ? 'ping' : 'shell']();
     n.respawn = n.kind === 'gem' ? 600 : n.kind === 'pearl' ? 240 : 150; n.g.visible = false;
@@ -9486,12 +9486,13 @@ window.__pgBoot = () => {
     else gemVent(n);
   }
   // ---------- Dangerous gathering ----------
-  // Fire gems sit in the throats of Smoke Peak's vents: prise one loose and the vent clears its throat a moment later.
+  // Lava crystals sit in the throats of Smoke Peak's vents: prise one loose and the vent clears its throat a moment later.
   // Get clear, or take a face full of lava. A clumsy chip can crack the gem, too.
   const VENTS = [];
   function gemVent(n) {
     SFX.ping(); toast('The rock groans and splits... LAVA! Get clear!'); SEACTL.shake = Math.max(SEACTL.shake || 0, 0.4);
-    if (Math.random() < 0.25) setTimeout(() => toast('The gem cracked in the heat. Worthless.'), 400); else addMat('gem', 1);
+    if (Math.random() < 0.15) setTimeout(() => toast('The crystal shattered in the heat. Worthless.'), 400); else { const k = n.temp ? 1 + (Math.random() < 0.5 ? 1 : 0) : 1; addMat('gem', k); setTimeout(() => toast(`+${k} lava crystal${k > 1 ? 's' : ''}! Now get off this mountain alive.`), 500); }
+    if (n.temp) n.respawn = 1e9;
     VENTS.push({ x: n.x, z: n.z, y: heightAt(n.x, n.z), t: 0, hit: false });
   }
   function updateVents(dt) {
@@ -9560,7 +9561,10 @@ window.__pgBoot = () => {
     }
   }
   function updateCampChests(dt) { for (const C of CAMP_CHESTS) if (C.cd > 0) C.cd -= dt; }
-  function updateNodes(dt) { for (const n of NODES) if (n.respawn > 0) { n.respawn -= dt; if (n.respawn <= 0) n.g.visible = true; } }
+  function updateNodes(dt) {
+    const cat = disCataclysm();
+    for (const n of NODES) { if (n.respawn > 0) n.respawn -= dt * (n.kind === 'gem' && cat ? 6 : 1); n.g.visible = n.respawn <= 0 && (n.kind !== 'gem' || !!cat); }   // (lava crystals: only while the Cataclysm rages, and they grow back fast then)
+  }
 
   // talking to Tom and Quint
   function openChoice(n, text, opts) {
@@ -9570,7 +9574,7 @@ window.__pgBoot = () => {
   }
   function pickChoice(i) { const o = talk && talk.choice && talk.choice[i]; if (!o) return; closeDialog(); if (o.fn) o.fn(); }
   function openForgeChat(n) {
-    const g = STATE.quests.gem === 0 ? " And don't forget that fire gem from Smoke Peak!" : '';
+    const g = STATE.quests.gem === 0 ? " And don't forget that lava crystal from Smoke Peak!" : '';
     openChoice(n, "Need somethin' made, captain? Bring me the materials and the coin and I'll forge it, or put a finer edge on what ye've got. Ye can do yer own work at a bench aboard yer ship too. The everyday recipes everyone knows; the finer ones, ye'll have to find: Blackwater strongboxes, fort treasuries, buried gold, and the bellies of the great beasts. And anything worth carryin' needs a piece of a monster in it: sharkskin for the grip, a serpent's fang for the edge, Kraken ink to temper the steel. Go and get 'em." + g,
       [{ label: 'Open the crafting menu', fn: () => { CRAFT.tab = 'craft'; openUI('forge'); } }, { label: "Just passin' by" }]);
   }
@@ -9658,7 +9662,7 @@ window.__pgBoot = () => {
   // and Arsenal (what ye own, to equip). Ye craft at Tom's forge on Gull Island, or anywhere aboard yer own ship.
   // The everyday recipes are known from the start; the finer ones must be found: in Blackwater strongboxes, fort
   // treasuries, buried treasure, wrecks, and the hoards of the great sea beasts.
-  // The stronger the weapon, the harder it is to make: more of everything, the dangerous stuff (fire gems, Blackwater
+  // The stronger the weapon, the harder it is to make: more of everything, the dangerous stuff (lava crystals, Blackwater
   // steel), and parts from bigger and bigger monsters. Tier 1 is the smith's everyday work; tier 5 takes the great beasts.
   const WEAP_TIER = {
     'sword:steel': 1, 'sword:axe': 1, 'sword:scimitar': 2, 'sword:rapier': 2, 'sword:saber': 3, 'sword:golden': 4, 'sword:flame': 5,
@@ -9668,13 +9672,13 @@ window.__pgBoot = () => {
   const RECIPE_COST = {
     'sword:steel': [{ iron: 3, wood: 1 }, 80], 'sword:axe': [{ iron: 4, wood: 2 }, 70],
     'sword:scimitar': [{ iron: 5, pearl: 1, hide: 1, fang: 1 }, 200], 'sword:rapier': [{ iron: 4, pearl: 2, hide: 2 }, 180],
-    'sword:saber': [{ steel: 5, iron: 3, gem: 1, hide: 2, fang: 2 }, 450],
-    'sword:golden': [{ pearl: 8, steel: 4, gem: 1, fang: 2, ink: 2, amber: 1 }, 900],
+    'sword:saber': [{ steel: 6, iron: 3, hide: 2, fang: 2 }, 450],
+    'sword:golden': [{ pearl: 8, steel: 5, fang: 2, ink: 2, amber: 1 }, 900],
     'sword:flame': [{ gem: 4, steel: 6, scale: 3, horn: 2, tooth: 1 }, 1600],
     'pistol:navy': [{ iron: 3, wood: 1 }, 90],
     'pistol:twin': [{ iron: 5, wood: 2, hide: 2 }, 200], 'pistol:blunder': [{ iron: 5, steel: 1, wood: 2, hide: 2 }, 220],
-    'pistol:pepper': [{ steel: 5, iron: 3, gem: 1, fang: 3 }, 480],
-    'pistol:duelist': [{ steel: 5, pearl: 5, gem: 1, scale: 2, ink: 2 }, 950],
+    'pistol:pepper': [{ steel: 6, iron: 3, fang: 3 }, 480],
+    'pistol:duelist': [{ steel: 6, pearl: 5, scale: 2, ink: 2 }, 950],
     'pistol:thunder': [{ gem: 4, steel: 6, scale: 3, tooth: 3, horn: 1 }, 1800],
   };
   const RECIPE_FREE = ['sword:steel', 'sword:axe', 'sword:rapier', 'sword:scimitar', 'pistol:navy', 'pistol:twin'];
@@ -10134,14 +10138,14 @@ window.__pgBoot = () => {
       if (C.cd > 0) { toast("The pay chest is empty. The Admiralty's next pay-ship will fill it again before long."); return; }
       if (!campCleared(C)) { toast(crownFoe() ? "The redcoats still hold Crown's Reach! Cut down every last one before ye touch the King's gold." : "The Crown's pay chest, under guard. Ye'd have to fight the whole garrison for it, and the Crown would never forget."); return; }
       C.cd = 900; SFX.coin && SFX.coin(); crownOffend('sink');
-      addGold(2500 + Math.floor(crand() * 2000), "Robbed the Crown's treasury"); addMat('steel', 4); addMat('pearl', 3); addMat('gem', 2); findRecipe(0.6, "In the King's pay chest");
+      addGold(2500 + Math.floor(crand() * 2000), "Robbed the Crown's treasury"); addMat('steel', 4); addMat('pearl', 3); findRecipe(0.6, "In the King's pay chest");
       if (STATE.faction === 'brethren') factionGain(nearestIsle(C.x, C.z, 2500), 10);
       toast('Ye robbed the King himself! Every Royal Navy ship and redcoat will be after ye.'); return;
     }
     if (C.cd > 0) { toast(C.big ? "The strongbox is bare. The Blackwater pay-ship will fill it again before long." : "The chest's empty. The raiders will have stashed more by and by."); return; }
     if (!campCleared(C)) { toast(C.big ? "The garrison still holds the fort! Cut down every soldier before ye touch the commander's gold." : "Not with raiders still standin' guard! Deal with 'em first."); return; }
     C.cd = 600; SFX.coin && SFX.coin();
-    if (C.big) { addGold(1500 + Math.floor(crand() * 1500), "The Blackwater commander's strongbox"); addMat('steel', 3); addMat('pearl', 2); addMat('gem', 1); findRecipe(0.6, "In the commander's strongbox"); return; }
+    if (C.big) { addGold(1500 + Math.floor(crand() * 1500), "The Blackwater commander's strongbox"); addMat('steel', 3); addMat('pearl', 2); findRecipe(0.6, "In the commander's strongbox"); return; }
     addGold(250 + Math.floor(crand() * 350), 'Raider plunder'); addMat('iron', 2); if (crand() < 0.35) addMat('pearl', 1 + (crand() < 0.3 ? 1 : 0)); findRecipe(0.15, "Among the raiders' plunder");
   }
   function raiderCamp(S) {
@@ -11118,7 +11122,7 @@ window.__pgBoot = () => {
     if (r.admiral) { admiralDefeated(r, 'duel'); toast('The Admiral falls to his knees and his flagship strikes her colours! She\'ll be scuttled in moments. E to swing back!'); SFX.creak(); return; }
     bountyClaim(r, 'capture');
     const gal = r.galleon;
-    addGold(gal ? 900 : 400, `Captured a Blackwater ${gal ? 'galleon' : 'raider'}! Her hold is yers`); addMat('steel', gal ? 5 : 3); addMat('pearl', gal ? 3 : 1); if (gal && Math.random() < 0.6) addMat('gem', 1);
+    addGold(gal ? 900 : 400, `Captured a Blackwater ${gal ? 'galleon' : 'raider'}! Her hold is yers`); addMat('steel', gal ? 5 : 3); addMat('pearl', gal ? 3 : 1);
     toast(`Her last hand falls and the Blackwater ${gal ? 'galleon' : 'raider'} strikes her colours! Ye plunder her hold... she'll be scuttled in moments. E to swing back!`);
     SFX.creak();
   }
@@ -11213,7 +11217,7 @@ window.__pgBoot = () => {
   function admiralDefeated(r, how) {
     if (r.admDone) return; r.admDone = true;
     if (how === 'duel') {
-      addGold(40000, 'Ye bested the Blackwater Admiral and took his flagship!'); addMat('steel', 10); addMat('pearl', 6); addMat('gem', 3); findRecipe(1, "In the Admiral's cabin");
+      addGold(40000, 'Ye bested the Blackwater Admiral and took his flagship!'); addMat('steel', 10); addMat('pearl', 6); findRecipe(1, "In the Admiral's cabin");
       if (!STATE.swords.includes('admiral')) { STATE.swords.push('admiral'); toast('Ye take the Admiral\'s Cutlass from his hand! (I · Swords)'); }
       STATE.admiralBeat = (STATE.admiralBeat || 0) + 1; giveArmor('admiral'); save();
     } else { addGold(15000, 'Ye sent the Blackwater Admiral\'s flagship to the bottom!'); addMat('steel', 8); addMat('pearl', 3); }
@@ -11742,7 +11746,7 @@ window.__pgBoot = () => {
     const left = F.guards.filter(c => c.st === 'fight' || c.st === 'idle').length;
     if (left) { toast(`${left} of the garrison still stand. Cut them down first!`); return; }
     F.looted = true; F.lid.rotation.x = -1.2; STATE.forts = STATE.forts || {}; STATE.forts[F.isl] = Date.now(); STATE.fortsTaken = (STATE.fortsTaken || 0) + 1;
-    addGold(6000, `Ye stormed the ${F.isl} fort and broke open its treasury!`); addMat('steel', 6); addMat('pearl', 3); addMat('gem', 2); findRecipe(0.8, "In the fort's treasury"); try { SFX.fanfare(); } catch (e) {}
+    addGold(6000, `Ye stormed the ${F.isl} fort and broke open its treasury!`); addMat('steel', 6); addMat('pearl', 3); findRecipe(0.8, "In the fort's treasury"); try { SFX.fanfare(); } catch (e) {}
     F.flag.material.color.setHex(0xf2ead8); toast(`The Blackwater colours come down over ${F.isl}. They'll be back to retake it in 30 minutes.`);
     if (STATE.fortsTaken >= 3) giveArmor('fortlord');
     if (typeof factionGain === 'function') factionGain(F.isl, 40);
@@ -11811,7 +11815,7 @@ window.__pgBoot = () => {
   function legendDefeated(r) {
     if (r.legDone) return; r.legDone = true; const L = r.legend;
     STATE.legendWeek = weekNo(); STATE.unlocked = STATE.unlocked || {}; STATE.unlocked['flag_' + L.key] = true; STATE.legendsSunk = (STATE.legendsSunk || 0) + 1;
-    addGold(12000, `Ye sank ${L.name}, this week's legend!`); addMat('pearl', 5); addMat('gem', 3); addMat('steel', 6); findRecipe(1, "In her captain's cabin");
+    addGold(12000, `Ye sank ${L.name}, this week's legend!`); addMat('pearl', 5); addMat('steel', 6); findRecipe(1, "In her captain's cabin");
     toast(`Ye take ${L.name}'s colours: the "${L.flagName}" flag is yers (C · Customize, Ship).`);
     if (!(STATE.armors || []).includes('kraken')) giveArmor('kraken');
     try { SFX.fanfare(); } catch (e) {} save();
@@ -11981,7 +11985,7 @@ window.__pgBoot = () => {
   function levEnd(killed) {
     if (!killed) return;
     STATE.levCool = Date.now(); STATE.levKills = (STATE.levKills || 0) + 1;
-    addGold(80000, 'Ye slew the Leviathan of the Abyss!'); addMat('gem', 10); addMat('pearl', 14); addMat('steel', 16); addMat('scale', 8); addMat('fang', 4); addMat('ink', 2); addMat('tooth', 2); addMat('horn', 2); findRecipe(1, 'Among the drowned kingdom\'s treasure');
+    addGold(80000, 'Ye slew the Leviathan of the Abyss!'); addMat('pearl', 14); addMat('steel', 16); addMat('scale', 8); addMat('fang', 4); addMat('ink', 2); addMat('tooth', 2); addMat('horn', 2); findRecipe(1, 'Among the drowned kingdom\'s treasure');
     giveArmor('abyssal'); try { SFX.fanfare(); } catch (e) {} save();
   }
   function levHurt(n) {
@@ -13353,7 +13357,25 @@ window.__pgBoot = () => {
     else { const d = Math.hypot(E.x - me.x, E.z - me.z); if (d < 6000) toast(`⚠ Waterspouts on the water ${(d / 1000).toFixed(1)} km ${disCompass(E.x - me.x, E.z - me.z)} of ye!`); }
   }
   function disDrop(E) { if (E.objs) { for (const o of E.objs) { scene.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); }); } E.objs = null; } }
-  function disDel(id) { const E = DIS.list.get(id); if (!E) return; disDrop(E); DIS.list.delete(id); }
+  function disDel(id) { const E = DIS.list.get(id); if (!E) return; disDrop(E); disCrystalsGone(E); DIS.list.delete(id); }
+  // the Cataclysm: the only time lava crystals can be had
+  function disCataclysm() { for (const E of DIS.list.values()) if (E.k === 'eruption' && E.tier === 3) { const age = disNow() - E.t0; if (age >= 0 && age < disK(E).dur) return E; } return null; }
+  // as the Cataclysm rages, clusters of lava crystals grow along the burning rivers (gone again when it ends)
+  function disCrystals(E) {
+    const X = ISLX[3]; if (!X || !X.flows) return; E.crys = [];
+    const M = new THREE.MeshBasicMaterial({ color: 0xff5a1a }), M2 = new THREE.MeshBasicMaterial({ color: 0xffb040 }), rockM = lam(0x1a1614);
+    for (let k = 0; k < 18; k++) {
+      const f = X.flows[k % X.flows.length], i = Math.floor(f.length * (0.25 + Math.random() * 0.6)), p = f[Math.min(f.length - 2, i)], q = f[Math.min(f.length - 1, i + 1)];
+      const dx = q[0] - p[0], dz = q[1] - p[1], dl = Math.hypot(dx, dz) || 1, side = (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 6), x = p[0] - dz / dl * side, z = p[1] + dx / dl * side, h = heightAt(x, z);
+      if (h < 1) continue;
+      const g = new THREE.Group(); g.position.set(x, h, z); scene.add(g);
+      { const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3, 0), rockM); rk.position.y = 0.2; g.add(rk); }
+      for (let j = 0; j < 6; j++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.35 + Math.random() * 0.3, 0), j % 3 ? M : M2); c.scale.y = 2.2 + Math.random() * 1.5; c.position.set((Math.random() - 0.5) * 1.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 1.4); c.rotation.set((Math.random() - 0.5) * 0.9, Math.random() * 3, (Math.random() - 0.5) * 0.9); g.add(c); }
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xff6a2a, transparent: true, depthWrite: false, opacity: 0.85 })); sp.scale.set(5, 5, 1); sp.position.y = 1.4; g.add(sp);
+      const n = { kind: 'gem', g, x, z, respawn: 0, temp: true, label: 'Chip out the lava crystals' }; NODES.push(n); E.crys.push(n);
+    }
+  }
+  function disCrystalsGone(E) { if (!E.crys) return; for (const n of E.crys) { scene.remove(n.g); const i = NODES.indexOf(n); if (i >= 0) NODES.splice(i, 1); } E.crys = null; }
   // offline: yer own game's timetable
   DIS.sched = DCORE.createScheduler({
     captains: () => ship && voyAboard() ? [{ x: ship.x, z: ship.z, h: ship.heading, sea: raidSea(ship.x, ship.z) && Math.abs(ship.speed) > 3 }] : [],
@@ -13534,6 +13556,7 @@ window.__pgBoot = () => {
         if (d < 8000 + tier * 2000) SEACTL.shake = Math.max(SEACTL.shake, T.shake * f * (1 - d / (8000 + tier * 2000)));
         // tier III: the blast as it begins, and then the burning avalanches, wave after wave
         if (tier === 3) {
+          if (!E.crys) { disCrystals(E); if (d < 15000) setTimeout(() => toast('Through the smoke, something glitters on the burning slopes: LAVA CRYSTALS, that only grow in the Cataclysm. If ye dare...'), 9000); }
           if (!E.blast) { E.blast = true;
             if (age < 8) { SEACTL.shake = Math.max(SEACTL.shake, 2.5); try { SFX.crash({ x: C.x, z: C.z }); SFX.crash({ x: me.x, z: me.z }); } catch (e) {}
               for (let k = 0; k < 30; k++) puff(C.x + (Math.random() - 0.5) * 200, C.y + Math.random() * 200, C.z + (Math.random() - 0.5) * 200, { color: k % 3 ? 0x3a302a : 0xff7a2a, size: 150 + Math.random() * 150, life: 6, grow: 3, vx: (Math.random() - 0.5) * 120, vy: 40 + Math.random() * 60, vz: (Math.random() - 0.5) * 120, op: 0.85 });
@@ -15590,7 +15613,7 @@ window.__pgBoot = () => {
     if (dunNearStair()) { dunLeave(); return; }
     const c = dunNearChest();
     if (c) { if (c.cd > 0) { toast('Empty. Ye cleaned this one out.'); return; } c.cd = 1200; c.spill.visible = false; SFX.coin && SFX.coin(); addGold(500 + Math.floor(crand() * 600), 'Blackwater Vault chest'); if (crand() < 0.5) addMat(pick(['pearl', 'gem', 'steel']), 1 + (crand() < 0.3 ? 1 : 0)); return; }
-    if (dunNearHoard()) { if ((DUN.hoardCd || 0) > 0) { toast("Ye've stuffed yer pockets already. Even a pirate can only carry so much."); return; } DUN.hoardCd = 1800; SFX.coin && SFX.coin(); addGold(2500 + Math.floor(crand() * 2500), "The Blackwater hoard"); addMat('gem', 2); addMat('pearl', 3); return; }
+    if (dunNearHoard()) { if ((DUN.hoardCd || 0) > 0) { toast("Ye've stuffed yer pockets already. Even a pirate can only carry so much."); return; } DUN.hoardCd = 1800; SFX.coin && SFX.coin(); addGold(2500 + Math.floor(crand() * 2500), "The Blackwater hoard"); addMat('pearl', 3); return; }
   }
   function dunPrompt() {
     if (dunNearStair()) return '<b>E</b> Climb back up';
@@ -17117,7 +17140,7 @@ window.__pgBoot = () => {
   function stbSt(s) { STB.st = s; STB.t = 0; }
   function stbEnd(won) {
     const id = STB.qid; STB.on = false; STB.tag.style.display = 'none'; STB.m.B.visible = false;
-    if (won) { addMat('steel', 4); addMat('gem', 1); addMat('horn', 2); toast('The Blackwater Beast is dead! Its carcass rolls over and sinks into the Deep.'); if (id && curStage(id) && curStage(id).type === 'beast') advanceQuest(id); }
+    if (won) { addMat('steel', 4); addMat('horn', 2); toast('The Blackwater Beast is dead! Its carcass rolls over and sinks into the Deep.'); if (id && curStage(id) && curStage(id).type === 'beast') advanceQuest(id); }
     else { if (id) { STATE.qprog[id] = -1; save(); } toast('The Beast sinks back into the Deep. It will be waiting when ye return.'); }
   }
   function stbBallHit(x, y, z, dmg) {
@@ -20287,7 +20310,7 @@ window.__pgBoot = () => {
       MP.room.on('bwvolley', m => { const d = m.data; if (m.peer !== 'server' || !d || !Array.isArray(d.pts)) return; try { bwFxVolley(d.fx, d.fz, d.pts, +d.T || 2.2); } catch (e) {} });
       MP.room.on('bwerupt', m => { if (m.peer !== 'server' || !m.data) return; try { bwFxErupt(m.data.x, m.data.z); } catch (e) {} });
       MP.room.on('bwdead', m => { const d = m.data; if (m.peer !== 'server' || !d) return;
-        if (d.by === MP.me) { addGold(5000, 'Ye slew the Blackwater Beast!'); addMat('gem', 3); addMat('pearl', 5); addMat('horn', 2); try { SFX.fanfare(); } catch (e) {} }
+        if (d.by === MP.me) { addGold(5000, 'Ye slew the Blackwater Beast!'); addMat('pearl', 5); addMat('horn', 2); try { SFX.fanfare(); } catch (e) {} }
         else toast(`${(MP.peers.get(d.by)?.name || 'A captain')} has slain the Blackwater Beast!`); });
       window.__mpBwDmg = dmg => { if (!online()) return; MP.room.emit('bwdmg', { dmg: Math.round(dmg), big: window.__bigShot ? 1 : 0 }).catch(() => {}); };
       window.__mpRaid = cmd => { let key = ''; try { key = localStorage.getItem('pg_admin_key') || ''; } catch (e) {} MP.lastRaid = cmd; MP.room.emit('raidadmin', { cmd, key }).catch(() => {}); };
