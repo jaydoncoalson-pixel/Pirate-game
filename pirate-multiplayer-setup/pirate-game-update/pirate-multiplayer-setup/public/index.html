@@ -8639,11 +8639,15 @@ window.__pgBoot = () => {
     wood: { name: 'Timber', color: '#8a5a33', from: 'jungle logs on the bigger islands, flotsam at sea' },
     iron: { name: 'Iron', color: '#8a8f96', from: 'bandits and raider camps, floating cargo, flotsam' },
     steel: { name: 'Blackwater steel', color: '#5a6a7a', from: 'sinking Blackwater ships, forts and strongboxes' },
-    pearl: { name: 'Pearls', color: '#f2ead8', from: 'oysters in the shallows of the little islands' },
-    gem: { name: 'Fire gems', color: '#ff5a1f', from: 'the slopes of Smoke Peak' },
-    hide: { name: 'Sharkskin', color: '#6a7c84', from: 'big fish (40 kg and up) and the Megalodon' },
-    scale: { name: 'Sea-beast scales', color: '#2fa89a', from: 'sea serpents, the Kraken, the Megalodon and the Leviathan' },
-    amber: { name: 'Ambergris', color: '#d8c890', from: 'the Ghost Whale, and now and then the flotsam' },
+    pearl: { name: 'Pearls', color: '#f2ead8', from: 'oysters in the shallows of the little islands. Mind the reef sharks: prying them open draws them in' },
+    gem: { name: 'Fire gems', color: '#ff5a1f', from: 'the vents of Smoke Peak. Chip one out and the rock spits lava: run' },
+    hide: { name: 'Sharkskin', color: '#6a7c84', part: true, from: 'reef sharks guarding the oyster beds, the Megalodon, and now and then a very big fish' },
+    scale: { name: 'Sea-beast scales', color: '#2fa89a', part: true, from: 'sea serpents, the Kraken, the Megalodon and the Leviathan' },
+    amber: { name: 'Ambergris', color: '#d8c890', part: true, from: 'the Ghost Whale, and now and then the flotsam' },
+    fang: { name: 'Serpent fangs', color: '#e8e0c0', part: true, from: 'sea serpents' },
+    ink: { name: 'Kraken ink', color: '#2a1a3a', part: true, from: 'the Kraken' },
+    tooth: { name: 'Megalodon teeth', color: '#d8d2c0', part: true, from: 'the Megalodon of the Grey Reach' },
+    horn: { name: 'Beast horn', color: '#5a1410', part: true, from: 'the Blackwater Beast in the Deep off Skull Isle' },
   };
   // ---------- Upgrading what ye own: up to +3, each +10% damage (pistols also load 6% faster a step) ----------
   const UPG_MAX = 3;
@@ -9464,10 +9468,84 @@ window.__pgBoot = () => {
   function nearNode() { if (onShip || sailing || inInterior) return null; return NODES.find(n => n.respawn <= 0 && Math.hypot(n.x - P.pos.x, n.z - P.pos.z) < 3.6) || null; }
   function gather(n) {
     SFX[n.kind === 'wood' ? 'chop' : n.kind === 'gem' ? 'ping' : 'shell']();
-    n.respawn = n.kind === 'gem' ? 300 : 150; n.g.visible = false;
+    n.respawn = n.kind === 'gem' ? 600 : n.kind === 'pearl' ? 240 : 150; n.g.visible = false;
     if (n.kind === 'wood') addMat('wood', 1 + (Math.random() < 0.5 ? 1 : 0));
-    else if (n.kind === 'pearl') { if (Math.random() < 0.65) addMat('pearl', 1); else toast('Just an empty shell this time.'); }
-    else addMat('gem', 1);
+    else if (n.kind === 'pearl') { if (Math.random() < 0.5) addMat('pearl', 1); else toast('Just an empty shell this time.'); reefStir(n); }
+    else gemVent(n);
+  }
+  // ---------- Dangerous gathering ----------
+  // Fire gems sit in the throats of Smoke Peak's vents: prise one loose and the vent clears its throat a moment later.
+  // Get clear, or take a face full of lava. A clumsy chip can crack the gem, too.
+  const VENTS = [];
+  function gemVent(n) {
+    SFX.ping(); toast('The rock groans and splits... LAVA! Get clear!'); SEACTL.shake = Math.max(SEACTL.shake || 0, 0.4);
+    if (Math.random() < 0.25) setTimeout(() => toast('The gem cracked in the heat. Worthless.'), 400); else addMat('gem', 1);
+    VENTS.push({ x: n.x, z: n.z, y: heightAt(n.x, n.z), t: 0, hit: false });
+  }
+  function updateVents(dt) {
+    for (let i = VENTS.length - 1; i >= 0; i--) {
+      const V = VENTS[i]; V.t += dt;
+      if (V.t < 1.4) { if (Math.random() < dt * 14) puff(V.x + (Math.random() - 0.5), V.y + 0.6, V.z + (Math.random() - 0.5), { color: 0x6a6460, size: 1.2, life: 1, grow: 2, vy: 3, op: 0.6 }); continue; }
+      if (V.t < 3.2) {
+        if (Math.random() < dt * 30) puff(V.x + (Math.random() - 0.5) * 2, V.y + 0.5 + Math.random() * 2, V.z + (Math.random() - 0.5) * 2, { color: Math.random() < 0.6 ? 0xff5a10 : 0xffc040, size: 1.4 + Math.random() * 1.6, life: 0.8, grow: 1.5, vy: 8 + Math.random() * 8, vx: (Math.random() - 0.5) * 5, vz: (Math.random() - 0.5) * 5, op: 0.95 });
+        if (!V.hit && !onShip && !sailing && !inInterior && Math.hypot(P.pos.x - V.x, P.pos.z - V.z) < 4.8) { V.hit = true; hurtPlayer(32); toast('The lava catches ye! Ye burn!'); try { SFX.crash(); } catch (e) {} }
+        if (!V.boom) { V.boom = true; try { SFX.crash(); } catch (e) {} }
+        continue;
+      }
+      VENTS.splice(i, 1);
+    }
+  }
+  // Reef sharks: pry open an oyster and the blood in the water may draw one in. They circle the bed and go for
+  // anyone wading or swimming nearby; dry land is safe. Kill one (sword or pistol) for its skin.
+  const REEF = [];
+  const reefWater = (x, z) => heightAt(x, z) < -0.35;
+  function makeReefShark() {
+    const g = new THREE.Group(), M = lam(0x6a7a84), W = lam(0xd8dcd8);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), M); body.scale.set(0.75, 0.7, 3.4); g.add(body);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 8), W); belly.scale.set(0.68, 0.5, 3); belly.position.y = -0.12; g.add(belly);
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 4), M); fin.scale.z = 0.25; fin.position.set(0, 0.6, -0.1); fin.rotation.x = -0.35; g.add(fin);
+    const tail = new THREE.Group(); tail.position.z = -1.6; g.add(tail);
+    const tf = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1, 4), M); tf.scale.x = 0.2; tf.rotation.x = -2.2; tf.position.set(0, 0.35, -0.3); tail.add(tf);
+    const tb = tf.clone(); tb.rotation.x = -1; tb.position.set(0, -0.2, -0.25); tb.scale.y = 0.6; tail.add(tb);
+    for (const sx of [-1, 1]) { const pf = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.8, 4), M); pf.scale.z = 0.2; pf.rotation.set(0, 0, sx * 1.9); pf.position.set(sx * 0.5, -0.2, 0.5); g.add(pf); const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: 0x050505 })); e.position.set(sx * 0.27, 0.1, 1.35); g.add(e); }
+    g.userData.tail = tail; scene.add(g); return g;
+  }
+  function reefStir(n) {
+    if (REEF.filter(S => Math.hypot(S.ax - n.x, S.az - n.z) < 40).length >= 2 || Math.random() > 0.45) return;
+    let sx = null, sz = null;
+    for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, r = 14 + Math.random() * 10, x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r; if (heightAt(x, z) < -1.5) { sx = x; sz = z; break; } }
+    if (sx === null) return;
+    REEF.push({ g: makeReefShark(), x: sx, z: sz, ax: n.x, az: n.z, h: 0, hp: 70, bite: 1.5, away: 0, st: 'circle', ph: Math.random() * 6, dieT: 0 });
+    setTimeout(() => toast('A fin cuts the water near the oyster bed. Reef shark! Get out of the water, or fight it.'), 600);
+  }
+  function reefHurt(S, dmg) {
+    if (S.st === 'dead') return; S.hp -= dmg; S.st = 'chase'; dmgNum({ x: S.x, y: 0.6, z: S.z }, `${Math.round(dmg)}`, '');
+    puff(S.x, 0.4, S.z, { color: 0x9a1010, size: 1.4, life: 1.2, grow: 2, op: 0.7 });
+    if (S.hp <= 0) { S.st = 'dead'; S.dieT = 0; addMat('hide', 1 + (Math.random() < 0.5 ? 1 : 0)); toast('The reef shark rolls belly-up. Ye cut away its skin.'); }
+  }
+  function reefSwordHit(sw) { for (const S of REEF) if (S.st !== 'dead' && Math.hypot(S.x - P.pos.x, S.z - P.pos.z) < sw.reach + 1.6 && P.pos.y < 2.5) reefHurt(S, sw.dmg); }
+  function reefBallHit(x, y, z, dmg) { for (const S of REEF) if (S.st !== 'dead' && y < 2 && Math.hypot(S.x - x, S.z - z) < 2) { reefHurt(S, dmg); return true; } return false; }
+  function updateReef(dt, t) {
+    for (let i = REEF.length - 1; i >= 0; i--) {
+      const S = REEF[i], g = S.g;
+      if (S.st === 'dead') { S.dieT += dt; g.rotation.z = Math.min(Math.PI, S.dieT * 2); g.position.y = waveHeight(S.x, S.z, t) - 0.3 - S.dieT * 0.3; if (S.dieT > 6) { scene.remove(g); REEF.splice(i, 1); } continue; }
+      const pd = Math.hypot(P.pos.x - S.ax, P.pos.z - S.az), wet = !onShip && !sailing && !inInterior && heightAt(P.pos.x, P.pos.z) < 0.4 && P.pos.y < 1.6;
+      S.away = pd > 45 ? S.away + dt : 0;
+      if (S.away > 25) { scene.remove(g); REEF.splice(i, 1); continue; }
+      S.st = wet && pd < 22 ? 'chase' : 'circle';
+      let tx, tz, sp;
+      if (S.st === 'chase') { tx = P.pos.x; tz = P.pos.z; sp = 8.5; }
+      else { S.ph += dt * 0.35; tx = S.ax + Math.cos(S.ph) * 12; tz = S.az + Math.sin(S.ph) * 12; sp = 5; }
+      const want = Math.atan2(tx - S.x, tz - S.z); let dh = want - S.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283;
+      S.h += Math.max(-dt * 3, Math.min(dt * 3, dh));
+      const nx = S.x + Math.sin(S.h) * sp * dt, nz = S.z + Math.cos(S.h) * sp * dt;
+      if (reefWater(nx, nz)) { S.x = nx; S.z = nz; } else S.h += dt * 2;   // it can't follow ye onto dry sand
+      S.bite -= dt;
+      const d = Math.hypot(P.pos.x - S.x, P.pos.z - S.z);
+      if (wet && d < 2.1 && S.bite <= 0) { S.bite = 1.6; hurtPlayer(14); toast('The shark bites!'); puff(P.pos.x, 0.5, P.pos.z, { color: 0x9a1010, size: 1.2, life: 1, grow: 2, op: 0.7 }); try { SFX.crash(); } catch (e) {} }
+      g.position.set(S.x, waveHeight(S.x, S.z, t) - 0.35, S.z); g.rotation.set(0, S.h, 0);
+      g.userData.tail.rotation.y = Math.sin(t * (S.st === 'chase' ? 14 : 7)) * 0.45;
+    }
   }
   function updateCampChests(dt) { for (const C of CAMP_CHESTS) if (C.cd > 0) C.cd -= dt; }
   function updateNodes(dt) { for (const n of NODES) if (n.respawn > 0) { n.respawn -= dt; if (n.respawn <= 0) n.g.visible = true; } }
@@ -9481,7 +9559,7 @@ window.__pgBoot = () => {
   function pickChoice(i) { const o = talk && talk.choice && talk.choice[i]; if (!o) return; closeDialog(); if (o.fn) o.fn(); }
   function openForgeChat(n) {
     const g = STATE.quests.gem === 0 ? " And don't forget that fire gem from Smoke Peak!" : '';
-    openChoice(n, "Need somethin' made, captain? Bring me the materials and the coin and I'll forge it, or put a finer edge on what ye've got. Ye can do yer own work at a bench aboard yer ship too. The everyday recipes everyone knows; the finer ones, ye'll have to find: Blackwater strongboxes, fort treasuries, buried gold, and the bellies of the great beasts." + g,
+    openChoice(n, "Need somethin' made, captain? Bring me the materials and the coin and I'll forge it, or put a finer edge on what ye've got. Ye can do yer own work at a bench aboard yer ship too. The everyday recipes everyone knows; the finer ones, ye'll have to find: Blackwater strongboxes, fort treasuries, buried gold, and the bellies of the great beasts. And anything worth carryin' needs a piece of a monster in it: sharkskin for the grip, a serpent's fang for the edge, Kraken ink to temper the steel. Go and get 'em." + g,
       [{ label: 'Open the crafting menu', fn: () => { CRAFT.tab = 'craft'; openUI('forge'); } }, { label: "Just passin' by" }]);
   }
   function openTrade(n) {
@@ -9489,7 +9567,7 @@ window.__pgBoot = () => {
       if (STATE.gold < price) { toast(`Ye need ${price} gold for that.`); return; }
       addGold(-price, `Bought ${MATS[k].name.toLowerCase()}`); addMat(k, 1); setTimeout(() => openTrade(n), 60);
     } });
-    openChoice(n, `Welcome to Port Coral, finest tradin' post this side o' the reef! What'll it be? (You have ${STATE.gold} gold.)`, [buy('iron', 30), buy('wood', 25), buy('pearl', 70), buy('steel', 120), { label: "Just browsin'" }]);
+    openChoice(n, `Welcome to Port Coral, finest tradin' post this side o' the reef! What'll it be? (You have ${STATE.gold} gold.)`, [buy('iron', 30), buy('wood', 25), buy('pearl', 140), { label: "Steel? Not on yer life. The Blackwater hang any man who sells it: take it off their ships yerself." }]);
   }
 
   // the forge / armoury panel
@@ -9569,10 +9647,11 @@ window.__pgBoot = () => {
   // The everyday recipes are known from the start; the finer ones must be found: in Blackwater strongboxes, fort
   // treasuries, buried treasure, wrecks, and the hoards of the great sea beasts.
   const RECIPE_COST = {
-    'sword:steel': [{ iron: 3, wood: 1 }, 80], 'sword:axe': [{ iron: 4, wood: 2 }, 60], 'sword:rapier': [{ iron: 3, pearl: 2 }, 150], 'sword:scimitar': [{ iron: 4, pearl: 1, hide: 1 }, 120],
-    'sword:saber': [{ steel: 4, iron: 2, hide: 1 }, 250], 'sword:golden': [{ pearl: 6, steel: 2, amber: 1 }, 500], 'sword:flame': [{ gem: 2, steel: 4, scale: 2 }, 400],
-    'pistol:navy': [{ iron: 3, wood: 1 }, 90], 'pistol:twin': [{ iron: 4, wood: 2 }, 160], 'pistol:blunder': [{ iron: 4, steel: 1, wood: 2 }, 140],
-    'pistol:pepper': [{ steel: 3, iron: 3, hide: 1 }, 260], 'pistol:duelist': [{ steel: 4, pearl: 3, scale: 1 }, 420], 'pistol:thunder': [{ gem: 2, steel: 4, scale: 2 }, 650],
+    // the plain ones are plain; everything finer needs a part cut from a monster
+    'sword:steel': [{ iron: 3, wood: 1 }, 80], 'sword:axe': [{ iron: 4, wood: 2, hide: 1 }, 60], 'sword:rapier': [{ iron: 3, pearl: 2, hide: 1 }, 150], 'sword:scimitar': [{ iron: 4, pearl: 1, fang: 1 }, 120],
+    'sword:saber': [{ steel: 4, iron: 2, fang: 2, hide: 1 }, 250], 'sword:golden': [{ pearl: 6, steel: 2, amber: 1, ink: 1 }, 500], 'sword:flame': [{ gem: 2, steel: 4, horn: 1, scale: 2 }, 400],
+    'pistol:navy': [{ iron: 3, wood: 1 }, 90], 'pistol:twin': [{ iron: 4, wood: 2, hide: 1 }, 160], 'pistol:blunder': [{ iron: 4, steel: 1, wood: 2, hide: 2 }, 140],
+    'pistol:pepper': [{ steel: 3, iron: 3, fang: 2 }, 260], 'pistol:duelist': [{ steel: 4, pearl: 3, ink: 1 }, 420], 'pistol:thunder': [{ gem: 2, steel: 4, tooth: 2, scale: 2 }, 650],
   };
   const RECIPE_FREE = ['sword:steel', 'sword:axe', 'sword:rapier', 'sword:scimitar', 'pistol:navy', 'pistol:twin'];
   const RECIPE_HUNT = Object.keys(RECIPE_COST).filter(k => !RECIPE_FREE.includes(k));
@@ -9596,12 +9675,14 @@ window.__pgBoot = () => {
     if (ship && !ship.sinking && !GUEST.on && (onShip || sailing || (inInterior && !DUN.on))) return "yer ship's workbench";
     return null;
   }
-  const costHtml = (c, g) => Object.entries(c).map(([k, v]) => `<span class="${(STATE.mats[k] || 0) >= v ? '' : 'no'}" title="${MATS[k].name}: ${MATS[k].from}">${v} ${MATS[k].name.toLowerCase()}</span>`).concat(`<span class="${STATE.gold >= g ? '' : 'no'}">${g.toLocaleString()} gold</span>`).join(' · ');
+  const costHtml = (c, g) => Object.entries(c).map(([k, v]) => `<span class="${(STATE.mats[k] || 0) >= v ? '' : 'no'}" title="${MATS[k].name}: ${MATS[k].from}">${MATS[k].part ? '☠ ' : ''}${v} ${MATS[k].name.toLowerCase()}</span>`).concat(`<span class="${STATE.gold >= g ? '' : 'no'}">${g.toLocaleString()} gold</span>`).join(' · ');
   function weapUpgCost(kind, id, t) {
     const it = (kind === 'sword' ? SWORDS : PISTOLS)[id], G = it && it.gold > 0 && !it.legendary ? it.gold : 800;
-    if (t === 1) return [{ iron: 3, wood: 2 }, Math.round((G * 0.6 + 100) / 10) * 10];
-    if (t === 2) return [{ steel: 3, hide: 2, pearl: 1 }, Math.round((G * 1.2 + 300) / 10) * 10];
-    return [{ scale: 2, amber: 1, gem: 1 }, Math.round((G * 2.5 + 800) / 10) * 10];
+    if (t === 1) return [{ iron: 3, wood: 2, hide: 1 }, Math.round((G * 0.6 + 100) / 10) * 10];
+    if (t === 2) return [{ steel: 3, fang: 2, pearl: 1 }, Math.round((G * 1.2 + 300) / 10) * 10];
+    // the last step takes a trophy from one of the great beasts: which one depends on the weapon
+    const big = ['tooth', 'ink', 'horn', 'amber'][[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 4];
+    return [{ scale: 3, gem: 1, [big]: 1 }, Math.round((G * 2.5 + 800) / 10) * 10];
   }
   const CRAFT = { tab: 'craft', job: null };
   // the work takes a few seconds at the bench; the materials go when it's done
@@ -9640,7 +9721,7 @@ window.__pgBoot = () => {
     }
   }
   function renderUpgrade(host) {
-    host.insertAdjacentHTML('beforeend', '<p class="note" style="margin:0 0 10px">Each step is +10% damage (and a pistol loads 6% faster). +1 takes common stuff, +2 Blackwater steel and sharkskin, +3 the spoils of the great sea beasts.</p>');
+    host.insertAdjacentHTML('beforeend', '<p class="note" style="margin:0 0 10px">Each step is +10% damage (and a pistol loads 6% faster). +1 takes sharkskin, +2 Blackwater steel and serpent fangs, +3 a trophy from one of the great sea beasts.</p>');
     const own = [...STATE.swords.filter(id => SWORDS[id] && !SWORDS[id].admin && id !== 'twig' && id !== 'rusty').map(id => ['sword', id]), ...(STATE.pistols || []).filter(id => PISTOLS[id] && id !== 'flint').map(id => ['pistol', id])];
     if (!own.length) host.insertAdjacentHTML('beforeend', '<p class="note">Craft or win a weapon first: the Old Cutlass and the Rusty Flintlock aren\'t worth the iron.</p>');
     for (const [kind, id] of own) {
@@ -9655,7 +9736,7 @@ window.__pgBoot = () => {
   }
   function renderForge() {
     const at = craftStation();
-    matsEl.innerHTML = Object.entries(MATS).map(([k, m]) => `<span class="mat" title="${m.name}: ${m.from}"><i style="background:${m.color}"></i>${m.name}: <b>${STATE.mats[k] || 0}</b></span>`).join('') + `<span class="mat"><i class="coin"></i>Gold: <b>${STATE.gold.toLocaleString()}</b></span>`;
+    matsEl.innerHTML = Object.entries(MATS).map(([k, m]) => `<span class="mat" title="${m.name}: ${m.from}"${m.part ? ' style="border-color:#7a2a1a"' : ''}><i style="background:${m.color}${m.part ? ';border-radius:2px 8px' : ''}"></i>${m.part ? '☠ ' : ''}${m.name}: <b>${STATE.mats[k] || 0}</b></span>`).join('') + `<span class="mat"><i class="coin"></i>Gold: <b>${STATE.gold.toLocaleString()}</b></span>`;
     swordList.innerHTML = '';
     const bar = document.createElement('div'); bar.className = 'tabs'; bar.style.marginBottom = '8px';
     for (const [k, n] of [['craft', 'Craft'], ['upgrade', 'Upgrade'], ['arsenal', 'Arsenal']]) { const b = document.createElement('button'); b.textContent = n; if (CRAFT.tab === k) b.className = 'on'; b.style.cssText = 'margin-right:6px'; b.onclick = e => { e.stopPropagation(); CRAFT.tab = k; renderForge(); }; bar.appendChild(b); }
@@ -11873,7 +11954,7 @@ window.__pgBoot = () => {
   function levEnd(killed) {
     if (!killed) return;
     STATE.levCool = Date.now(); STATE.levKills = (STATE.levKills || 0) + 1;
-    addGold(80000, 'Ye slew the Leviathan of the Abyss!'); addMat('gem', 10); addMat('pearl', 14); addMat('steel', 16); addMat('scale', 8); findRecipe(1, 'Among the drowned kingdom\'s treasure');
+    addGold(80000, 'Ye slew the Leviathan of the Abyss!'); addMat('gem', 10); addMat('pearl', 14); addMat('steel', 16); addMat('scale', 8); addMat('fang', 4); addMat('ink', 2); addMat('tooth', 2); addMat('horn', 2); findRecipe(1, 'Among the drowned kingdom\'s treasure');
     giveArmor('abyssal'); try { SFX.fanfare(); } catch (e) {} save();
   }
   function levHurt(n) {
@@ -12534,7 +12615,7 @@ window.__pgBoot = () => {
         }
       }
       if (!hit && !b.enemy && serpentBallHit(x, y, z, b.dmg || 11)) { hit = true; SFX.crash({ x, z }); }
-      if (!hit && !b.enemy && (bwBallHit(x, y, z, b.dmg || 11) || stbBallHit(x, y, z, b.dmg || 11) || megBallHit(x, y, z, b.dmg || 11) || whaleBallHit(x, y, z, b.dmg || 11))) { hit = true; SFX.crash({ x, z }); }
+      if (!hit && !b.enemy && (bwBallHit(x, y, z, b.dmg || 11) || stbBallHit(x, y, z, b.dmg || 11) || megBallHit(x, y, z, b.dmg || 11) || whaleBallHit(x, y, z, b.dmg || 11) || reefBallHit(x, y, z, b.dmg || 11))) { hit = true; SFX.crash({ x, z }); }
       if (!hit && !b.enemy && BALL_HOOKS.some(f => f(x, y, z, b))) { hit = true; SFX.crash({ x, z }); }
       if (!hit && y < waveHeight(x, z, t) - (b.flat ? 3 : 0)) {   // (the great gun's shot skims over the swells)
         hit = true; if (b.mortar) mortarBurst(x, z, b);
@@ -12822,10 +12903,10 @@ window.__pgBoot = () => {
     const F = c.F, kg = F.kg[0] + Math.pow(Math.random(), 1.6) * (F.kg[1] - F.kg[0]), kgs = kg < 10 ? kg.toFixed(1) : Math.round(kg);
     const log = STATE.fishLog = STATE.fishLog || {}, e = log[F.id] = log[F.id] || { n: 0, best: 0 }, first = !e.n, rec = kg > e.best;
     e.n++; e.best = Math.max(e.best, Math.round(kg * 10) / 10);
-    if (kg >= 40) STATE.mats.hide = (STATE.mats.hide || 0) + (F.legend ? 2 : 1);   // a big one: its skin is worth the curing
+    if (kg >= 80) STATE.mats.hide = (STATE.mats.hide || 0) + (F.legend ? 2 : 1);   // a big one: its skin is worth the curing
     const left = addItem(F.id, 1, true);
     if (F.legend) { toast(`⭐ LEGENDARY! Ye land the ${F.name}, all ${kgs} kg of it! The crew will tell this one for years.`); try { SFX.fanfare(); } catch (e2) {} }
-    else toast(`Ye land a ${kgs} kg ${F.name.toLowerCase()}!${first ? ' (A new one for yer fishing log.)' : rec ? ' (Yer biggest yet!)' : ''}${kg >= 40 ? ' Ye cure its skin: +1 sharkskin.' : ''}${left ? ' But yer hold is full: it goes back.' : ''}`);
+    else toast(`Ye land a ${kgs} kg ${F.name.toLowerCase()}!${first ? ' (A new one for yer fishing log.)' : rec ? ' (Yer biggest yet!)' : ''}${kg >= 80 ? ' Ye cure its skin: +1 sharkskin.' : ''}${left ? ' But yer hold is full: it goes back.' : ''}`);
     save();
   }
   addEventListener('keydown', e => {   // while fishing, Space works the line (and doesn't jump ye over the rail)
@@ -13570,7 +13651,7 @@ window.__pgBoot = () => {
         if (mv.slam || PLAYER.swingKind === 3) CMB.shake = Math.max(CMB.shake, 0.8);
         if (hits) { const fin = PLAYER.swingKind === 2 || !!mv.heavy; CMB.shake = Math.max(CMB.shake, (fin ? 0.45 : 0.22) + (critHit ? 0.2 : 0)); CMB.stop = fin || critHit ? 0.09 : 0.05; if (critHit) CMB.riposteT = 0; if (fin) SFX.hit(); }
         krSwordHit(curSword());
-        serpentSwordHit(curSword()); megSwordHit(curSword()); whaleSwordHit(curSword());
+        serpentSwordHit(curSword()); megSwordHit(curSword()); whaleSwordHit(curSword()); reefSwordHit(curSword());
         if (STATE.sword === 'seasword') { if (SEAF.on) seaFormSlashes(); else seaSlash(); const wp = new THREE.Vector3(); player.root.getWorldPosition(wp); const rx = wp.x + fx * 2.2, rz = wp.z + fz * 2.2; for (let k = 0; k < 8; k++) { const a = P.facing + (k - 3.5) * 0.28; puff(rx, wp.y + 1.1, rz, { color: 0xbff8ff, size: 0.7, life: 0.5, grow: 2.2, vx: Math.sin(a) * 10, vz: Math.cos(a) * 10, vy: 1.5, op: 0.75 }); } }   // the swing throws a fan of spray
       }
     }
@@ -13592,7 +13673,7 @@ window.__pgBoot = () => {
         if (ship.reload[side] <= 0) { ship.reload[side] = 4; fireBroadside(ship, side, false); autoFireT = 2.2; toast('Enemy spotted! Your gunners are returning fire!'); }
       }
     }
-    updateBalls(dt, t); updateFx(dt); updateNodes(dt); updateCampChests(dt); updateFlameBlade(dt);
+    updateBalls(dt, t); updateFx(dt); updateNodes(dt); try { updateVents(dt); updateReef(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); } updateCampChests(dt); updateFlameBlade(dt);
     campFires.forEach((f, i) => { const s = 2.2 + Math.sin(t * 9 + i * 2) * 0.35; f.scale.set(s, s * 1.25, 1); });
     hpFill.style.width = Math.max(0, PLAYER.hp / PLAYER.max * 100) + '%';
     if (SAIL_LOCK.on && !(onShip || inInterior || sailing)) sailLock(false);   // left the ship (overboard, ashore): she's not sailing off without ye
@@ -16269,7 +16350,7 @@ window.__pgBoot = () => {
     }
     if (KR.st === 'grip' || KR.st === 'attack') {
       if (KR.hp <= 0) {
-        if (krNearPlayer(T)) { SFX.roar(); toast('The Kraken shrieks and sinks back into the abyss!'); addGold(800, 'Drove off the Kraken!'); addMat('pearl', 3); addMat('scale', 3); findRecipe(0.5, 'Tangled in its torn-off tentacle'); STATE.krKills = (STATE.krKills || 0) + 1; save(); questEvent('kraken'); }
+        if (krNearPlayer(T)) { SFX.roar(); toast('The Kraken shrieks and sinks back into the abyss!'); addGold(800, 'Drove off the Kraken!'); addMat('pearl', 3); addMat('scale', 3); addMat('ink', 2); findRecipe(0.5, 'Tangled in its torn-off tentacle'); STATE.krKills = (STATE.krKills || 0) + 1; save(); questEvent('kraken'); }
         krRelease(true);
       }
     }
@@ -16786,7 +16867,7 @@ window.__pgBoot = () => {
     if (s.st === 'roam') s.st = 'hunt';
     if (s.hp <= 0) {
       s.st = 'dying'; s.deadT = 0; s.tag.style.display = 'none'; SFX.roar();
-      toast('The sea serpent shrieks and sinks beneath the waves!'); addGold(450, 'Slew a sea serpent!'); addMat('pearl', 2); addMat('scale', 1); findRecipe(0.15, 'In the serpent\'s gullet'); STATE.serpKills = (STATE.serpKills || 0) + 1; save();
+      toast('The sea serpent shrieks and sinks beneath the waves!'); addGold(450, 'Slew a sea serpent!'); addMat('pearl', 2); addMat('scale', 1); addMat('fang', 2); findRecipe(0.15, 'In the serpent\'s gullet'); STATE.serpKills = (STATE.serpKills || 0) + 1; save();
     }
   }
   // cannonballs: anything of the serpent's above or near the water is a target
@@ -16912,7 +16993,7 @@ window.__pgBoot = () => {
   function stbSt(s) { STB.st = s; STB.t = 0; }
   function stbEnd(won) {
     const id = STB.qid; STB.on = false; STB.tag.style.display = 'none'; STB.m.B.visible = false;
-    if (won) { addMat('steel', 4); addMat('gem', 1); toast('The Blackwater Beast is dead! Its carcass rolls over and sinks into the Deep.'); if (id && curStage(id) && curStage(id).type === 'beast') advanceQuest(id); }
+    if (won) { addMat('steel', 4); addMat('gem', 1); addMat('horn', 2); toast('The Blackwater Beast is dead! Its carcass rolls over and sinks into the Deep.'); if (id && curStage(id) && curStage(id).type === 'beast') advanceQuest(id); }
     else { if (id) { STATE.qprog[id] = -1; save(); } toast('The Beast sinks back into the Deep. It will be waiting when ye return.'); }
   }
   function stbBallHit(x, y, z, dmg) {
@@ -17179,7 +17260,7 @@ window.__pgBoot = () => {
   }
   function megReward() {
     STATE.megKills = (STATE.megKills || 0) + 1; save();
-    addGold(2500, 'The Megalodon'); addMat('pearl', 4); addMat('hide', 4); addMat('scale', 3); findRecipe(1, "In the Megalodon's belly"); questEvent('meg', 'megalodon');
+    addGold(2500, 'The Megalodon'); addMat('pearl', 4); addMat('hide', 4); addMat('scale', 3); addMat('tooth', 3); findRecipe(1, "In the Megalodon's belly"); questEvent('meg', 'megalodon');
     toast(`The Megalodon is dead! Yer crew hack a tooth the size of a cutlass from its jaw. (${STATE.megKills} slain)`);
   }
   function megEnd(won) {
@@ -17364,7 +17445,7 @@ window.__pgBoot = () => {
     const s = SERP[i]; if (!s || !serpAlive(s)) return;
     s.st = 'dying'; s.deadT = 0; s.tag.style.display = 'none';
     if (Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 700) { SFX.roar(); toast('The sea serpent shrieks and sinks beneath the waves!'); }
-    if (mine) { addGold(450, 'Slew a sea serpent!'); addMat('pearl', 2); addMat('scale', 1); findRecipe(0.15, 'In the serpent\'s gullet'); STATE.serpKills = (STATE.serpKills || 0) + 1; save(); }
+    if (mine) { addGold(450, 'Slew a sea serpent!'); addMat('pearl', 2); addMat('scale', 1); addMat('fang', 2); findRecipe(0.15, 'In the serpent\'s gullet'); STATE.serpKills = (STATE.serpKills || 0) + 1; save(); }
   }
   // how many of the nest already hunt (or attend) yer ship: up to 3 hunt her, up to 2 come to bow to the Sword of the Sea
   const serpBusy = calm => SERP.filter(o => calm ? o.st === 'escort' || o.st === 'bow' : o.st === 'hunt' || o.st === 'circle' || o.st === 'strike').length;
@@ -20077,7 +20158,7 @@ window.__pgBoot = () => {
       MP.room.on('bwvolley', m => { const d = m.data; if (m.peer !== 'server' || !d || !Array.isArray(d.pts)) return; try { bwFxVolley(d.fx, d.fz, d.pts, +d.T || 2.2); } catch (e) {} });
       MP.room.on('bwerupt', m => { if (m.peer !== 'server' || !m.data) return; try { bwFxErupt(m.data.x, m.data.z); } catch (e) {} });
       MP.room.on('bwdead', m => { const d = m.data; if (m.peer !== 'server' || !d) return;
-        if (d.by === MP.me) { addGold(5000, 'Ye slew the Blackwater Beast!'); addMat('gem', 3); addMat('pearl', 5); try { SFX.fanfare(); } catch (e) {} }
+        if (d.by === MP.me) { addGold(5000, 'Ye slew the Blackwater Beast!'); addMat('gem', 3); addMat('pearl', 5); addMat('horn', 2); try { SFX.fanfare(); } catch (e) {} }
         else toast(`${(MP.peers.get(d.by)?.name || 'A captain')} has slain the Blackwater Beast!`); });
       window.__mpBwDmg = dmg => { if (!online()) return; MP.room.emit('bwdmg', { dmg: Math.round(dmg), big: window.__bigShot ? 1 : 0 }).catch(() => {}); };
       window.__mpRaid = cmd => { let key = ''; try { key = localStorage.getItem('pg_admin_key') || ''; } catch (e) {} MP.lastRaid = cmd; MP.room.emit('raidadmin', { cmd, key }).catch(() => {}); };
