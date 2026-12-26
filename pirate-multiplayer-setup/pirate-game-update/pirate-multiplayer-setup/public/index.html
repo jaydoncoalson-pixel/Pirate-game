@@ -225,14 +225,14 @@
 <div id="tags"></div>
 <div id="hudR"><div id="clock"></div><div id="gold"><span class="coin"></span><span id="goldN">0</span></div><div id="quest"><div id="qTitle"></div><div id="qObj"></div><div id="qDist"><span id="qArrow"></span><span id="qDistT"></span></div></div></div>
 <canvas id="mini" width="200" height="200"></canvas>
-<div id="btns"><button id="menuBtn">Esc &middot; Menu</button><button data-ui="custom">C &middot; Customize</button><button data-ui="quests">Q &middot; Quests</button><button data-ui="map">M &middot; Map</button><button data-ui="inv">Tab &middot; Inventory</button><button data-ui="forge">I &middot; Swords</button><button data-ui="acct" id="acctBtn">Account</button><button data-ui="admin" id="adminBtn" style="display:none">Admin</button><button id="sndBtn">N &middot; Sound on</button></div>
+<div id="btns"><button id="menuBtn">Esc &middot; Menu</button><button data-ui="custom">C &middot; Customize</button><button data-ui="quests">Q &middot; Quests</button><button data-ui="map">M &middot; Map</button><button data-ui="inv">Tab &middot; Inventory</button><button data-ui="forge">I &middot; Crafting</button><button data-ui="acct" id="acctBtn">Account</button><button data-ui="admin" id="adminBtn" style="display:none">Admin</button><button id="sndBtn">N &middot; Sound on</button></div>
 <div id="toast"></div>
 <div id="weapons"><div data-w="cutlass">1 &middot; Cutlass</div><div data-w="pistol">2 &middot; Pistol</div><div id="hornSlot" style="display:none">3 &middot; Serpent Horn</div></div>
 <div id="hurt"></div><div id="fade"></div>
 <div id="panel" class="ovl"><div class="box"><div class="tabs"><button data-t="pirate">Your pirate</button><button data-t="ship">Your ship</button><button data-t="serpent">Your serpent</button></div><div id="panelBody"></div><div class="foot"><button class="close">Done</button></div></div></div>
 <div id="qlog" class="ovl"><div class="box"><h2>Quest log</h2><div id="qlist"></div><div class="foot"><button class="close">Close</button></div></div></div>
 <div id="inv" class="ovl"><div class="box" style="width:min(640px,calc(100vw - 32px))"><h2>Inventory</h2><div class="tabs"><button data-t="items">Items</button><button data-t="gear">Equipment</button></div><div id="invBody"></div><div class="foot"><button class="close">Close</button></div></div></div>
-<div id="forge" class="ovl"><div class="box"><h2>Swords and the forge</h2><div id="mats"></div><div id="swordList"></div><div class="foot"><button class="close">Close</button></div></div></div>
+<div id="forge" class="ovl"><div class="box"><h2>Crafting</h2><div id="mats"></div><div id="swordList"></div><div class="foot"><button class="close">Close</button></div></div></div>
 <div id="acct" class="ovl"><div class="box"><h2>Captain's accounts</h2><div id="acctList"></div>
 <div class="row"><input id="acctName" maxlength="20" placeholder="New captain's name"><button id="acctNew">Create account</button></div>
 <h2 style="margin-top:16px;font-size:18px">Save code</h2>
@@ -8633,7 +8633,21 @@ window.__pgBoot = () => {
 
   // ---------- Combat ----------
   // ---------- Crafting: materials, swords and the forge ----------
-  const MATS = { iron: { name: 'Iron scrap', color: '#8a8f96' }, wood: { name: 'Hardwood', color: '#8a5a33' }, pearl: { name: 'Pearls', color: '#f2ead8' }, gem: { name: 'Fire gems', color: '#ff5a1f' }, steel: { name: 'Raider steel', color: '#5a6a7a' } };
+  // ---------- Crafting materials ----------
+  // Eight, each from a different part of the sea: the old five (renamed where it helps) and three from the newer hunts.
+  const MATS = {
+    wood: { name: 'Timber', color: '#8a5a33', from: 'jungle logs on the bigger islands, flotsam at sea' },
+    iron: { name: 'Iron', color: '#8a8f96', from: 'bandits and raider camps, floating cargo, flotsam' },
+    steel: { name: 'Blackwater steel', color: '#5a6a7a', from: 'sinking Blackwater ships, forts and strongboxes' },
+    pearl: { name: 'Pearls', color: '#f2ead8', from: 'oysters in the shallows of the little islands' },
+    gem: { name: 'Fire gems', color: '#ff5a1f', from: 'the slopes of Smoke Peak' },
+    hide: { name: 'Sharkskin', color: '#6a7c84', from: 'big fish (40 kg and up) and the Megalodon' },
+    scale: { name: 'Sea-beast scales', color: '#2fa89a', from: 'sea serpents, the Kraken, the Megalodon and the Leviathan' },
+    amber: { name: 'Ambergris', color: '#d8c890', from: 'the Ghost Whale, and now and then the flotsam' },
+  };
+  // ---------- Upgrading what ye own: up to +3, each +10% damage (pistols also load 6% faster a step) ----------
+  const UPG_MAX = 3;
+  const upgTier = (kind, id) => (STATE.upg && STATE.upg[kind + ':' + id]) || 0;
   const SWORDS = {
     rusty:    { name: 'Old Cutlass', desc: "Yer trusty starter blade. It's seen better days.", dmg: 25, cool: 0.5, reach: 2.9, arc: 0.2, cost: {}, gold: 0, look: { style: 'rusty', blade: 0xb9bcc0, guard: 0xc9a646, len: 0.95, curve: 0.15, width: 0.1 } },
     steel:    { name: 'Steel Cutlass', desc: "A proper sailor's blade: sharp, sturdy and reliable.", dmg: 33, cool: 0.48, reach: 3.0, arc: 0.2, cost: { iron: 3 }, gold: 80, look: { style: 'steel', blade: 0xe4e8ec, guard: 0x8a8f96, len: 1.0, curve: 0.2, width: 0.11 } },
@@ -8767,7 +8781,7 @@ window.__pgBoot = () => {
       else if (u >= 1) { SWP.glint.material.opacity = 0; SWP.glintT = 3 + Math.random() * 4; } }
   }
   const curSword = () => { const s0 = curSword0(), m = gearDmg(); return m === 1 ? s0 : Object.assign({}, s0, { dmg: Math.round(s0.dmg * m) }); };
-  const curSword0 = () => { const s = SWORDS[STATE.sword] || SWORDS.rusty; let night = false; try { night = isNight(); } catch (e) {}   // (the clock isn't set up yet while the game is loading)
+  const curSword0 = () => { const sb = SWORDS[STATE.sword] || SWORDS.rusty, tu = upgTier('sword', STATE.sword), s = tu ? Object.assign({}, sb, { dmg: Math.round(sb.dmg * (1 + 0.1 * tu)), name: `${sb.name} +${tu}` }) : sb; let night = false; try { night = isNight(); } catch (e) {}   // (the clock isn't set up yet while the game is loading)
     return (STATE.sword === 'tidecaller' || STATE.sword === 'ghost') && night ? Object.assign({}, s, { dmg: Math.round(s.dmg * (STATE.sword === 'ghost' ? 1.4 : 1.3)) }) : s; };   // moonlit edge   // Tidecaller: moonlit edge
   function addMat(k, n) { STATE.mats[k] = (STATE.mats[k] || 0) + n; save(); SFX.pickup(); toast(`+${n} ${MATS[k].name}`); }
   // ---- Inventory: a hold of slots for items (Tab). Add new items to ITEMS; give `use` to make one usable (return true to spend one).
@@ -9437,7 +9451,7 @@ window.__pgBoot = () => {
         const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), lam(0x2f2926)); r.position.y = 0.1; g.add(r);
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xff6a2a, transparent: true, depthWrite: false, opacity: 0.8 })); sp.scale.set(3, 3, 1); sp.position.y = 0.9; g.add(sp);
       }
-      NODES.push({ kind, g, x: q.x, z: q.z, respawn: 0, label: { wood: 'Gather hardwood', pearl: 'Pry open the oyster', gem: 'Chip out the fire gem' }[kind] });
+      NODES.push({ kind, g, x: q.x, z: q.z, respawn: 0, label: { wood: 'Gather timber', pearl: 'Pry open the oyster', gem: 'Chip out the fire gem' }[kind] });
     }
   }
   addNodes(ISLANDS[2], 'wood', 22, 4.5, 60); addNodes(ISLANDS[9], 'wood', 9, 4.5, 30); addNodes(ISLANDS[7], 'wood', 5, 4, 20); addNodes(ISLANDS[0], 'wood', 8, 6, 80); addNodes(ISLANDS[5], 'wood', 6, 6, 80);
@@ -9467,8 +9481,8 @@ window.__pgBoot = () => {
   function pickChoice(i) { const o = talk && talk.choice && talk.choice[i]; if (!o) return; closeDialog(); if (o.fn) o.fn(); }
   function openForgeChat(n) {
     const g = STATE.quests.gem === 0 ? " And don't forget that fire gem from Smoke Peak!" : '';
-    openChoice(n, "Need a new blade, captain? Bring me the materials and the coin and I'll forge ye somethin' fine. Iron comes from bandits and floatin' cargo, hardwood from Jungle Isle, pearls from oysters on the little islands, fire gems from Smoke Peak, and raider steel from sunk Blackwater ships." + g,
-      [{ label: 'Show me what ye can forge', fn: () => openUI('forge') }, { label: "Just passin' by" }]);
+    openChoice(n, "Need somethin' made, captain? Bring me the materials and the coin and I'll forge it, or put a finer edge on what ye've got. Ye can do yer own work at a bench aboard yer ship too. The everyday recipes everyone knows; the finer ones, ye'll have to find: Blackwater strongboxes, fort treasuries, buried gold, and the bellies of the great beasts." + g,
+      [{ label: 'Open the crafting menu', fn: () => { CRAFT.tab = 'craft'; openUI('forge'); } }, { label: "Just passin' by" }]);
   }
   function openTrade(n) {
     const buy = (k, price) => ({ label: `Buy ${MATS[k].name.toLowerCase()} <span>· ${price} gold</span>`, fn: () => {
@@ -9513,14 +9527,14 @@ window.__pgBoot = () => {
     for (let i = 10; i >= 0; i--) { const t = i / 10; g.lineTo(15 + t * L, W / 2 * (1 - 0.6 * t) - C * t * t); }
     g.closePath(); g.fill(); g.restore();
   }
-  function renderForge() {
+  function renderArsenal() {
     const tom = npcs.find(n => n.def.name === 'Tom the smith');
     const atForge = !!tom && !inInterior && Math.hypot(tom.pos.x - P.pos.x, tom.pos.z - P.pos.z) < 8;
-    matsEl.innerHTML = Object.entries(MATS).map(([k, m]) => `<span class="mat"><i style="background:${m.color}"></i>${m.name}: <b>${STATE.mats[k] || 0}</b></span>`).join('') + `<span class="mat"><i class="coin"></i>Gold: <b>${STATE.gold}</b></span>`;
-    swordList.innerHTML = (atForge ? '' : '<p class="note" style="margin:0 0 10px">Visit Tom the smith on Gull Island to forge new blades. Ye can switch between the blades ye own from anywhere.</p>') + `<p class="note" style="margin:0 0 12px;opacity:.9"><b>Sword moves:</b> ${SWORD_MOVES}</p>`;
+    swordList.insertAdjacentHTML('beforeend', `<p class="note" style="margin:0 0 12px;opacity:.9">What ye own: equip it from anywhere. <b>Sword moves:</b> ${SWORD_MOVES}</p>`);
     Object.entries(SWORDS).forEach(([id, S]) => {
       const owned = STATE.swords.includes(id), eq = STATE.sword === id;
       if ((S.admin || S.crown) && !owned) return;   // (the Officer's sword is bought at Crown's Reach, not forged)
+      if (!owned && !S.legendary) return;   // (the rest are made in the Craft tab)
       const afford = Object.entries(S.cost).every(([k, v]) => (STATE.mats[k] || 0) >= v) && STATE.gold >= S.gold;
       const card = document.createElement('div'); card.className = 'sword' + (eq ? ' eq' : '');
       const cv = document.createElement('canvas'); cv.width = 200; cv.height = 68; drawSwordIcon(cv, S.look); card.appendChild(cv);
@@ -9528,7 +9542,7 @@ window.__pgBoot = () => {
       const speed = S.cool < 0.35 ? 'Very fast' : S.cool < 0.55 ? 'Normal' : 'Slow', arc = S.arc < 0 ? 'Very wide' : S.arc < 0.12 ? 'Wide' : S.arc > 0.4 ? 'Narrow' : 'Normal';
       const reqs = owned ? '<span>Owned</span>' : S.legendary ? `<span>${S.claim || 'Finish 15 quests, then draw it from the stone at Mermaid Cove.'}</span>` : [...Object.entries(S.cost).map(([k, v]) => `<span class="${(STATE.mats[k] || 0) >= v ? '' : 'no'}">${v} ${MATS[k].name.toLowerCase()}</span>`), `<span class="${STATE.gold >= S.gold ? '' : 'no'}">${S.gold} gold</span>`].join(' · ');
       const pv = SWORD_PASSIVE[id];
-      info.innerHTML = `<h3>${S.name}</h3><p>${S.desc}</p>${pv ? `<p style="opacity:1;margin:2px 0 4px"><b style="color:#7a3a1a">Passive · ${pv[0]}:</b> ${pv[1]}</p>` : ''}<div class="stats"><span>Damage <b>${S.dmg}</b></span><span>Speed <b>${speed}</b></span><span>Reach <b>${S.reach.toFixed(1)}</b></span><span>Arc <b>${arc}</b></span></div><div class="req">${reqs}</div>`;
+      info.innerHTML = `<h3>${S.name}${upgTier('sword', id) ? ` <span style="color:#b07a1a">+${upgTier('sword', id)}</span>` : ''}</h3><p>${S.desc}</p>${pv ? `<p style="opacity:1;margin:2px 0 4px"><b style="color:#7a3a1a">Passive · ${pv[0]}:</b> ${pv[1]}</p>` : ''}<div class="stats"><span>Damage <b>${S.dmg}</b></span><span>Speed <b>${speed}</b></span><span>Reach <b>${S.reach.toFixed(1)}</b></span><span>Arc <b>${arc}</b></span></div><div class="req">${reqs}</div>`;
       card.appendChild(info);
       const b = document.createElement('button');
       if (eq) { b.textContent = 'Equipped'; b.disabled = true; }
@@ -9548,6 +9562,106 @@ window.__pgBoot = () => {
     });
     renderPistols(swordList);
     renderArmor(swordList);
+  }
+  // ===================== Crafting =====================
+  // One menu (I) with three tabs: Craft (new swords and pistols from recipes), Upgrade (take what ye own to +1, +2, +3)
+  // and Arsenal (what ye own, to equip). Ye craft at Tom's forge on Gull Island, or anywhere aboard yer own ship.
+  // The everyday recipes are known from the start; the finer ones must be found: in Blackwater strongboxes, fort
+  // treasuries, buried treasure, wrecks, and the hoards of the great sea beasts.
+  const RECIPE_COST = {
+    'sword:steel': [{ iron: 3, wood: 1 }, 80], 'sword:axe': [{ iron: 4, wood: 2 }, 60], 'sword:rapier': [{ iron: 3, pearl: 2 }, 150], 'sword:scimitar': [{ iron: 4, pearl: 1, hide: 1 }, 120],
+    'sword:saber': [{ steel: 4, iron: 2, hide: 1 }, 250], 'sword:golden': [{ pearl: 6, steel: 2, amber: 1 }, 500], 'sword:flame': [{ gem: 2, steel: 4, scale: 2 }, 400],
+    'pistol:navy': [{ iron: 3, wood: 1 }, 90], 'pistol:twin': [{ iron: 4, wood: 2 }, 160], 'pistol:blunder': [{ iron: 4, steel: 1, wood: 2 }, 140],
+    'pistol:pepper': [{ steel: 3, iron: 3, hide: 1 }, 260], 'pistol:duelist': [{ steel: 4, pearl: 3, scale: 1 }, 420], 'pistol:thunder': [{ gem: 2, steel: 4, scale: 2 }, 650],
+  };
+  const RECIPE_FREE = ['sword:steel', 'sword:axe', 'sword:rapier', 'sword:scimitar', 'pistol:navy', 'pistol:twin'];
+  const RECIPE_HUNT = Object.keys(RECIPE_COST).filter(k => !RECIPE_FREE.includes(k));
+  if (!Array.isArray(STATE.recipes)) STATE.recipes = [];
+  if (!STATE.upg || typeof STATE.upg !== 'object') STATE.upg = {};
+  const craftItem = k => { const [kind, id] = k.split(':'); return (kind === 'sword' ? SWORDS : PISTOLS)[id]; };
+  const craftOwned = k => { const [kind, id] = k.split(':'); return (kind === 'sword' ? STATE.swords : STATE.pistols || []).includes(id); };
+  const recipeKnown = k => RECIPE_FREE.includes(k) || STATE.recipes.includes(k) || craftOwned(k);
+  // a recipe found somewhere: one ye don't know yet, if there's one left
+  function findRecipe(chance, where) {
+    if (Math.random() > chance) return false;
+    const left = RECIPE_HUNT.filter(k => !recipeKnown(k)); if (!left.length) return false;
+    const k = left[Math.floor(Math.random() * left.length)]; STATE.recipes.push(k); save();
+    setTimeout(() => { toast(`📜 ${where}: a recipe for the ${craftItem(k).name}! It's in yer crafting menu (I).`); try { SFX.quest(); } catch (e) {} }, 900);
+    return true;
+  }
+  // where ye can craft: at Tom's forge, or anywhere aboard yer own ship
+  function craftStation() {
+    const tom = npcs.find(n => n.def.name === 'Tom the smith');
+    if (tom && !inInterior && Math.hypot(tom.pos.x - P.pos.x, tom.pos.z - P.pos.z) < 9) return "Tom's forge";
+    if (ship && !ship.sinking && !GUEST.on && (onShip || sailing || (inInterior && !DUN.on))) return "yer ship's workbench";
+    return null;
+  }
+  const costHtml = (c, g) => Object.entries(c).map(([k, v]) => `<span class="${(STATE.mats[k] || 0) >= v ? '' : 'no'}" title="${MATS[k].name}: ${MATS[k].from}">${v} ${MATS[k].name.toLowerCase()}</span>`).concat(`<span class="${STATE.gold >= g ? '' : 'no'}">${g.toLocaleString()} gold</span>`).join(' · ');
+  function weapUpgCost(kind, id, t) {
+    const it = (kind === 'sword' ? SWORDS : PISTOLS)[id], G = it && it.gold > 0 && !it.legendary ? it.gold : 800;
+    if (t === 1) return [{ iron: 3, wood: 2 }, Math.round((G * 0.6 + 100) / 10) * 10];
+    if (t === 2) return [{ steel: 3, hide: 2, pearl: 1 }, Math.round((G * 1.2 + 300) / 10) * 10];
+    return [{ scale: 2, amber: 1, gem: 1 }, Math.round((G * 2.5 + 800) / 10) * 10];
+  }
+  const CRAFT = { tab: 'craft', job: null };
+  // the work takes a few seconds at the bench; the materials go when it's done
+  function craftDo(label, cost, gold, done) {
+    if (CRAFT.job) return;
+    const at = craftStation(); if (!at) { toast("Ye can only craft at Tom's forge on Gull Island, or aboard yer own ship."); return; }
+    if (!haveMats(cost) || STATE.gold < gold) { toast('Ye don\'t have what that takes.'); return; }
+    CRAFT.job = { label, t0: performance.now() }; renderForge(); try { SFX.anvil(); } catch (e) {}
+    setTimeout(() => {
+      CRAFT.job = null;
+      if (!craftStation() || !haveMats(cost) || STATE.gold < gold) { toast('The work is spoiled: ye left the bench.'); if (uiOpen === 'forge') renderForge(); return; }
+      for (const [k, v] of Object.entries(cost)) STATE.mats[k] -= v;
+      if (gold) addGold(-gold, label);
+      done(); save(); try { SFX.anvil(); } catch (e) {}
+      if (uiOpen === 'forge') renderForge();
+    }, 2600);
+  }
+  function craftCard(host, { title, sub, stats, cost, gold, btn, ok, onClick, icon, locked }) {
+    const card = document.createElement('div'); card.className = 'sword'; if (locked) card.style.opacity = '0.7';
+    const cv = document.createElement('canvas'); cv.width = 200; cv.height = 68; if (icon) icon(cv); card.appendChild(cv);
+    const info = document.createElement('div'); info.innerHTML = `<h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}${stats ? `<div class="stats">${stats}</div>` : ''}${cost ? `<div class="req">${costHtml(cost, gold)}</div>` : ''}`; card.appendChild(info);
+    const b = document.createElement('button'); b.textContent = btn; b.disabled = !ok; if (onClick) b.onclick = e => { e.stopPropagation(); onClick(); }; card.appendChild(b);
+    host.appendChild(card);
+  }
+  function renderCraft(host) {
+    for (const kind of ['sword', 'pistol']) {
+      const h = document.createElement('h3'); h.style.cssText = 'margin:10px 0 6px'; h.textContent = kind === 'sword' ? 'Swords' : 'Pistols'; host.appendChild(h);
+      for (const k of Object.keys(RECIPE_COST).filter(k => k.startsWith(kind))) {
+        const it = craftItem(k), id = k.split(':')[1], known = recipeKnown(k), own = craftOwned(k);
+        if (!known) { craftCard(host, { title: '??? <span style="font-size:12px;opacity:.7">(recipe not found)</span>', sub: 'Recipes turn up in Blackwater strongboxes and fort treasuries, buried treasure, ships in distress, sunk galleons, and the hoards of the great sea beasts.', btn: 'Locked', ok: false, locked: true }); continue; }
+        const stats = kind === 'sword' ? `<span>Damage <b>${it.dmg}</b></span><span>Speed <b>${it.cool < 0.35 ? 'Very fast' : it.cool < 0.55 ? 'Normal' : 'Slow'}</b></span><span>Reach <b>${it.reach}</b></span>` : `<span>Damage <b>${it.pellets ? it.dmg + ' × ' + it.pellets : it.dmg}</b></span><span>Shots <b>${it.rounds}</b></span><span>Reload <b>${it.reload.toFixed(1)}s</b></span>`;
+        craftCard(host, { title: it.name, sub: it.desc, stats, cost: own ? null : it.cost, gold: it.gold, btn: own ? 'Owned' : CRAFT.job ? '…' : 'Craft', ok: !own && !CRAFT.job && !!craftStation() && haveMats(it.cost) && STATE.gold >= it.gold,
+          icon: cv => (kind === 'sword' ? drawSwordIcon : drawPistolIcon)(cv, it.look),
+          onClick: () => craftDo(`Crafted a ${it.name}`, it.cost, it.gold, () => { if (kind === 'sword') { STATE.swords.push(id); STATE.sword = id; refreshBlade(); onSwordChanged(); } else { STATE.pistols.push(id); pistolEquip(id); } toast(`Ye've made a ${it.name}! It's in hand.`); }) });
+      }
+    }
+  }
+  function renderUpgrade(host) {
+    host.insertAdjacentHTML('beforeend', '<p class="note" style="margin:0 0 10px">Each step is +10% damage (and a pistol loads 6% faster). +1 takes common stuff, +2 Blackwater steel and sharkskin, +3 the spoils of the great sea beasts.</p>');
+    const own = [...STATE.swords.filter(id => SWORDS[id] && !SWORDS[id].admin && id !== 'twig' && id !== 'rusty').map(id => ['sword', id]), ...(STATE.pistols || []).filter(id => PISTOLS[id] && id !== 'flint').map(id => ['pistol', id])];
+    if (!own.length) host.insertAdjacentHTML('beforeend', '<p class="note">Craft or win a weapon first: the Old Cutlass and the Rusty Flintlock aren\'t worth the iron.</p>');
+    for (const [kind, id] of own) {
+      const it = (kind === 'sword' ? SWORDS : PISTOLS)[id], t = upgTier(kind, id), max = t >= UPG_MAX;
+      const [cost, gold] = max ? [null, 0] : weapUpgCost(kind, id, t + 1);
+      const base = it.dmg, now = Math.round(base * (1 + 0.1 * t)), next = Math.round(base * (1 + 0.1 * (t + 1)));
+      craftCard(host, { title: `${it.name} <span style="color:#b07a1a">${t ? '+' + t : ''}</span>`, stats: `<span>Damage <b>${now}${max ? '' : ' → ' + next}</b></span>${kind === 'pistol' ? `<span>Reload <b>${(it.reload * (1 - 0.06 * t)).toFixed(2)}s${max ? '' : ' → ' + (it.reload * (1 - 0.06 * (t + 1))).toFixed(2) + 's'}</b></span>` : ''}`,
+        cost, gold, btn: max ? 'Finest it gets' : CRAFT.job ? '…' : `Upgrade to +${t + 1}`, ok: !max && !CRAFT.job && !!craftStation() && haveMats(cost || {}) && STATE.gold >= gold,
+        icon: cv => (kind === 'sword' ? drawSwordIcon : drawPistolIcon)(cv, it.look),
+        onClick: () => craftDo(`Upgraded the ${it.name} to +${t + 1}`, cost, gold, () => { STATE.upg[kind + ':' + id] = t + 1; if (kind === 'sword' && STATE.sword === id) { refreshBlade(); setWeapon(PLAYER.weapon); } toast(`The ${it.name} is now +${t + 1}!`); }) });
+    }
+  }
+  function renderForge() {
+    const at = craftStation();
+    matsEl.innerHTML = Object.entries(MATS).map(([k, m]) => `<span class="mat" title="${m.name}: ${m.from}"><i style="background:${m.color}"></i>${m.name}: <b>${STATE.mats[k] || 0}</b></span>`).join('') + `<span class="mat"><i class="coin"></i>Gold: <b>${STATE.gold.toLocaleString()}</b></span>`;
+    swordList.innerHTML = '';
+    const bar = document.createElement('div'); bar.className = 'tabs'; bar.style.marginBottom = '8px';
+    for (const [k, n] of [['craft', 'Craft'], ['upgrade', 'Upgrade'], ['arsenal', 'Arsenal']]) { const b = document.createElement('button'); b.textContent = n; if (CRAFT.tab === k) b.className = 'on'; b.style.cssText = 'margin-right:6px'; b.onclick = e => { e.stopPropagation(); CRAFT.tab = k; renderForge(); }; bar.appendChild(b); }
+    swordList.appendChild(bar);
+    if (CRAFT.tab !== 'arsenal') swordList.insertAdjacentHTML('beforeend', at ? `<p class="note" style="margin:0 0 8px;color:#2e6a2e">⚒ Working at ${at}.${CRAFT.job ? ` <b>${CRAFT.job.label.replace(/^Crafted a |^Upgraded the /, '')}… the hammer's ringing.</b>` : ''}</p>` : '<p class="note" style="margin:0 0 8px">Ye can craft at Tom\'s forge on Gull Island, or anywhere aboard yer own ship. Hover a material to see where it comes from.</p>');
+    if (CRAFT.tab === 'craft') renderCraft(swordList); else if (CRAFT.tab === 'upgrade') renderUpgrade(swordList); else renderArsenal();
   }
   const tmpF = new THREE.Vector3();
   let flameT = 0;
@@ -9600,10 +9714,13 @@ window.__pgBoot = () => {
     thunder: { name: 'The Thunderer', desc: 'A brass hand-mortar with a dragon for a muzzle. Every shell bursts on impact, blasting everything within four metres.', dmg: 70, splash: 4, splashDmg: 45, rounds: 1, reload: 2.6, fire: 0.4, range: 70, cone: 0.93, gold: 650, cost: { gem: 2, steel: 4 },
                look: { wood: 0x3a1a10, metal: 0xc9962e, trim: 0xffd76a, len: 0.4, dragon: true } },
   };
+  // recipe costs set here, once both weapon tables exist
+  for (const [k, [cost, gold]] of Object.entries(RECIPE_COST)) { const [kind, id] = k.split(':'), it = (kind === 'sword' ? SWORDS : PISTOLS)[id]; if (it) { it.cost = cost; it.gold = gold; } }
   if (!Array.isArray(STATE.pistols)) STATE.pistols = ['flint'];
   if (!STATE.pistols.includes('flint')) STATE.pistols.unshift('flint');
   if (!PISTOLS[STATE.pistol]) STATE.pistol = 'flint';
-  const curPistol = () => PISTOLS[STATE.pistol] || PISTOLS.flint;
+  const curPistol = () => { const g = PISTOLS[STATE.pistol] || PISTOLS.flint, t = upgTier('pistol', STATE.pistol);
+    return t ? Object.assign({}, g, { dmg: Math.round(g.dmg * (1 + 0.1 * t)), reload: Math.round(g.reload * (1 - 0.06 * t) * 100) / 100, name: `${g.name} +${t}`, splashDmg: g.splashDmg && Math.round(g.splashDmg * (1 + 0.1 * t)) }) : g; };
   PLAYER.rounds = curPistol().rounds; PLAYER.idleT = 0; PLAYER.shots = 0;
   // the model: held in the right hand, barrel pointing down the forearm (-y), the grip hanging toward +z
   function buildPistol(lk) {
@@ -9722,13 +9839,14 @@ window.__pgBoot = () => {
     const n = document.createElement('p'); n.className = 'note'; n.style.margin = '0 0 10px'; n.innerHTML = 'Tom works the gun-locks too. Press <b>2</b> to draw yer pistol and <b>F</b> to fire: it aims at the foe nearest where ye\'re looking.'; host.appendChild(n);
     Object.entries(PISTOLS).forEach(([id, G]) => {
       const owned = STATE.pistols.includes(id), eq = STATE.pistol === id;
+      if (!owned && !G.legendary) return;   // (made in the Craft tab)
       const afford = Object.entries(G.cost).every(([k, v]) => (STATE.mats[k] || 0) >= v) && STATE.gold >= G.gold;
       const card = document.createElement('div'); card.className = 'sword' + (eq ? ' eq' : '');
       const cv = document.createElement('canvas'); cv.width = 200; cv.height = 68; drawPistolIcon(cv, G.look); card.appendChild(cv);
       const info = document.createElement('div');
       const reqs = owned ? '<span>Owned</span>' : G.legendary ? `<span>${G.claim}</span>` : [...Object.entries(G.cost).map(([k, v]) => `<span class="${(STATE.mats[k] || 0) >= v ? '' : 'no'}">${v} ${MATS[k].name.toLowerCase()}</span>`), `<span class="${STATE.gold >= G.gold ? '' : 'no'}">${G.gold} gold</span>`].join('');
       const dmg = G.pellets ? `${G.dmg} × ${G.pellets}` : G.pierce ? `${G.dmg}, pierces ${G.pierce}` : G.splash ? `${G.dmg} + ${G.splashDmg} blast` : G.dmg;
-      info.innerHTML = `<h3>${G.name}</h3><p>${G.desc}</p><div class="stats"><span>Damage <b>${dmg}</b></span><span>Shots <b>${G.rounds}</b></span><span>Reload <b>${G.reload.toFixed(1)}s</b></span><span>Range <b>${G.range}m</b></span></div><div class="reqs">${reqs}</div>`;
+      info.innerHTML = `<h3>${G.name}${upgTier('pistol', id) ? ` <span style="color:#b07a1a">+${upgTier('pistol', id)}</span>` : ''}</h3><p>${G.desc}</p><div class="stats"><span>Damage <b>${dmg}</b></span><span>Shots <b>${G.rounds}</b></span><span>Reload <b>${G.reload.toFixed(1)}s</b></span><span>Range <b>${G.range}m</b></span></div><div class="reqs">${reqs}</div>`;
       card.appendChild(info);
       const b = document.createElement('button');
       if (eq) { b.textContent = 'Equipped'; b.disabled = true; }
@@ -9908,15 +10026,15 @@ window.__pgBoot = () => {
       if (C.cd > 0) { toast("The pay chest is empty. The Admiralty's next pay-ship will fill it again before long."); return; }
       if (!campCleared(C)) { toast(crownFoe() ? "The redcoats still hold Crown's Reach! Cut down every last one before ye touch the King's gold." : "The Crown's pay chest, under guard. Ye'd have to fight the whole garrison for it, and the Crown would never forget."); return; }
       C.cd = 900; SFX.coin && SFX.coin(); crownOffend('sink');
-      addGold(2500 + Math.floor(crand() * 2000), "Robbed the Crown's treasury"); addMat('steel', 4); addMat('pearl', 3); addMat('gem', 2);
+      addGold(2500 + Math.floor(crand() * 2000), "Robbed the Crown's treasury"); addMat('steel', 4); addMat('pearl', 3); addMat('gem', 2); findRecipe(0.6, "In the King's pay chest");
       if (STATE.faction === 'brethren') factionGain(nearestIsle(C.x, C.z, 2500), 10);
       toast('Ye robbed the King himself! Every Royal Navy ship and redcoat will be after ye.'); return;
     }
     if (C.cd > 0) { toast(C.big ? "The strongbox is bare. The Blackwater pay-ship will fill it again before long." : "The chest's empty. The raiders will have stashed more by and by."); return; }
     if (!campCleared(C)) { toast(C.big ? "The garrison still holds the fort! Cut down every soldier before ye touch the commander's gold." : "Not with raiders still standin' guard! Deal with 'em first."); return; }
     C.cd = 600; SFX.coin && SFX.coin();
-    if (C.big) { addGold(1500 + Math.floor(crand() * 1500), "The Blackwater commander's strongbox"); addMat('steel', 3); addMat('pearl', 2); addMat('gem', 1); return; }
-    addGold(250 + Math.floor(crand() * 350), 'Raider plunder'); addMat('iron', 2); if (crand() < 0.35) addMat('pearl', 1 + (crand() < 0.3 ? 1 : 0));
+    if (C.big) { addGold(1500 + Math.floor(crand() * 1500), "The Blackwater commander's strongbox"); addMat('steel', 3); addMat('pearl', 2); addMat('gem', 1); findRecipe(0.6, "In the commander's strongbox"); return; }
+    addGold(250 + Math.floor(crand() * 350), 'Raider plunder'); addMat('iron', 2); if (crand() < 0.35) addMat('pearl', 1 + (crand() < 0.3 ? 1 : 0)); findRecipe(0.15, "Among the raiders' plunder");
   }
   function raiderCamp(S) {
     const I = ISLANDS[S.i], g = I.group, c = { x: S.x, z: S.z }, y = heightAt(c.x, c.z), F = S.F;
@@ -10987,7 +11105,7 @@ window.__pgBoot = () => {
   function admiralDefeated(r, how) {
     if (r.admDone) return; r.admDone = true;
     if (how === 'duel') {
-      addGold(40000, 'Ye bested the Blackwater Admiral and took his flagship!'); addMat('steel', 10); addMat('pearl', 6); addMat('gem', 3);
+      addGold(40000, 'Ye bested the Blackwater Admiral and took his flagship!'); addMat('steel', 10); addMat('pearl', 6); addMat('gem', 3); findRecipe(1, "In the Admiral's cabin");
       if (!STATE.swords.includes('admiral')) { STATE.swords.push('admiral'); toast('Ye take the Admiral\'s Cutlass from his hand! (I · Swords)'); }
       STATE.admiralBeat = (STATE.admiralBeat || 0) + 1; giveArmor('admiral'); save();
     } else { addGold(15000, 'Ye sent the Blackwater Admiral\'s flagship to the bottom!'); addMat('steel', 8); addMat('pearl', 3); }
@@ -11516,7 +11634,7 @@ window.__pgBoot = () => {
     const left = F.guards.filter(c => c.st === 'fight' || c.st === 'idle').length;
     if (left) { toast(`${left} of the garrison still stand. Cut them down first!`); return; }
     F.looted = true; F.lid.rotation.x = -1.2; STATE.forts = STATE.forts || {}; STATE.forts[F.isl] = Date.now(); STATE.fortsTaken = (STATE.fortsTaken || 0) + 1;
-    addGold(6000, `Ye stormed the ${F.isl} fort and broke open its treasury!`); addMat('steel', 6); addMat('pearl', 3); addMat('gem', 2); try { SFX.fanfare(); } catch (e) {}
+    addGold(6000, `Ye stormed the ${F.isl} fort and broke open its treasury!`); addMat('steel', 6); addMat('pearl', 3); addMat('gem', 2); findRecipe(0.8, "In the fort's treasury"); try { SFX.fanfare(); } catch (e) {}
     F.flag.material.color.setHex(0xf2ead8); toast(`The Blackwater colours come down over ${F.isl}. They'll be back to retake it in 30 minutes.`);
     if (STATE.fortsTaken >= 3) giveArmor('fortlord');
     if (typeof factionGain === 'function') factionGain(F.isl, 40);
@@ -11585,7 +11703,7 @@ window.__pgBoot = () => {
   function legendDefeated(r) {
     if (r.legDone) return; r.legDone = true; const L = r.legend;
     STATE.legendWeek = weekNo(); STATE.unlocked = STATE.unlocked || {}; STATE.unlocked['flag_' + L.key] = true; STATE.legendsSunk = (STATE.legendsSunk || 0) + 1;
-    addGold(12000, `Ye sank ${L.name}, this week's legend!`); addMat('pearl', 5); addMat('gem', 3); addMat('steel', 6);
+    addGold(12000, `Ye sank ${L.name}, this week's legend!`); addMat('pearl', 5); addMat('gem', 3); addMat('steel', 6); findRecipe(1, "In her captain's cabin");
     toast(`Ye take ${L.name}'s colours: the "${L.flagName}" flag is yers (C · Customize, Ship).`);
     if (!(STATE.armors || []).includes('kraken')) giveArmor('kraken');
     try { SFX.fanfare(); } catch (e) {} save();
@@ -11755,7 +11873,7 @@ window.__pgBoot = () => {
   function levEnd(killed) {
     if (!killed) return;
     STATE.levCool = Date.now(); STATE.levKills = (STATE.levKills || 0) + 1;
-    addGold(80000, 'Ye slew the Leviathan of the Abyss!'); addMat('gem', 10); addMat('pearl', 14); addMat('steel', 16);
+    addGold(80000, 'Ye slew the Leviathan of the Abyss!'); addMat('gem', 10); addMat('pearl', 14); addMat('steel', 16); addMat('scale', 8); findRecipe(1, 'Among the drowned kingdom\'s treasure');
     giveArmor('abyssal'); try { SFX.fanfare(); } catch (e) {} save();
   }
   function levHurt(n) {
@@ -12459,8 +12577,8 @@ window.__pgBoot = () => {
       if (!(KR.lock === tg && KR.ally <= 0)) { questEvent('raider', tg.galleon ? 'galleon' : 'brig'); if (!tg.tut) STATE.raiderKills = (STATE.raiderKills || 0) + 1; }   // sunk by ye (or yer kraken)
       if (KR.lock === tg && KR.ally > 0) { addGold(tg.galleon ? 600 : 250, `Yer kraken sank a Blackwater ${tg.galleon ? 'galleon' : 'raider'}!`); addMat('steel', tg.galleon ? 4 : 2); }
       else if (KR.lock === tg) { if (Math.hypot(tg.x - P.pos.x, tg.z - P.pos.z) < 700) toast('The kraken drags the raider ship down to the depths!'); }
-      else if (tg.galleon) { addGold(600, 'Sank a Blackwater galleon!'); addMat('steel', 4); }
-      else { addGold(250, 'Sank a Blackwater raider!'); addMat('steel', 2); }
+      else if (tg.galleon) { addGold(600, 'Sank a Blackwater galleon!'); addMat('steel', 4); findRecipe(0.1, 'From the wreck of the galleon'); }
+      else { addGold(250, 'Sank a Blackwater raider!'); addMat('steel', 2); findRecipe(0.03, 'From the wreck'); }
       if (!(KR.lock === tg && KR.ally <= 0) && !tg.tut) try { lootRoll(tg.galleon ? 'galleon' : 'brig'); } catch (e) {}
       try { shipBark('fight', ['Huzzah! She\'s going down!', 'That\'s one for Davy Jones!', 'Ha! Sink, ye dogs!'][Math.floor(Math.random() * 3)]); SHIPLIFE.barkT = 6; } catch (e) {}
     }
@@ -12704,9 +12822,10 @@ window.__pgBoot = () => {
     const F = c.F, kg = F.kg[0] + Math.pow(Math.random(), 1.6) * (F.kg[1] - F.kg[0]), kgs = kg < 10 ? kg.toFixed(1) : Math.round(kg);
     const log = STATE.fishLog = STATE.fishLog || {}, e = log[F.id] = log[F.id] || { n: 0, best: 0 }, first = !e.n, rec = kg > e.best;
     e.n++; e.best = Math.max(e.best, Math.round(kg * 10) / 10);
+    if (kg >= 40) STATE.mats.hide = (STATE.mats.hide || 0) + (F.legend ? 2 : 1);   // a big one: its skin is worth the curing
     const left = addItem(F.id, 1, true);
     if (F.legend) { toast(`⭐ LEGENDARY! Ye land the ${F.name}, all ${kgs} kg of it! The crew will tell this one for years.`); try { SFX.fanfare(); } catch (e2) {} }
-    else toast(`Ye land a ${kgs} kg ${F.name.toLowerCase()}!${first ? ' (A new one for yer fishing log.)' : rec ? ' (Yer biggest yet!)' : ''}${left ? ' But yer hold is full: it goes back.' : ''}`);
+    else toast(`Ye land a ${kgs} kg ${F.name.toLowerCase()}!${first ? ' (A new one for yer fishing log.)' : rec ? ' (Yer biggest yet!)' : ''}${kg >= 40 ? ' Ye cure its skin: +1 sharkskin.' : ''}${left ? ' But yer hold is full: it goes back.' : ''}`);
     save();
   }
   addEventListener('keydown', e => {   // while fishing, Space works the line (and doesn't jump ye over the rail)
@@ -12876,7 +12995,8 @@ window.__pgBoot = () => {
         else if (r < 0.8) { const id = ['hardtack', 'rum', 'fish'][ri(0, 2)]; addItem(id, ri(1, 2), true); got.push(ITEMS[id].name.toLowerCase()); }
         else if (r < 0.93) { addItem('compass', 1, true); got.push('an old compass'); }
         else { addItem('goblet', 1, true); got.push('a jeweled goblet'); } }
-      save(); toast(`Ye haul the flotsam aboard: ${got.join(', ')}.`); return;
+      if (R() < 0.05) { STATE.mats.amber = (STATE.mats.amber || 0) + 1; got.push('a lump of ambergris'); }
+      save(); toast(`Ye haul the flotsam aboard: ${got.join(', ')}.`); findRecipe(0.04, 'Wrapped in oilskin among the flotsam'); return;
     }
     if (k === 'bottle') {
       const maps = STATE.voyMaps = STATE.voyMaps || [];
@@ -12903,13 +13023,13 @@ window.__pgBoot = () => {
     const g = ri(300, 800); addGold(g, 'A grateful merchant\'s reward'); const got = [`${g} gold`];
     const id = ['rum', 'chicken', 'compass', 'spyglass'][ri(0, 3)]; addItem(id, 1, true); got.push(ITEMS[id].name.toLowerCase());
     if (R() < 0.35) { const goods = Object.keys(GOODS), gk = goods[ri(0, goods.length - 1)], room = holdCap() - cargoLoad(), n = Math.min(room, ri(3, 6)); if (n > 0) { STATE.cargo[gk] = (STATE.cargo[gk] || 0) + n; got.push(`${n} crates of ${GOODS[gk].name.toLowerCase()}`); } }
-    save(); toast(`The merchant's crew cheer as she rights herself. Her captain sends across ${got.join(', ')}.`);
+    save(); toast(`The merchant's crew cheer as she rights herself. Her captain sends across ${got.join(', ')}.`); findRecipe(0.3, 'The merchant captain sends a gift');
   }
   // treasure maps from bottles: land and dig; passengers: carried to their port
   const nearDig = () => { if (onShip || sailing || inInterior || RIDE.on || DUN.on) return null; return (STATE.voyMaps || []).find(m => Math.hypot(m.x - P.pos.x, m.z - P.pos.z) < 4) || null; };
   function digMap(m) {
     STATE.voyMaps = STATE.voyMaps.filter(x => x !== m);
-    addGold(m.g, `Treasure dug up on ${m.isl}`); const extra = Math.random() < 0.5 ? 'goblet' : 'idol'; addItem(extra, 1, true);
+    addGold(m.g, `Treasure dug up on ${m.isl}`); const extra = Math.random() < 0.5 ? 'goblet' : 'idol'; addItem(extra, 1, true); findRecipe(0.5, 'Under the gold');
     if (Math.random() < 0.4) STATE.mats.pearl = (STATE.mats.pearl || 0) + 1;
     for (let k = 0; k < 14; k++) puff(m.x + (Math.random() - 0.5) * 2, heightAt(m.x, m.z) + 0.3, m.z + (Math.random() - 0.5) * 2, { color: 0xcdb27a, size: 0.5, life: 0.8, grow: 0.8, vy: 3 });
     save(); try { SFX.fanfare(); } catch (e) {} toast(`Ye dig, and the spade strikes wood! A sea chest: ${m.g} gold and a ${ITEMS[extra].name.toLowerCase()}.`);
@@ -16149,7 +16269,7 @@ window.__pgBoot = () => {
     }
     if (KR.st === 'grip' || KR.st === 'attack') {
       if (KR.hp <= 0) {
-        if (krNearPlayer(T)) { SFX.roar(); toast('The Kraken shrieks and sinks back into the abyss!'); addGold(800, 'Drove off the Kraken!'); addMat('pearl', 3); STATE.krKills = (STATE.krKills || 0) + 1; save(); questEvent('kraken'); }
+        if (krNearPlayer(T)) { SFX.roar(); toast('The Kraken shrieks and sinks back into the abyss!'); addGold(800, 'Drove off the Kraken!'); addMat('pearl', 3); addMat('scale', 3); findRecipe(0.5, 'Tangled in its torn-off tentacle'); STATE.krKills = (STATE.krKills || 0) + 1; save(); questEvent('kraken'); }
         krRelease(true);
       }
     }
@@ -16666,7 +16786,7 @@ window.__pgBoot = () => {
     if (s.st === 'roam') s.st = 'hunt';
     if (s.hp <= 0) {
       s.st = 'dying'; s.deadT = 0; s.tag.style.display = 'none'; SFX.roar();
-      toast('The sea serpent shrieks and sinks beneath the waves!'); addGold(450, 'Slew a sea serpent!'); addMat('pearl', 2); STATE.serpKills = (STATE.serpKills || 0) + 1; save();
+      toast('The sea serpent shrieks and sinks beneath the waves!'); addGold(450, 'Slew a sea serpent!'); addMat('pearl', 2); addMat('scale', 1); findRecipe(0.15, 'In the serpent\'s gullet'); STATE.serpKills = (STATE.serpKills || 0) + 1; save();
     }
   }
   // cannonballs: anything of the serpent's above or near the water is a target
@@ -17059,7 +17179,7 @@ window.__pgBoot = () => {
   }
   function megReward() {
     STATE.megKills = (STATE.megKills || 0) + 1; save();
-    addGold(2500, 'The Megalodon'); addMat('pearl', 4); questEvent('meg', 'megalodon');
+    addGold(2500, 'The Megalodon'); addMat('pearl', 4); addMat('hide', 4); addMat('scale', 3); findRecipe(1, "In the Megalodon's belly"); questEvent('meg', 'megalodon');
     toast(`The Megalodon is dead! Yer crew hack a tooth the size of a cutlass from its jaw. (${STATE.megKills} slain)`);
   }
   function megEnd(won) {
@@ -17244,7 +17364,7 @@ window.__pgBoot = () => {
     const s = SERP[i]; if (!s || !serpAlive(s)) return;
     s.st = 'dying'; s.deadT = 0; s.tag.style.display = 'none';
     if (Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 700) { SFX.roar(); toast('The sea serpent shrieks and sinks beneath the waves!'); }
-    if (mine) { addGold(450, 'Slew a sea serpent!'); addMat('pearl', 2); STATE.serpKills = (STATE.serpKills || 0) + 1; save(); }
+    if (mine) { addGold(450, 'Slew a sea serpent!'); addMat('pearl', 2); addMat('scale', 1); findRecipe(0.15, 'In the serpent\'s gullet'); STATE.serpKills = (STATE.serpKills || 0) + 1; save(); }
   }
   // how many of the nest already hunt (or attend) yer ship: up to 3 hunt her, up to 2 come to bow to the Sword of the Sea
   const serpBusy = calm => SERP.filter(o => calm ? o.st === 'escort' || o.st === 'bow' : o.st === 'hunt' || o.st === 'circle' || o.st === 'strike').length;
@@ -17452,8 +17572,8 @@ window.__pgBoot = () => {
   }
   function whaleReward() {
     STATE.whaleKills = (STATE.whaleKills || 0) + 1; save();
-    addGold(3000, 'The Ghost Whale'); addMat('pearl', 3); addMat('gem', 2); addMat('steel', 3);
-    toast(`The Ghost Whale is laid to rest! From its jaws ye prise 3 pearls, 2 fire gems and 3 bars of raider steel it had swallowed. (${STATE.whaleKills} laid to rest)`);
+    addGold(3000, 'The Ghost Whale'); addMat('amber', 3); addMat('pearl', 2); addMat('scale', 1); findRecipe(1, 'Swallowed long ago, in the whale\'s belly');
+    toast(`The Ghost Whale is laid to rest! Ye cut 3 lumps of ambergris from it, and find 2 pearls and a scale it had swallowed. (${STATE.whaleKills} laid to rest)`);
     try { SFX.fanfare(); } catch (e) {}
   }
   const whalePt = along => { const c = Math.cos(GWH.pitch); return { x: GWH.x + Math.sin(GWH.h) * along * c, y: GWH.y - Math.sin(GWH.pitch) * along, z: GWH.z + Math.cos(GWH.h) * along * c }; };
@@ -19823,8 +19943,8 @@ window.__pgBoot = () => {
         if (d.by !== MP.me) { if (Math.hypot(r.x - P.pos.x, r.z - P.pos.z) < 700) toast(`${(MP.peers.get(d.by)?.name || 'Another captain')} sank a Blackwater ${d.gal ? 'galleon' : 'raider'}!`); return; }
         questEvent('raider', d.gal ? 'galleon' : 'brig'); STATE.raiderKills = (STATE.raiderKills || 0) + 1; try { lootRoll(d.gal ? 'galleon' : 'brig'); } catch (e) {}
         if (d.kr) { addGold(d.gal ? 600 : 250, `Yer kraken sank a Blackwater ${d.gal ? 'galleon' : 'raider'}!`); addMat('steel', d.gal ? 4 : 2); }
-        else if (d.gal) { addGold(600, 'Sank a Blackwater galleon!'); addMat('steel', 4); }
-        else { addGold(250, 'Sank a Blackwater raider!'); addMat('steel', 2); }
+        else if (d.gal) { addGold(600, 'Sank a Blackwater galleon!'); addMat('steel', 4); findRecipe(0.1, 'From the wreck of the galleon'); }
+        else { addGold(250, 'Sank a Blackwater raider!'); addMat('steel', 2); findRecipe(0.03, 'From the wreck'); }
       });
       window.__mpRaiderDmg = (r, n) => {
         if (!online() || r.local) return false;   // the Admiral's flagship is sailed by yer own game
