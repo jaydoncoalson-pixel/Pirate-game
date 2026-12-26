@@ -3,6 +3,7 @@
 // the snapshots (tentacles, coils and all) and applies hull damage to its own ship when it's the one attacked.
 'use strict';
 const W = require('./world');
+const { createWhale } = require('./public/whale-core');
 
 const angDiff = (a, b) => ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
@@ -21,7 +22,7 @@ const BWST = ['caged', 'rise', 'hunt', 'attack', 'return', 'dying', 'dead', 'sla
 const MST = ['patrol', 'stalk', 'charge', 'bite', 'dive', 'breachIn', 'breach', 'stun', 'dying', 'dead'];
 const MEG_HP = 7000, MEG_R = 2400;   // the Megalodon: one for everyone, the same strength whatever ship ye sail
 
-function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornOwns }) {
+function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornOwns, env = () => ({ t: 12, w: 'clear' }) }) {
   // ---------------------------------------------------------------- the Kraken
   const K = { st: 'roam', x: -1300 * W.WS, z: 2700 * W.WS, h: 0, hp: 480, max: 480, t: 0, cd: 20, rs: 0, wp: null, tg: null, ally: null, scanT: 0, ramT: 10, dmgAcc: 0 };
   const ship = (players, id) => { const q = players.get(id); return q && q.p && q.p.sh && q.p.sh.a === 1 ? q.p.sh : null; };
@@ -510,12 +511,31 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
   }
   function megSnap() { return [r1(M.x), r1(M.z), r1(M.y), r2(Math.atan2(Math.sin(M.h), Math.cos(M.h))), r2(M.pitch), r2(M.roll), r2(M.open), MST.indexOf(M.st), Math.max(0, Math.round(M.hp)), M.max, M.zone.x, M.zone.z, M.zone.r, M.tg ? M.tg.id : 0]; }
 
+  // ---------------------------------------------------------------- the Ghost Whale (public/whale-core.js)
+  let WPL = new Map();
+  const whaleTargets = () => { const out = []; for (const [id, q] of WPL) { const w = megWhere(q); if (w) out.push({ id, k: w.k, x: w.x, z: w.z }); } return out; };
+  const GW = createWhale({
+    deep: krDeep, targets: whaleTargets,
+    env: () => { const e = env(); return { night: e.t >= 20 || e.t < 5, fog: e.w === 'fog' }; },
+    spawnNear: () => { const caps = whaleTargets().filter(T => T.k === 'ship' && krDeep(T.x, T.z)); if (!caps.length) return null; const T = caps[Math.floor(Math.random() * caps.length)]; return deepNear(T.x, T.z, 1200, 2200); },
+    emit: (k, d) => broadcast('gwev', Object.assign({ k }, d)),
+  });
+  const gwRate = new Map();
+  function whaleHandle(from, d, players) {
+    const q = players.get(from), S = GW.S; if (!q || !q.p) return;
+    const px = q.p.sh ? q.p.sh.x : q.p.x, pz = q.p.sh ? q.p.sh.z : q.p.z, big = bigOk(q, d);
+    if (Math.min(Math.hypot(px - S.x, pz - S.z), Math.hypot(q.p.x - S.x, q.p.z - S.z)) > (big ? 1700 : 700)) return;
+    const now = Date.now(), rt = gwRate.get(from) || { t: now, n: 0 }; if (now - rt.t > 1000) { rt.t = now; rt.n = 0; }
+    let n = Math.max(0, Math.min(big ? 1000 : 160, +d.dmg || 0)); if (!big) n = Math.min(n, 900 - rt.n); if (n <= 0) return; rt.n += n; gwRate.set(from, rt);
+    GW.hurt(from, n);
+  }
+
   return {
-    tick(dt, players) { updateKraken(dt, players); updateSerpents(dt, players); updateBeast(dt, players); updateMeg(dt, players); },
+    tick(dt, players) { updateKraken(dt, players); updateSerpents(dt, players); updateBeast(dt, players); updateMeg(dt, players); WPL = players; GW.tick(dt); },
     beastRelease, beastRecall,
     snapshot() {
       BW.h = Math.atan2(Math.sin(BW.h), Math.cos(BW.h));
-      return { bwsnap: [r1(BW.x), r1(BW.z), r2(BW.h), BWST.indexOf(BW.st), Math.max(0, Math.round(BW.hp)), BW.max, BW.tg || 0, r1(Math.min(BW.pk, 99)), r1(BW.sp), BW.deep ? 1 : 0], ksnap: krakenSnap(), msnap: megSnap(), ssnap: SERP.map((s, i) => [i, r1(s.x), r1(s.z), r2(s.h), Math.max(0, Math.round(s.hp)), SST.indexOf(s.st), r2(s.sk), r1(s.speed), s.tg || 0]) };
+      return { bwsnap: [r1(BW.x), r1(BW.z), r2(BW.h), BWST.indexOf(BW.st), Math.max(0, Math.round(BW.hp)), BW.max, BW.tg || 0, r1(Math.min(BW.pk, 99)), r1(BW.sp), BW.deep ? 1 : 0], ksnap: krakenSnap(), msnap: megSnap(), gwsnap: GW.snap(), ssnap: SERP.map((s, i) => [i, r1(s.x), r1(s.z), r2(s.h), Math.max(0, Math.round(s.hp)), SST.indexOf(s.st), r2(s.sk), r1(s.speed), s.tg || 0]) };
     },
     handle(from, topic, d, players) {
       if (!d || typeof d !== 'object') d = {};
@@ -523,10 +543,12 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
       if (topic === 'sdmg') { serpentHandle(from, d, players); return true; }
       if (topic === 'bwdmg') { beastHandle(from, d, players); return true; }
       if (topic === 'mdmg') { megHandle(from, d, players); return true; }
+      if (topic === 'gwdmg') { whaleHandle(from, d, players); return true; }
+      if (topic === 'gwadmin') { if (adminOk(d) && GW.admin()) console.log('admin: the Ghost Whale rises'); return true; }
       return false;
     },
-    removePlayer(id) { if (M.tg && M.tg.id === id) M.tg = null; M.rate.delete(id); if (BW.tg === id) BW.tg = null; if (K.ally && K.ally.owner === id) K.ally = null; prevSh.delete(id); for (const s of SERP) if (s.tg === id) s.tg = null; },
-    _state: { K, SERP, BW, M },
+    removePlayer(id) { GW.drop(id); gwRate.delete(id); if (M.tg && M.tg.id === id) M.tg = null; M.rate.delete(id); if (BW.tg === id) BW.tg = null; if (K.ally && K.ally.owner === id) K.ally = null; prevSh.delete(id); for (const s of SERP) if (s.tg === id) s.tg = null; },
+    _state: { K, SERP, BW, M, GW },
   };
 }
 

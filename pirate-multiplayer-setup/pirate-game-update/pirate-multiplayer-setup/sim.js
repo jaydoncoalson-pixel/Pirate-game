@@ -12,7 +12,7 @@ const angDiff = (a, b) => ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (M
 const angLerp = (a, b, t) => a + angDiff(a, b) * t;
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 
-function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => false, warNews = () => {} }) {
+function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => false, warNews = () => {}, env }) {
   // ---------- state ----------
   const bandits = W.BANDIT_SPAWNS.map(s => ({
     name: s.name, home: s.home, post: s.post || s.home, x: s.x, z: s.z, facing: s.facing, british: !!s.british, bw: /Blackwater/.test(s.name || ''),
@@ -330,7 +330,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
   });
   war.start();
   // the Kraken and the sea serpents, shared by everyone
-  const monsters = createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornOwns });
+  const monsters = createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornOwns, env });
 
   // ---------- public API ----------
   return {

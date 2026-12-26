@@ -388,6 +388,7 @@
 <script src="war-core.js"></script>
 <script src="voyage-core.js"></script>
 <script src="disaster-core.js"></script>
+<script src="whale-core.js"></script>
 <script>
 window.__pgBoot = () => {
   if (!window.THREE) { document.getElementById('err').style.display = 'flex'; return; }
@@ -8166,6 +8167,8 @@ window.__pgBoot = () => {
     });
     btn(c, 'Where is it?', () => { const d = Math.hypot(KR.x - P.pos.x, KR.z - P.pos.z), b = Math.atan2(KR.x - P.pos.x, -(KR.z - P.pos.z)) * 180 / Math.PI; const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']; toast(`The kraken is ${KR.st === 'roam' ? 'roaming' : KR.st === 'hunt' ? 'hunting' : KR.st === 'dead' ? 'resting in the deep' : 'attacking'}, ${Math.round(d)} m to the ${dirs[Math.round(((b + 360) % 360) / 45) % 8]}.`); });
     btn(c, 'Defeat it', () => { if (KR.st === 'attack' || KR.st === 'grip') { if (window.__mpKraken && window.__mpKraken()) window.__mpKrAdmin({ cmd: 'defeat' }); else KR.hp = 0; } else toast('The kraken is not attacking anyone.'); });
+    c = sec('The Ghost Whale' + (onServer ? ' (everyone on the server)' : ''));
+    btn(c, 'Raise the Ghost Whale near my ship', () => { whaleAdmin(); closeUI(); });
     c = sec('Natural disasters' + (onServer ? ' (everyone on the server)' : ''));
     [['Hurricane', 'hurricane'], ['Smoke Peak erupts', 'eruption'], ['Maelstrom', 'maelstrom'], ['Waterspouts', 'spouts']].forEach(([n, k]) => btn(c, n, () => { disAdminFire(k); closeUI(); }));
     c = sec('Blackwater raid (everyone on the server)');
@@ -12413,7 +12416,7 @@ window.__pgBoot = () => {
         }
       }
       if (!hit && !b.enemy && serpentBallHit(x, y, z, b.dmg || 11)) { hit = true; SFX.crash({ x, z }); }
-      if (!hit && !b.enemy && (bwBallHit(x, y, z, b.dmg || 11) || stbBallHit(x, y, z, b.dmg || 11) || megBallHit(x, y, z, b.dmg || 11))) { hit = true; SFX.crash({ x, z }); }
+      if (!hit && !b.enemy && (bwBallHit(x, y, z, b.dmg || 11) || stbBallHit(x, y, z, b.dmg || 11) || megBallHit(x, y, z, b.dmg || 11) || whaleBallHit(x, y, z, b.dmg || 11))) { hit = true; SFX.crash({ x, z }); }
       if (!hit && !b.enemy && BALL_HOOKS.some(f => f(x, y, z, b))) { hit = true; SFX.crash({ x, z }); }
       if (!hit && y < waveHeight(x, z, t) - (b.flat ? 3 : 0)) {   // (the great gun's shot skims over the swells)
         hit = true; if (b.mortar) mortarBurst(x, z, b);
@@ -12587,7 +12590,7 @@ window.__pgBoot = () => {
   const voyOnline = () => !!(window.__mpOnline && window.__mpOnline());
   const voyAboard = () => !!ship && !ship.sinking && (onShip || sailing || (inInterior && !DUN.on)) && !GUEST.on;
   // trouble aboard slows her; a crew in good spirits drives her harder
-  function voyMul() { let m = 1; const I = VOY.inc; if (I && !I.fixed) m *= INC[I.k].slow; if (VOY.buff > 0) m *= 1.08; return m; }
+  function voyMul() { let m = 1; const I = VOY.inc; if (I && !I.fixed) m *= INC[I.k].slow; if (VOY.buff > 0) m *= 1.08; if (GWH.songT > 0) m *= 0.45; return m; }   // (and the Ghost Whale's song leaves the sails slack)
 
   // ---------- fishing ----------
   // what bites depends on where ye are and when: coastal fish near land, the big ones far out, strange things at night,
@@ -13447,7 +13450,7 @@ window.__pgBoot = () => {
         if (mv.slam || PLAYER.swingKind === 3) CMB.shake = Math.max(CMB.shake, 0.8);
         if (hits) { const fin = PLAYER.swingKind === 2 || !!mv.heavy; CMB.shake = Math.max(CMB.shake, (fin ? 0.45 : 0.22) + (critHit ? 0.2 : 0)); CMB.stop = fin || critHit ? 0.09 : 0.05; if (critHit) CMB.riposteT = 0; if (fin) SFX.hit(); }
         krSwordHit(curSword());
-        serpentSwordHit(curSword()); megSwordHit(curSword());
+        serpentSwordHit(curSword()); megSwordHit(curSword()); whaleSwordHit(curSword());
         if (STATE.sword === 'seasword') { if (SEAF.on) seaFormSlashes(); else seaSlash(); const wp = new THREE.Vector3(); player.root.getWorldPosition(wp); const rx = wp.x + fx * 2.2, rz = wp.z + fz * 2.2; for (let k = 0; k < 8; k++) { const a = P.facing + (k - 3.5) * 0.28; puff(rx, wp.y + 1.1, rz, { color: 0xbff8ff, size: 0.7, life: 0.5, grow: 2.2, vx: Math.sin(a) * 10, vz: Math.cos(a) * 10, vy: 1.5, op: 0.75 }); } }   // the swing throws a fan of spray
       }
     }
@@ -17380,6 +17383,135 @@ window.__pgBoot = () => {
     }
   }
 
+  // ---------- The Ghost Whale ----------
+  // A pale, half-there whale some 45 m long (whale-core.js runs it: online the server, one for everyone; offline yer own
+  // game). It rises in the fog and at night, hunts ships, sings a song that leaves sails slack, swallows ships in its
+  // jaws (shoot it hard enough and it spits ye out, or it bites down), slams its flukes on hulls, and fades to a ghost
+  // when it's hurt. Cannon shot reaches it near the surface; blades reach its head when it's up beside the hull.
+  const GWH = { m: null, tag: null, bar: null, net: null, x: 0, z: 0, y: -60, h: 0, pitch: 0, roll: 0, open: 0, fade: 1, st: 'gone', hp: 0, max: 1, tg: 0, held: 0, holdAt: null, songT: 0, wt: 0, prev: 'gone', acc: 0, told: {} };
+  function makeWhale() {
+    const G = new THREE.Group(), body = new THREE.Group(); G.add(body);
+    const ghost = new THREE.MeshLambertMaterial({ color: 0xd2e6ee, emissive: 0x26485a, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+    const scar = new THREE.MeshLambertMaterial({ color: 0x9ab4c0, emissive: 0x1a3442, transparent: true, opacity: 0.85 });
+    const dark = new THREE.MeshBasicMaterial({ color: 0x0a141c, transparent: true, opacity: 0.95 }), eyeM = new THREE.MeshBasicMaterial({ color: 0xaef0ff, transparent: true });
+    const blob = (rx, ry, rz, x, y, z, m = ghost, par = body) => { const g = new THREE.SphereGeometry(1, 28, 16); g.scale(rx, ry, rz); const mm = new THREE.Mesh(g, m); mm.position.set(x, y, z); par.add(mm); return mm; };
+    // one smooth body: a blunt, square-browed head swelling into the barrel of the body and tapering to the tail
+    const lathe = (prof, par, z0) => { const g = new THREE.LatheGeometry(prof.map(([z, r]) => new THREE.Vector2(r, z - z0)), 40); g.rotateX(Math.PI / 2); g.scale(1, 0.88, 1); const m = new THREE.Mesh(g, ghost); m.position.z = z0; par.add(m); return m; };
+    lathe([[-14.2, 3.5], [-8, 5.2], [-2, 6.6], [4, 7.4], [10, 7.6], [16, 7.4], [20, 6.9], [22.6, 5.6], [23.9, 3.4], [24.3, 0.4]], body, 0);
+    for (const [x, y, z, r] of [[5.6, 3, 12, 1.6], [-6.2, 2, 6, 1.2], [4.8, 4.6, -4, 1.4], [-3, 5.4, 3, 1], [6, -1, -6, 1.3], [-5.6, 3.2, 17, 1.5]]) blob(r, r * 0.35, r * 1.6, x, y, z, scar);   // old scars
+    const jaw = new THREE.Group(); jaw.position.set(0, -5.4, 5); body.add(jaw);   // the long, narrow lower jaw, hinged back by the throat
+    blob(2.6, 1.1, 9, 0, 0, 9, ghost, jaw);
+    const mouth = new THREE.Mesh(new THREE.PlaneGeometry(6, 18), dark); mouth.rotation.x = -Math.PI / 2; mouth.position.set(0, -5.2, 13); body.add(mouth);   // the dark of its mouth
+    blob(4, 3, 3, 0, -3.5, 6, dark);   // its throat
+    for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), eyeM); e.position.set(sd * 6.7, -1.2, 14); body.add(e); }
+    for (const sd of [-1, 1]) { const f = blob(1.2, 0.45, 5, sd * 7.8, -3.6, 4); f.rotation.set(0.2, sd * 0.6, sd * 0.5); }   // pectoral fins
+    const tail = new THREE.Group(); tail.position.set(0, 0, -14); body.add(tail);
+    lathe([[-14, 1.6], [-10, 2.4], [-5, 3.0], [0.4, 3.5]], tail, 0);
+    const tail2 = new THREE.Group(); tail2.position.set(0, 0, -14); tail.add(tail2);
+    lathe([[-5, 0.3], [-3.5, 1.2], [0.4, 1.7]], tail2, 0);
+    for (const sd of [-1, 1]) { const f = blob(7, 0.55, 2.6, sd * 5.2, 0, -4.2, ghost, tail2); f.rotation.y = sd * 0.45; }   // the flukes
+    // a pale mist trailing off it
+    const mist = []; for (let i = 0; i < 7; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xcfe6f0, transparent: true, opacity: 0.25, depthWrite: false })); sp.scale.set(26, 16, 1); sp.position.set((Math.random() - 0.5) * 10, 6 + Math.random() * 4, 10 - i * 7); body.add(sp); mist.push(sp); }
+    G.visible = false; scene.add(G);
+    const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = 'The Ghost Whale<div class="ehp"><div></div></div>'; tag.style.display = 'none'; tagLayer.appendChild(tag);
+    GWH.tag = tag; GWH.bar = tag.querySelector('.ehp div');
+    return { G, body, jaw, tail, tail2, mats: [ghost, scar], eyeM, mist };
+  }
+  const gwMe = () => (window.__mpMe && voyOnline() ? window.__mpMe() : 'me');
+  function whaleTarget() { const t = megTarget(); return t ? { id: gwMe(), k: t.ship ? 'ship' : 'swim', x: t.x, z: t.z } : null; }
+  // offline: yer own whale
+  const GW_LOCAL = window.WhaleCore.createWhale({
+    deep: (x, z) => krDeep(x, z),
+    targets: () => { const t = whaleTarget(); return t && !TUT.on ? [t] : []; },
+    env: () => ({ night: isNight(), fog: weatherKey === 'fog' }),
+    spawnNear: () => { const t = whaleTarget(); if (!t || t.k !== 'ship' || !krDeep(t.x, t.z)) return null; for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, r = 1200 + Math.random() * 1000, x = t.x + Math.sin(a) * r, z = t.z + Math.cos(a) * r; if (krDeep(x, z)) return { x, z }; } return null; },
+    emit: (k, d) => whaleEvent(Object.assign({ k }, d)),
+  });
+  function whaleEvent(d) {
+    const mine = d.to != null && d.to === gwMe(), dc = Math.hypot(GWH.x - P.pos.x, GWH.z - P.pos.z);
+    switch (d.k) {
+      case 'appear': if (Math.hypot(d.x - P.pos.x, d.z - P.pos.z) < 6000) toast(isNight() ? 'A long, low moan rolls across the dark water... something pale is rising out there.' : 'Out of the fog comes a long, low moan... something pale is rising.'); break;
+      case 'hunt': if (!mine) break; GWH.told = {}; try { tutCard('THE GHOST WHALE', 'IT SINGS IN THE DARK', 3.4); } catch (e) {} toast('The Ghost Whale has found ye! Keep yer guns on it whenever it\'s near the surface.'); break;
+      case 'song': if (!(mine || Math.hypot(d.x - P.pos.x, d.z - P.pos.z) < 700)) break;
+        GWH.songT = 6; if (onShip || sailing || krSwimming()) hurtPlayer(6); for (let k = 0; k < 3; k++) setTimeout(() => puff(d.x, 6, d.z, { color: 0xbfe8ff, size: 30, life: 2.2, grow: 6, op: 0.35 }), k * 300);
+        try { SFX.horn(); } catch (e) {} toast('The whale\'s song fills the air: yer sails hang slack and the crew clutch their ears!'); break;
+      case 'grab': if (!mine) break;
+        if (ship && (onShip || sailing) && !ship.sinking) { GWH.held = 10; GWH.holdAt = { x: ship.x, z: ship.z }; SEACTL.shake = Math.max(SEACTL.shake, 1.2); SFX.crash({ x: ship.x, z: ship.z }); toast('The Ghost Whale rises beneath ye and takes yer ship in its jaws! Pour everything into it to make it let go!'); }
+        else { hurtPlayer(40); toast('The Ghost Whale swallows ye whole... and spits ye out again. Get out of the water!'); } break;
+      case 'spit': if (!mine) break; GWH.held = 0; toast('It lets go! The whale spits yer ship out and fades from sight.'); break;
+      case 'crush': if (!mine) break; GWH.held = 0; if (ship && !ship.sinking) { damageShip(ship, Math.max(30, ship.maxHp * 0.2)); ship.krJolt = 2.8; CMB.shake = Math.max(CMB.shake, 1); if (onShip || sailing) hurtPlayer(15); } toast('The jaws close! Timbers splinter as the whale bites down and lets ye drop.'); break;
+      case 'slam': if (!mine) break;
+        if (ship && (onShip || sailing) && !ship.sinking) { damageShip(ship, Math.max(20, ship.maxHp * 0.12)); ship.krJolt = 2.2; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.25; if (onShip && Math.random() < 0.5) hurtPlayer(12); }
+        else hurtPlayer(30);
+        SFX.crash({ x: P.pos.x, z: P.pos.z }); for (let k = 0; k < 16; k++) wSplash(GWH.x + (Math.random() - 0.5) * 30, 1, GWH.z + (Math.random() - 0.5) * 30, true); toast('Its flukes come crashing down across yer deck!'); break;
+      case 'fade': if (dc < 2000) toast('The whale fades to a ghost: yer shot passes right through it. Watch for where it comes back!'); break;
+      case 'kill': if (dc < 2500) toast('The Ghost Whale gives a last, long moan... and rolls over.'); break;
+      case 'leave': if (dc < 3000) toast(isNight() ? 'Dawn comes, and the Ghost Whale sinks away into the deep.' : 'The fog lifts, and the Ghost Whale sinks away into the deep.'); GWH.held = 0; break;
+      case 'dead': if (Array.isArray(d.who) && d.who.includes(gwMe())) whaleReward(); break;
+    }
+  }
+  function whaleReward() {
+    STATE.whaleKills = (STATE.whaleKills || 0) + 1; save();
+    addGold(3000, 'The Ghost Whale'); addMat('pearl', 3); addMat('gem', 2); addMat('steel', 3);
+    toast(`The Ghost Whale is laid to rest! From its jaws ye prise 3 pearls, 2 fire gems and 3 bars of raider steel it had swallowed. (${STATE.whaleKills} laid to rest)`);
+    try { SFX.fanfare(); } catch (e) {}
+  }
+  const whalePt = along => { const c = Math.cos(GWH.pitch); return { x: GWH.x + Math.sin(GWH.h) * along * c, y: GWH.y - Math.sin(GWH.pitch) * along, z: GWH.z + Math.cos(GWH.h) * along * c }; };
+  const whaleOut = () => GWH.st !== 'gone' && GWH.st !== 'dead' && GWH.st !== 'dying' && GWH.st !== 'leave';
+  function whaleHurt(n, pos) {
+    if (!whaleOut()) return;
+    if (voyOnline() && GWH.net) { window.__mpKrSend && window.__mpKrSend('gwdmg', { dmg: Math.round(n), big: window.__bigShot ? 1 : 0 }); }
+    else GW_LOCAL.hurt('me', n);
+    dmgNum(pos, GWH.fade > 0.5 ? 'passes through' : `${Math.round(n)}`, 'heavy'); puff(pos.x, pos.y, pos.z, { color: 0xcfe8ff, size: 3, life: 1.2, grow: 1.8, vy: 1, op: 0.75 });
+  }
+  function whaleBallHit(x, y, z, dmg) {
+    if (!whaleOut() || GWH.y < -14) return false;
+    const a = whalePt(24), b = whalePt(-32), abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, L2 = abx * abx + aby * aby + abz * abz;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (y - a.y) * aby + (z - a.z) * abz) / L2)), d = Math.hypot(x - (a.x + abx * t), y - (a.y + aby * t), z - (a.z + abz * t));
+    if (d > 10) return false;
+    whaleHurt(dmg, { x, y: Math.max(y, 1), z }); return true;
+  }
+  function whaleSwordHit(sw) {
+    if (!whaleOut() || !['hold', 'rise', 'slam', 'sing'].includes(GWH.st)) return;
+    const hp = whalePt(16); if (Math.hypot(P.pos.x - hp.x, P.pos.z - hp.z) < sw.reach + 12 && Math.abs(P.pos.y - hp.y) < 14) whaleHurt(sw.dmg * 1.2, hp);
+  }
+  function updateWhale(dt, t) {
+    let S;
+    if (voyOnline()) { S = GWH.net && performance.now() - GWH.net.at < 4000 ? GWH.net : null; }
+    else { if (!TUT.on && !inInterior && !DUN.on) GW_LOCAL.tick(dt); const L = GW_LOCAL.S; S = { x: L.x, z: L.z, y: L.y, h: L.h, st: L.st, hp: L.hp, max: L.max, tg: L.tg ? L.tg.id : 0, open: L.open, fade: L.fade, pitch: L.pitch, roll: L.roll }; }
+    if (GWH.songT > 0) GWH.songT -= dt;
+    if (GWH.held > 0.5 && S && S.st !== 'hold' && S.st !== 'rise') GWH.held = 0.5;   // (it's let go, whatever the reason)
+    // held in its jaws: going nowhere, and the hull groaning
+    if (GWH.held > 0) { GWH.held -= dt;
+      if (ship && !ship.sinking && GWH.holdAt) { ship.x = GWH.holdAt.x; ship.z = GWH.holdAt.z; ship.speed = 0; ship.krRz = Math.sin(t * 2) * 0.08;
+        GWH.acc += ship.maxHp * 0.03 * dt; if (GWH.acc >= 1 && !window.__god) { const k = Math.floor(GWH.acc); GWH.acc -= k; ship.hp = Math.max(0, ship.hp - k); ship.lastHit = 0; if (ship.hp <= 0) { GWH.held = 0; sinkPlayerShip(); } } }
+      else GWH.held = 0; }
+    if (!S || S.st === 'gone' || S.st === 'dead') { if (GWH.m) { GWH.m.G.visible = false; GWH.tag.style.display = 'none'; } GWH.st = S ? S.st : 'gone'; return; }
+    if (!GWH.m) GWH.m = makeWhale();
+    const camD = Math.hypot(S.x - camera.position.x, S.z - camera.position.z);
+    if (GWH.st === 'gone' || Math.hypot(S.x - GWH.x, S.z - GWH.z) > 300) { GWH.x = S.x; GWH.z = S.z; GWH.y = S.y; GWH.h = S.h; }
+    const k = Math.min(1, dt * 8);
+    GWH.x += (S.x - GWH.x) * k; GWH.z += (S.z - GWH.z) * k; GWH.y += (S.y - GWH.y) * k; GWH.h += angDiff(GWH.h, S.h) * k; GWH.pitch += (S.pitch - GWH.pitch) * k; GWH.roll += (S.roll - GWH.roll) * k;
+    GWH.open += (S.open - GWH.open) * k; GWH.fade += (S.fade - GWH.fade) * k; GWH.st = S.st; GWH.hp = S.hp; GWH.max = S.max;
+    if (S.st !== GWH.prev) { if (camD < 2500 && (S.st === 'rise' || S.st === 'slam')) { for (let q = 0; q < 20; q++) wSplash(GWH.x + (Math.random() - 0.5) * 30, 1, GWH.z + (Math.random() - 0.5) * 30, true); SFX.splash({ x: GWH.x, z: GWH.z }, true); } GWH.prev = S.st; }
+    // draw it
+    const C = GWH.m, G = C.G;
+    G.visible = !inInterior && !DUN.on && camD < 7000;
+    G.position.set(GWH.x, GWH.y + waveHeight(GWH.x, GWH.z, t) * 0.3, GWH.z); G.rotation.set(0, 0, 0); G.rotateY(GWH.h); G.rotateX(GWH.pitch); G.rotateZ(GWH.roll);
+    GWH.wt += dt * (S.st === 'hunt' ? 2.4 : 1.2);
+    C.tail.rotation.x = Math.sin(GWH.wt) * 0.12; C.tail2.rotation.x = Math.sin(GWH.wt - 0.9) * 0.3; C.jaw.rotation.x = GWH.open * 0.6;
+    const op = 0.85 * (1 - 0.8 * GWH.fade) * (S.st === 'dying' ? 1 : 1);
+    for (const m of C.mats) m.opacity = op; C.eyeM.opacity = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * 2.4)) * (1 - GWH.fade * 0.7);
+    for (const sp of C.mist) sp.material.opacity = 0.18 + 0.25 * GWH.fade;
+    if (camD < 2500 && GWH.y > -6 && Math.random() < dt * 0.4) { const p = whalePt(18); for (let q = 0; q < 6; q++) puff(p.x, 4 + q * 3, p.z, { color: 0xe8f4ff, size: 4 + q, life: 2, grow: 1.5, vy: 6, op: 0.5 }); }   // it blows
+    if (camD < 2400 && GWH.y > -16 && S.st !== 'dying' && !inInterior) { tmp2.set(GWH.x, GWH.y + 26, GWH.z).project(camera);
+      if (tmp2.z < 1) { GWH.tag.style.display = 'block'; GWH.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; GWH.bar.style.width = Math.max(0, GWH.hp / GWH.max * 100) + '%'; } else GWH.tag.style.display = 'none'; }
+    else GWH.tag.style.display = 'none';
+  }
+  function whaleAdmin() {
+    if (voyOnline()) { let key = ''; try { key = localStorage.getItem('pg_admin_key') || ''; } catch (e) {} window.__mpKrSend && window.__mpKrSend('gwadmin', { key }); toast('The Ghost Whale rises near yer ship, for everyone on the server.'); return; }
+    if (!GW_LOCAL.admin()) toast('Take yer ship out into open sea first.');
+  }
   // ---------- The Elder Serpent ----------
   // Sound the Serpent Horn (3) and he rises from the deep: ten times the size of the shoal serpents and much faster (400 m/s).
   // Guard: he keeps by yer ship and falls on anything that attacks ye (raiders, rival captains, serpents, even the Kraken).
@@ -19756,6 +19888,8 @@ window.__pgBoot = () => {
       // Tell the server when our kraken grabs or lets go of a raider, so it stops sailing her.
       // ---- The shared Kraken and sea serpents: the server runs them; this browser draws them and fights its own corner ----
       MP.k = null;
+      MP.room.on('gwsnap', m => { if (m.peer !== 'server' || !Array.isArray(m.data)) return; const e = m.data; GWH.net = { x: e[0], z: e[1], y: e[2], h: e[3], st: window.WhaleCore.ST[e[4]] || 'gone', hp: e[5], max: e[6], tg: e[7], open: e[8], fade: e[9], pitch: e[10], roll: e[11], at: performance.now() }; });   // the shared Ghost Whale
+      MP.room.on('gwev', m => { if (m.peer !== 'server' || !m.data) return; try { whaleEvent(m.data); } catch (e) { console.error(e); } });
       MP.room.on('msnap', m => { if (m.peer !== 'server' || !Array.isArray(m.data)) return; window.__megNet.snap(m.data); });   // the shared Megalodon
       for (const [tp, fn] of [['mbite', 'bite'], ['mslam', 'slam'], ['mhunt', 'hunt'], ['mkill', 'kill'], ['mdead', 'dead']]) MP.room.on(tp, m => { if (m.peer !== 'server' || !m.data) return; try { window.__megNet[fn](m.data); } catch (e) {} });
       MP.room.on('ksnap', m => { if (m.peer !== 'server' || !m.data || typeof m.data.x !== 'number') return; MP.k = Object.assign({}, m.data, { at: performance.now() }); });
@@ -21141,6 +21275,7 @@ window.__pgBoot = () => {
     updateSeaBeast(dt, t);
     try { updateStoryBeast(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     try { updateMeg(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
+    try { updateWhale(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     try { updateBossBar(); updateBwFx(dt); updateShipLife(dt, t); updateEat(dt); updateMonke(dt, t); updateRaftGun(dt); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     updateEnvironment(dt);
     try { updateTut(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }   // the opening: its cutscenes take the camera

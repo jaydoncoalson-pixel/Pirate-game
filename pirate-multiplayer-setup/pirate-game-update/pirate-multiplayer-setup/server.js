@@ -100,6 +100,7 @@ const sim = createSim({
   adminOk: d => !ADMIN_KEY || (d && d.key === ADMIN_KEY),
   hornOwns: q => hornOwns(q),
   warNews: (kind, d) => { if (kind !== 'sail') console.log('War: ' + d.s); },
+  env: () => env.snapshot(),   // (the Ghost Whale comes out in the fog and the dark)
 });
 const abyss = createAbyss({
   sendTo: (id, topic, data) => { const q = players.get(id); if (q) send(q.ws, serverEmit(topic, data)); },
@@ -228,7 +229,7 @@ wss.on('connection', ws => {
       players.set(id, { ws, name, acct, p: {} });
       send(ws, { t: 'welcome', id, peers, build: BUILD });
       const snap = sim.snapshot();   // so the newcomer sees the world right away
-      for (const k of ['bsnap', 'rsnap', 'ksnap', 'msnap', 'ssnap', 'bwsnap', 'raid']) send(ws, serverEmit(k === 'raid' ? 'raidsnap' : k, snap[k]));
+      for (const k of ['bsnap', 'rsnap', 'ksnap', 'msnap', 'gwsnap', 'ssnap', 'bwsnap', 'raid']) send(ws, serverEmit(k === 'raid' ? 'raidsnap' : k, snap[k]));
       send(ws, serverEmit('env', env.snapshot()));
       send(ws, hornMsg(players.get(id)));
       send(ws, cursedMsg(players.get(id)));
@@ -295,6 +296,7 @@ wss.on('connection', ws => {
       if (m.topic === 'ebite' && !ebiteOk(me, m.data)) return;
       if (m.topic === 'sbite' && !sbiteOk(me, m.data)) return;
       if (m.topic === 'kadmin' && !adminAllowed(me, m.data)) { send(ws, serverEmit('admin_denied', { what: 'kraken' })); return; }
+      if (m.topic === 'gwadmin' && !adminAllowed(me, m.data)) { send(ws, serverEmit('admin_denied', { what: 'whale' })); return; }
       if (abyss.handle(id, m.topic, m.data, players)) return;
       if (sim.handle(id, m.topic, m.data, players)) return;           // world events: the server decides
       if (RELAY_TOPICS.has(m.topic)) broadcastRaw({ t: 'emit', topic: m.topic, data: m.data, from: id }, id);
@@ -326,7 +328,7 @@ setInterval(() => {
   if (snapAcc >= SNAP_MS && players.size) {
     snapAcc = 0;
     const snap = sim.snapshot();
-    for (const k of ['bsnap', 'rsnap', 'ksnap', 'msnap', 'ssnap', 'bwsnap', 'raid']) broadcastRaw(serverEmit(k === 'raid' ? 'raidsnap' : k, snap[k]));
+    for (const k of ['bsnap', 'rsnap', 'ksnap', 'msnap', 'gwsnap', 'ssnap', 'bwsnap', 'raid']) broadcastRaw(serverEmit(k === 'raid' ? 'raidsnap' : k, snap[k]));
     const lv = abyss.snapshot(); if (lv.on || (lvAcc = (lvAcc || 0) + 1) % 20 === 0) broadcastRaw(serverEmit('lvsnap', lv));   // the Leviathan: every snapshot while it's up, every 2 s otherwise
   }
 }, TICK_MS);
