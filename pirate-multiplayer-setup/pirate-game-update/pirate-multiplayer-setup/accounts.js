@@ -24,6 +24,9 @@ function fileStore(dir) {
     async loadAll() { try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return d && typeof d.accounts === 'object' ? d.accounts : {}; } catch (e) { return {}; } },
     async write(all) { const tmp = file + '.tmp'; await fs.promises.writeFile(tmp, JSON.stringify({ accounts: all })); await fs.promises.rename(tmp, file); },   // never half-written
     writeSync(all) { fs.writeFileSync(file + '.tmp', JSON.stringify({ accounts: all })); fs.renameSync(file + '.tmp', file); },
+    // one named record beside the accounts (the war's state)
+    async getBlob(name) { try { return JSON.parse(fs.readFileSync(path.join(dir, name + '.json'), 'utf8')); } catch (e) { return null; } },
+    async setBlob(name, v) { const f = path.join(dir, name + '.json'); await fs.promises.writeFile(f + '.tmp', JSON.stringify(v)); await fs.promises.rename(f + '.tmp', f); },
   };
 }
 // Upstash Redis over its REST API (plain fetch, no extra packages): one key per captain plus an index of names
@@ -42,6 +45,8 @@ function redisStore(url, token) {
       }
       return out;
     },
+    async getBlob(name) { const v = await call(['GET', 'pg:blob:' + name]); return v ? JSON.parse(v) : null; },
+    async setBlob(name, v) { await call(['SET', 'pg:blob:' + name, JSON.stringify(v)]); },
     async writeSome(all, keys) { for (const k of keys) { if (!all[k]) continue; await call(['SET', 'pg:acct:' + k, JSON.stringify(all[k])]); await call(['SADD', 'pg:index', k]); } },
   };
 }
@@ -118,6 +123,8 @@ function createAccounts({ dir, reserved = {} }) {
       return { ok: true };
     },
     flushSync,
+    // a record of the server's own (not a captain's): kept in the same store
+    getBlob: name => store.getBlob(name), setBlob: (name, v) => store.setBlob(name, v),
     count: () => Object.keys(db.accounts).length,
   };
 }

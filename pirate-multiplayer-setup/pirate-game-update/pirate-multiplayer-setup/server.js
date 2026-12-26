@@ -97,6 +97,7 @@ const sim = createSim({
   broadcast: (topic, data) => broadcastRaw(serverEmit(topic, data)),
   adminOk: d => !ADMIN_KEY || (d && d.key === ADMIN_KEY),
   hornOwns: q => hornOwns(q),
+  warNews: (kind, d) => { if (kind !== 'sail') console.log('War: ' + d.s); },
 });
 const abyss = createAbyss({
   sendTo: (id, topic, data) => { const q = players.get(id); if (q) send(q.ws, serverEmit(topic, data)); },
@@ -169,24 +170,29 @@ function onPsunk(id, me, d) {
 }
 setInterval(() => { const now = Date.now(); for (const [k, t] of psunkSeen) if (now - t > 120000) psunkSeen.delete(k); }, 60000);
 
-// ---------- the faction war: the Navy and the Brethren contest the islands ----------
-// Each captain's game reports influence won for their side at an island (sinkings nearby, cargo sold there, its fort
-// stormed). The server keeps the tally (decaying slowly, so islands can change hands), caps how fast any one captain can
-// add to it, and tells everyone who holds what.
-const FW_ISLES = new Set(['Gull Island', 'Palm Key', 'Jungle Isle', 'Smoke Peak', 'Skull Isle', 'Port Coral', 'Turtle Cay', 'Mermaid Cove', 'Driftwood Isle', 'Thornback Isle', 'Greenhollow', 'Storm Reach', 'Tidewater Isle', "Corsair's Rest", 'Hollow Cay', 'Saltbone Key', "Crown's Reach"]);
-const FW = new Map();   // island -> [navy, brethren]
-const fwOwner = (e, isl) => { if (isl === "Crown's Reach") return 'navy'; const [n, b] = e; if (Math.max(n, b) < 20) return null; return n > b * 1.1 ? 'navy' : b > n * 1.1 ? 'brethren' : null; };
-const fwSnap = () => { const o = {}; if (!FW.has("Crown's Reach")) FW.set("Crown's Reach", [100, 0]); for (const [k, e] of FW) o[k] = [Math.round(e[0]), Math.round(e[1]), fwOwner(e, k)]; return o; };
-let fwDirty = false;
+// ---------- the war for the islands: the Royal Navy against Blackwater ----------
+// The two fleets' squadrons take and hold islands on their own (sim.js and public/war-core.js). Captains sworn to a side
+// help too: each captain's game reports influence won for their side at an island (enemy ships sunk nearby, cargo sold
+// there, its fort stormed), which wears the other side's hold down or firms up their own. The server caps how fast any one
+// captain can push, tells everyone how the war stands, and keeps it in the account store so it survives restarts.
+const WAR_PUSH = 0.1;   // hold moved per point of a captain's influence (a stormed fort: 4; a ship sunk: about 0.5)
 function onFgain(me, d) {
-  if (!d || !FW_ISLES.has(d.isl) || (d.f !== 'navy' && d.f !== 'brethren')) return;
-  if (d.isl === "Crown's Reach" && d.f !== 'navy') return;   // the Royal Navy's own harbour: the Brethren can't take it
+  if (!d || !W.WAR_ISLES.includes(d.isl)) return;
+  const side = d.f === 'navy' ? 'navy' : d.f === 'brethren' || d.f === 'blackwater' ? 'brethren' : null; if (!side) return;
   const now = Date.now(); me.fw = me.fw && now - me.fw.t < 60000 ? me.fw : { t: now, pts: 0 };
-  const pts = Math.max(0, Math.min(50, Math.round(+d.pts || 0), 200 - me.fw.pts)); if (!pts) return; me.fw.pts += pts;
-  const e = FW.get(d.isl) || [0, 0]; e[d.f === 'navy' ? 0 : 1] += pts; FW.set(d.isl, e); fwDirty = true;
+  const pts = Math.max(0, Math.min(50, Math.round(+d.pts || 0), 150 - me.fw.pts)); if (!pts) return; me.fw.pts += pts;
+  sim.warPressure(d.isl, side, pts * WAR_PUSH, me.name);
 }
-setInterval(() => { for (const e of FW.values()) { e[0] *= 0.99; e[1] *= 0.99; } fwDirty = true; }, 60000);   // influence fades about 1% a minute
-setInterval(() => { if (fwDirty) { fwDirty = false; broadcastRaw(serverEmit('fctl', { isles: fwSnap() })); } }, 2000);
+const warMsg = () => serverEmit('war', sim.warView());
+setInterval(() => { if (players.size) broadcastRaw(warMsg()); }, 4000);
+const WAR_KEY = 'war';
+let warReady = false;
+(async () => {   // pick the war up where it was left (once the store answers; till then it carries on from a fresh start)
+  try { await accounts.loaded; const d = await accounts.getBlob(WAR_KEY); if (d && sim.warLoad(d)) console.log(`War: picked up where it was left (${Math.round((d.t || 0) / 3600)} h in)`); else console.log('War: a fresh war begins'); }
+  catch (e) { console.error('War: could not load:', e.message); }
+  warReady = true;
+})();
+setInterval(() => { if (warReady) accounts.setBlob(WAR_KEY, sim.warSave()).catch(e => console.error('War: could not save:', e.message)); }, 60000);
 
 const env = createEnv();
 // admin commands: with ADMIN_KEY set, whoever has the key; without it, only the owner's account (bob3). Never a guest.
@@ -216,7 +222,7 @@ wss.on('connection', ws => {
       send(ws, hornMsg(players.get(id)));
       send(ws, cursedMsg(players.get(id)));
       send(ws, serverEmit('bounties', { list: bountyList() }));
-      send(ws, serverEmit('fctl', { isles: fwSnap() }));
+      send(ws, warMsg());
       send(ws, serverEmit('lvsnap', abyss.snapshot()));
       { const ri = sim.raidInfo(); send(ws, serverEmit('raidtier', { tier: ri.tier, mul: ri.mul })); for (const i of ri.subs) send(ws, serverEmit('raidsub', { i, mul: ri.mul })); if (ri.list.length || ri.best.length) send(ws, serverEmit('raidboard', { list: ri.list, best: ri.best })); }
       broadcastRaw({ t: 'join', id, name }, id);
@@ -306,5 +312,5 @@ setInterval(() => {
   }
 }, TICK_MS);
 
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { accounts.flushSync(); process.exit(0); });   // never lose the last few saves on shutdown
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { accounts.flushSync(); if (warReady) try { await Promise.race([accounts.setBlob(WAR_KEY, sim.warSave()), new Promise(r => setTimeout(r, 3000))]); } catch (e) {} process.exit(0); });   // never lose the last few saves on shutdown
 server.listen(PORT, () => console.log(`Pirate server on http://localhost:${PORT}${ADMIN_KEY ? '' : ' (no ADMIN_KEY set: admin commands are open to the bob3 account only)'}`));

@@ -4,6 +4,7 @@
 'use strict';
 const W = require('./world');
 const { createMonsters } = require('./monsters');
+const { createWarCore } = require('./public/war-core');
 
 const BST = ['idle', 'chase', 'dead', 'gone'];
 const RST = ['patrol', 'attack', 'sinking', 'gone'];
@@ -11,14 +12,14 @@ const angDiff = (a, b) => ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (M
 const angLerp = (a, b, t) => a + angDiff(a, b) * t;
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 
-function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => false }) {
+function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => false, warNews = () => {} }) {
   // ---------- state ----------
   const bandits = W.BANDIT_SPAWNS.map(s => ({
-    name: s.name, home: s.home, post: s.post || s.home, x: s.x, z: s.z, facing: s.facing, british: !!s.british,
+    name: s.name, home: s.home, post: s.post || s.home, x: s.x, z: s.z, facing: s.facing, british: !!s.british, bw: /Blackwater/.test(s.name || ''),
     postF: s.facing, hp: 50, max: 50, state: 'idle', atkT: 0, slashT: 0, hitAt: 0, target: null, victim: null, wait: Math.random() * 3, deadT: 0,
   }));
   const raiders = W.RAIDER_SPAWNS.map(s => ({
-    home: s.home, T: s.T, galleon: s.galleon, maxHp: s.maxHp, baseHp: s.maxHp, raid: !!s.raid, british: !!s.british, hostile: false, leaving: false, leaveT: 0,
+    home: s.home, T: s.T, galleon: s.galleon, maxHp: s.maxHp, baseHp: s.maxHp, raid: !!s.raid, british: !!s.british, war: s.war ? { side: s.war.side, sq: s.war.sq } : null, hostile: false, leaving: false, leaveT: 0,
     x: s.home.x, z: s.home.z, heading: 0, speed: 10, steer: 0, hp: s.maxHp, state: s.raid ? 'gone' : 'patrol',
     reload: { 1: 0, '-1': 0 }, wpt: null, blockT: 0, sinkT: 0, respawnT: 0, target: null, heldBy: null, lastHitBy: null, lastHitKr: false,
   }));
@@ -41,10 +42,24 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
   const CROWN_MS = 6 * 60000;
   const crownFoe = q => !!(q && ((q.p && q.p.cw === 1) || (q.crownT || 0) > Date.now()));
   const crownOffend = q => { if (q) q.crownT = Date.now() + CROWN_MS; };
+  // ---------- which side a captain sails for ----------
+  // Presence fc: 1 sworn to the Royal Navy, 2 sworn to Blackwater. Blackwater's ships, soldiers and guns leave their own
+  // sworn captains be, unless one has struck at Blackwater lately (presence bh, or seen here in the last six minutes).
+  // The British fire on Blackwater's sworn captains at sea; the war's squadrons only fight the other side's captains (and
+  // anyone who has struck at them), and leave the unsworn to their trade.
+  const sworn = q => q && q.p ? (q.p.fc === 1 ? 'navy' : q.p.fc === 2 ? 'brethren' : null) : null;
+  const bwFoe = q => !!(q && ((q.p && q.p.bh === 1) || (q.bwT || 0) > Date.now()));
+  const bwOffend = q => { if (q) q.bwT = Date.now() + CROWN_MS; };
+  const bwFriend = q => sworn(q) === 'brethren' && !bwFoe(q);
+  function shipHates(r, q) {   // does this ship fire on this captain at sea?
+    if (r.british) return crownFoe(q) || sworn(q) === 'brethren';
+    if (bwFriend(q)) return false;
+    return r.war ? sworn(q) === 'navy' || bwFoe(q) : true;
+  }
+  const landHates = (b, q) => b.british ? crownFoe(q) : b.bw ? !bwFriend(q) : true;
   // Royal Navy and Blackwater ships fight each other: shots between them land a moment later (the server decides)
   const PEND = []; let CLK = 0;   // (on the simulation's own clock)
-  const BRIT_FORT = W.SITES.find(S => S.kind === 'fort' && S.british);
-  const FBAT = { cd: 3 };
+  const FBATS = W.SITES.filter(S => S.kind === 'fort').map(S => ({ S: { x: S.x, z: S.z, home: (W.BANDIT_SPAWNS.find(b => b.name === S.name) || {}).home || { x: S.x, z: S.z } }, brit: !!S.british, cd: 3 }));
   // players: Map id -> { p: presence } (filled by the relay)
   const footTargets = players => [...players].filter(([, q]) => q.p && q.p.md === 1 && typeof q.p.x === 'number');
   const shipTargets = players => [...players].filter(([, q]) => q.p && q.p.sh && q.p.sh.a === 1);
@@ -70,7 +85,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
       if (b.state === 'dead') { b.deadT += dt; if (b.deadT > 6) { b.state = 'gone'; b.deadT = 150; } continue; }
       // nearest player on foot
       let tg = null, d = 1e9;
-      for (const [id, q] of foot) { if (b.british && !crownFoe(q)) continue; const dd = Math.hypot(q.p.x - b.x, q.p.z - b.z); if (dd < d) { d = dd; tg = { id, x: q.p.x, z: q.p.z }; } }
+      for (const [id, q] of foot) { if (!landHates(b, q)) continue; const dd = Math.hypot(q.p.x - b.x, q.p.z - b.z); if (dd < d) { d = dd; tg = { id, x: q.p.x, z: q.p.z }; } }
       const can = !!tg;
       if (b.state === 'idle' && can && d < 24) b.state = 'chase';
       if (b.state === 'chase' && (!can || d > 45)) b.state = 'idle';
@@ -113,6 +128,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
     if (!b || b.state === 'dead' || b.state === 'gone' || !q || !q.p) return;
     if (Math.hypot(q.p.x - b.x, q.p.z - b.z) > 70) return;   // cutlass reach or pistol range (60), plus lag slack
     if (b.british) crownOffend(q);   // strike a redcoat and the whole Crown turns on ye
+    if (b.bw) bwOffend(q);           // (or a Blackwater man, and Blackwater won't forget it either)
     b.hp -= Math.max(0, Math.min(bigOk(players, from, big) ? 1000 : 80, +dmg || 0)); b.state = 'chase';
     if (b.hp <= 0) { b.hp = 0; b.state = 'dead'; b.deadT = 0; b.slashT = 0; }
   }
@@ -206,6 +222,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
     const ships = shipTargets(players);
     for (const r of raiders) {
       for (const k in r.reload) r.reload[k] = Math.max(0, r.reload[k] - dt);
+      if (r.state === 'gone' && r.war) continue;   // the war rebuilds its own ships
       if (r.state === 'gone') { r.respawnT -= dt; if (r.respawnT <= 0) { if (r.raid) spawnRaidShip(r, players); else if (r.british) spawnBritish(r); else spawnRaider(r, players); } continue; }
       if (r.state === 'sinking') { r.sinkT += dt; if (r.sinkT > 8) { r.state = 'gone'; r.respawnT = r.raid ? (RAID.on ? 20 + Math.random() * 20 : Infinity) : 200; } continue; }   // in a raid, sunk raid ships are soon replaced
       if (r.leaving) {   // the raid is over: the fleet sails off over the horizon
@@ -215,17 +232,18 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
       }
       // nearest player ship that is crewed (someone sailing, on deck or below deck)
       let tg = null, td = 1e9;
-      for (const [id, q] of ships) { if (r.british && !crownFoe(q)) continue; const dd = Math.hypot(q.p.sh.x - r.x, q.p.sh.z - r.z); if (dd < td) { td = dd; tg = { id, x: q.p.sh.x, z: q.p.sh.z }; } }
-      for (const [id, q] of players) if ((!r.british || crownFoe(q)) && q.p && (q.p.swm === 1 || q.p.wwk === 1 || q.p.rid >= 1) && !(q.p.sh && q.p.sh.a === 1) && typeof q.p.x === 'number') { const dd = Math.hypot(q.p.x - r.x, q.p.z - r.z); if (dd < td) { td = dd; tg = { id, x: q.p.x, z: q.p.z, swim: true }; } }   // a captain in the water is fair game too
+      for (const [id, q] of ships) { if (!shipHates(r, q)) continue; const dd = Math.hypot(q.p.sh.x - r.x, q.p.sh.z - r.z); if (dd < td) { td = dd; tg = { id, x: q.p.sh.x, z: q.p.sh.z }; } }
+      for (const [id, q] of players) if (shipHates(r, q) && q.p && (q.p.swm === 1 || q.p.wwk === 1 || q.p.rid >= 1) && !(q.p.sh && q.p.sh.a === 1) && typeof q.p.x === 'number') { const dd = Math.hypot(q.p.x - r.x, q.p.z - r.z); if (dd < td) { td = dd; tg = { id, x: q.p.x, z: q.p.z, swim: true }; } }   // a captain in the water is fair game too
       let desired = r.heading, want = 14;
       // in a raid every Blackwater ship is out for blood: they spot ye from much further, sail harder and reload faster.
       // The raid fleet itself hunts down any ship at sea, wherever she is.
-      const fury = RAID.on && !r.leaving, sight = r.leaving ? 0 : r.raid ? 6000 : fury ? 2000 : 1000;
+      const fury = RAID.on && !r.leaving && !r.war, sight = r.leaving ? 0 : r.war ? (r.target ? 1400 : 900) : r.raid ? 6000 : fury ? 2000 : 1000;   // (the war's ships have islands to take: they won't chase ye far)
       // the other fleet: a Royal Navy ship goes for any Blackwater ship nearby (before any captain); a Blackwater ship for
       // a Royal Navy one, if it's nearer than the captain it's after
       let nf = null, nd = 1e9;
-      if (!r.leaving && !r.heldBy) for (const o of raiders) { if (o === r || (o.state !== 'patrol' && o.state !== 'attack') || !!o.british === !!r.british || o.leaving || o.heldBy) continue; const d = Math.hypot(o.x - r.x, o.z - r.z); if (d < nd) { nd = d; nf = o; } }
-      if (nf && nd < (r.british ? 1200 : 800) && (r.british || !tg || td >= sight || nd < td)) { tg = { npc: nf, x: nf.x, z: nf.z }; td = nd; }
+      if (r.war && war.escaping(r)) tg = null;   // standing out to sea, clear of the shallows she ran into
+      else if (!r.leaving && !r.heldBy) for (const o of raiders) { if (o === r || (o.state !== 'patrol' && o.state !== 'attack') || !!o.british === !!r.british || o.leaving || o.heldBy) continue; const d = Math.hypot(o.x - r.x, o.z - r.z); if (d < nd) { nd = d; nf = o; } }
+      if (nf && nd < (r.war ? 1500 : r.british ? 1200 : 800) && (r.british || r.war || !tg || td >= sight || nd < td) && war.clearLine(r.x, r.z, nf.x, nf.z)) { tg = { npc: nf, x: nf.x, z: nf.z }; td = nd; }   // (not across an island: they'd only run aground)
       if (tg && tg.npc) {
         r.state = 'attack'; r.target = null;
         const tdx = tg.x - r.x, tdz = tg.z - r.z, b = Math.atan2(tdx, tdz);
@@ -248,6 +266,9 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
           const side = tdx * Math.cos(r.heading) - tdz * Math.sin(r.heading) > 0 ? 1 : -1;
           if (Math.abs(fwdDot) < (fury ? 0.5 : 0.4) && r.reload[side] <= 0) { r.reload[side] = fury ? 2.2 + Math.random() * 1 : 3.5 + Math.random() * 1.5; broadcast('rfire', { i: raiders.indexOf(r), s: side }); }
         }
+      } else if (r.war) {   // the war's orders: where her squadron is bound, and her place in it
+        r.state = 'patrol'; r.target = null;
+        const g = war.goal(r); if (g) { desired = Math.atan2(g.x - r.x, g.z - r.z); want = g.want; } else want = 0;
       } else {
         r.state = 'patrol'; r.target = null;
         if (!r.wpt || Math.hypot(r.wpt.x - r.x, r.wpt.z - r.z) < 120) { if (r.british) britishWaypoint(r); else raiderWaypoint(r); }
@@ -258,7 +279,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
       r.steer += (Math.sign(diff) * Math.min(1, Math.abs(diff)) - r.steer) * Math.min(1, dt * 2);
       r.speed += (want - r.speed) * Math.min(1, dt * 0.4);
       const nx = r.x + Math.sin(nh) * r.speed * dt, nz = r.z + Math.cos(nh) * r.speed * dt;
-      if (W.blockedAt(r.T, nx, nz, nh)) { r.heading += 0.9 * dt; r.speed *= 0.6; r.blockT += dt; if (r.blockT > 4) { r.blockT = 0; raiderWaypoint(r); } }
+      if (W.blockedAt(r.T, nx, nz, nh)) { r.heading += 0.9 * dt; r.speed *= 0.6; r.blockT += dt; if (r.blockT > 4) { r.blockT = 0; if (r.war) war.unstick(r); else raiderWaypoint(r); } }
       else { r.heading = nh; r.x = nx; r.z = nz; }
     }
   }
@@ -271,13 +292,13 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
     // the Elder Serpent sinks any ship in one bite (only the horn's owner has one, and he must be right there)
     if (elKill && el && hornOwns(q) && Math.hypot(el[0] - r.x, el[1] - r.z) < 700) r.hp = 0;
     else r.hp -= Math.max(0, Math.min(bigOk(players, from, big) ? 1000 : 60, +dmg || 0));
-    r.lastHitBy = from; r.lastHitKr = !!kr; if (r.british) crownOffend(q);
+    r.lastHitBy = from; r.lastHitKr = !!kr; if (r.british) crownOffend(q); else bwOffend(q);
     if (r.hp <= 0) sinkRaider(r, from, r.lastHitKr);
   }
   function sinkRaider(r, by, kr, npc) {
     if (r.state === 'sinking' || r.state === 'gone') return;
     r.hp = 0; r.state = 'sinking'; r.sinkT = 0; r.heldBy = null;
-    broadcast('rsunk', { i: raiders.indexOf(r), by, kr: kr ? 1 : 0, gal: r.galleon ? 1 : 0, brit: r.british ? 1 : 0, npc: npc ? 1 : 0 });
+    broadcast('rsunk', { i: raiders.indexOf(r), by, kr: kr ? 1 : 0, gal: r.galleon ? 1 : 0, brit: r.british ? 1 : 0, npc: npc ? 1 : 0, war: r.war ? 1 : 0 });
     if (RAID.on && by && PLS.has(by)) { const k = RAID.kills.get(by) || { name: PLS.get(by).name, n: 0 }; k.n++; RAID.kills.set(by, k); broadcast('raidboard', { list: raidList(), best: bestList(), tier: RAID.tier }); }
   }
 
@@ -286,22 +307,36 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
     for (let i = PEND.length - 1; i >= 0; i--) { const h = PEND[i]; if (h.at > now) continue; PEND.splice(i, 1);
       const t = h.tgt; if (t.state !== 'patrol' && t.state !== 'attack') continue;
       t.hp -= h.dmg; t.lastHitBy = null; if (t.hp <= 0) sinkRaider(t, null, false, true); }
-    // the battery at Crown's Reach: while any of the garrison stands, it fires on Blackwater ships within 520 m of the fort
-    if (!BRIT_FORT || (FBAT.cd -= dt) > 0) return;
-    FBAT.cd = 1;
-    if (!bandits.some(b => b.british && b.state !== 'dead' && b.state !== 'gone')) return;
-    let best = null, bd = 520; for (const r of raiders) { if (r.british || (r.state !== 'patrol' && r.state !== 'attack')) continue; const d = Math.hypot(r.x - BRIT_FORT.x, r.z - BRIT_FORT.z); if (d < bd) { bd = d; best = r; } }
-    if (!best) return;
-    FBAT.cd = 4 + Math.random() * 2; broadcast('ffire', { i: raiders.indexOf(best), x: Math.round(best.x), z: Math.round(best.z) });
-    if (Math.random() < 0.7) PEND.push({ at: now + 3, tgt: best, dmg: 30 });
+    // the batteries: while any of its garrison stands, Crown's Reach fires on Blackwater ships within 520 m of the fort,
+    // and Fort Blackwater on the Royal Navy's
+    for (const B of FBATS) {
+      if ((B.cd -= dt) > 0) continue;
+      B.cd = 1;
+      if (!bandits.some(b => b.home.x === B.S.home.x && b.home.z === B.S.home.z && b.state !== 'dead' && b.state !== 'gone')) continue;
+      let best = null, bd = 520; for (const r of raiders) { if (!!r.british === B.brit || (r.state !== 'patrol' && r.state !== 'attack')) continue; const d = Math.hypot(r.x - B.S.x, r.z - B.S.z); if (d < bd) { bd = d; best = r; } }
+      if (!best) continue;
+      B.cd = 4 + Math.random() * 2; broadcast('ffire', { i: raiders.indexOf(best), x: Math.round(best.x), z: Math.round(best.z), bw: B.brit ? 0 : 1 });
+      if (Math.random() < 0.7) PEND.push({ at: now + 3, tgt: best, dmg: 30 });
+    }
   }
-  raiders.forEach(r => { if (r.raid) r.respawnT = Infinity; else if (r.british) spawnBritish(r); else spawnRaider(r, new Map()); });
+  raiders.forEach(r => { if (r.war) return; if (r.raid) r.respawnT = Infinity; else if (r.british) spawnBritish(r); else spawnRaider(r, new Map()); });
+  // ---------- the war for the islands (public/war-core.js decides; these ships do the sailing and fighting) ----------
+  const war = createWarCore({
+    isles: W.warIsles(), homes: W.WAR_HOMES, obstacles: W.warObstacles(), ships: raiders.filter(r => r.war),
+    sea: (x, z, r) => W.raidSea(x, z) && !(r && W.blockedAt(r.T, x, z, 0)),
+    revive: r => { r.heldBy = null; r.lastHitBy = null; r.lastHitKr = false; r.leaving = false; r.blockT = 0; r.reload = { 1: 0, '-1': 0 }; },
+    emit: (kind, d) => { broadcast('warnews', Object.assign({ k: kind }, d)); warNews(kind, d); },
+    hidden: (x, z) => ![...PLS.values()].some(q => q.p && typeof q.p.x === 'number' && Math.hypot(q.p.x - x, q.p.z - z) < 2500),
+  });
+  war.start();
   // the Kraken and the sea serpents, shared by everyone
   const monsters = createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornOwns });
 
   // ---------- public API ----------
   return {
-    tick(dt, players) { PLS = players; updateRaid(dt, players); updateBandits(dt, players); updateRaiders(dt, players); updateFleetFight(dt); monsters.tick(dt, players); },
+    tick(dt, players) { PLS = players; updateRaid(dt, players); updateBandits(dt, players); updateRaiders(dt, players); updateFleetFight(dt); war.tick(dt); monsters.tick(dt, players); },
+    warView: () => war.view(), warSave: () => war.save(), warLoad: d => war.load(d),
+    warPressure: (isl, side, amt, who) => war.pressure(isl, side, amt, who),
     raidAdmin(cmd) { if (cmd === 'start') raidStart(1); else if (cmd === 'start2') raidStart(2); else if (cmd === 'start3') raidStart(3); else if (cmd === 'stop') raidEnd(); },
     raidInfo() { return { tier: RAID.on ? RAID.tier : 1, mul: RAID.on ? RAID.mul : 1, subs: raiders.map((r, i) => r.sub ? i : -1).filter(i => i >= 0), list: raidList(), best: bestList() }; },
     snapshot() {
@@ -322,7 +357,7 @@ function createSim({ sendTo, broadcast, adminOk = () => true, hornOwns = () => f
       return false;
     },
     removePlayer(id) { monsters.removePlayer(id); for (const r of raiders) if (r.heldBy === id) r.heldBy = null; for (const b of bandits) if (b.victim === id) b.victim = null; },
-    _state: { bandits, raiders, monsters: monsters._state, RAID, PEND },
+    _state: { bandits, raiders, monsters: monsters._state, RAID, PEND, war },
   };
 }
 

@@ -385,6 +385,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="abyss-core.js"></script>
+<script src="war-core.js"></script>
 <script>
 window.__pgBoot = () => {
   if (!window.THREE) { document.getElementById('err').style.display = 'flex'; return; }
@@ -8423,12 +8424,12 @@ window.__pgBoot = () => {
     for (const r of raiders) if (r.state === 'patrol' || r.state === 'attack') {
       const [x, y] = S(r.x, r.z); if (x < -10 || x > W + 10 || y < -10 || y > H + 10) continue;
       const sz = r.admiral ? 1.8 : r.bountied ? 1.3 : 1;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI - r.heading); ctx.fillStyle = r.admiral ? '#141414' : r.bountied ? '#e8c44a' : '#c0392b'; ctx.strokeStyle = r.admiral ? '#e8c44a' : '#1c1c1c'; ctx.lineWidth = r.admiral ? 2.5 : 1.5;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI - r.heading); ctx.fillStyle = r.admiral ? '#141414' : r.bountied ? '#e8c44a' : r.british ? '#2b6ad0' : '#c0392b'; ctx.strokeStyle = r.admiral ? '#e8c44a' : '#1c1c1c'; ctx.lineWidth = r.admiral ? 2.5 : 1.5;
       ctx.beginPath(); ctx.moveTo(0, -7 * sz); ctx.lineTo(4 * sz, 5 * sz); ctx.lineTo(-4 * sz, 5 * sz); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     }
     try { if (ABY.built) { const [x, y] = S(ABY.x, ABY.z), [x2] = S(ABY.x + 600, ABY.z), rr = Math.max(5, Math.abs(x2 - x)); ctx.fillStyle = 'rgba(2,10,14,.75)'; ctx.strokeStyle = '#3ff2ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.stroke(); if (big) { ctx.fillStyle = '#bff8ff'; ctx.font = 'italic 13px Georgia'; ctx.textAlign = 'center'; ctx.fillText('The Abyssal Trench', x, y - rr - 6); } } } catch (e) {}
     try { if (isleOwned()) { const I = isleI(), [x, y] = S(I.c.x, I.c.y); ctx.fillStyle = '#2b4a7a'; ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 7, y - 1); ctx.lineTo(x + 5, y - 1); ctx.lineTo(x + 5, y + 6); ctx.lineTo(x - 5, y + 6); ctx.lineTo(x - 5, y - 1); ctx.lineTo(x - 7, y - 1); ctx.closePath(); ctx.fill(); ctx.stroke(); } } catch (e) {}
-    try { drawFactions(ctx, S); } catch (e) {}
+    try { drawFactions(ctx, S, big); } catch (e) {}
     try { drawForts(ctx, S, W, H); if (LEG.spot && !legendBeaten()) { const [x, y] = S(LEG.r ? LEG.r.x : LEG.spot.x, LEG.r ? LEG.r.z : LEG.spot.z); ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = '#3a2a00'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, rr = k % 2 ? 3.5 : 8; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.stroke(); } } catch (e) {}
     if (ship && !(sailing || onShip || inInterior)) {
       const [x, y] = S(ship.x, ship.z); ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI - ship.heading);
@@ -8818,14 +8819,14 @@ window.__pgBoot = () => {
         if (STATE.gold < pr) { toast(`That's ${pr.toLocaleString()} gold, captain.`); return; }
         addGold(-pr, it.label); it.buy(); save(); setTimeout(() => openQuartermaster(n), 60); } }; });
     opts.push({ label: 'Nothing today', fn: () => {} });
-    openChoice(n, `${STATE.faction === 'navy' ? 'A Royal Navy captain? Then ye pay the service price.' : STATE.faction === 'brethren' ? "Brethren, eh? Ye'll pay the full rate, and then some." : 'Stores of the Royal Navy, captain.'} What'll it be? (You have ${STATE.gold.toLocaleString()} gold.)`, opts);
+    openChoice(n, `${STATE.faction === 'navy' ? 'A Royal Navy captain? Then ye pay the service price.' : STATE.faction === 'brethren' ? "Blackwater's man, eh? Ye'll pay the full rate, and then some." : 'Stores of the Royal Navy, captain.'} What'll it be? (You have ${STATE.gold.toLocaleString()} gold.)`, opts);
   }
   function openCrown(n) {
     const k = n.def.crown, say = lines => { talk = { npc: n, line: 0, lines }; showLine(); };
     if (crownFoe() && k !== 'clerk') { say(k === 'governor' ? ["Guards! That's the pirate who fired on the Crown!", "Ye'll get no audience here while the Crown wants yer head. Settle it with the clerk on the quay, if ye've the gold."] : ["I don't serve outlaws, captain. Settle yer fine with the clerk first."]); return; }
     if (k === 'governor') {
       const q = questTalk(n.def.name); if (q && q.lines) { say(q.lines); return; }   // (a quest of his under way: he asks after it)
-      if (STATE.faction === 'brethren') { say(["The Brethren? Hmph. Ye may walk my quay, captain, but the Crown has no work for the pirates' sworn men.", 'Mind yer manners while ye\'re here. My soldiers are watching ye.']); return; }
+      if (STATE.faction === 'brethren') { say(["Blackwater's man? Hmph. Ye may walk my quay under truce, captain, but the Crown has no work for the pirates' sworn men.", 'Mind yer manners while ye\'re here. My soldiers are watching ye.']); return; }
       if (STATE.quests.crown_galleons === 'done') { say(STATE.faction === 'navy' ? ['Captain! Yer commission stands: every Blackwater ship ye sink earns ye the Crown\'s bounty.', 'God save the King, and confound Blackwater.'] : ['Ye have done the Crown great service, captain.', 'Sign on with the Royal Navy (see the clerk on the quay) and yer commission will pay ye for every Blackwater ship ye sink.']); return; }
       say(['Welcome to Crown\'s Reach, captain. The Royal Navy keeps the peace in these waters.', 'Mind ye keep it too.']); return;
     }
@@ -8834,7 +8835,7 @@ window.__pgBoot = () => {
       if (crownFoe()) opts.push({ label: `Pay the fine <span>· ${crownFine().toLocaleString()} gold</span>`, fn: () => { const c = crownFine(); if (STATE.gold < c) { toast(`The fine is ${c.toLocaleString()} gold. Ye haven't got it.`); return; } addGold(-c, 'Fine paid to the Crown'); STATE.crownHeat = 0; save(); crownHud(); toast("Yer record is cleared. The redcoats will leave ye be, captain."); } });
       if (!STATE.faction) opts.push({ label: 'Sign on with the Royal Navy <span>· their side in the faction war</span>', fn: () => joinFaction('navy') });
       opts.push({ label: 'Good day', fn: () => {} });
-      openChoice(n, crownFoe() ? `Ah. Yer name is in the ledger, captain: wanted for crimes against the Crown. A fine of ${crownFine().toLocaleString()} gold settles it. (You have ${STATE.gold.toLocaleString()} gold.)` : `Yer record with the Crown is clean, captain.${STATE.faction === 'brethren' ? ' Keep it that way: we watch the Brethren closely.' : ''}`, opts);
+      openChoice(n, crownFoe() ? `Ah. Yer name is in the ledger, captain: wanted for crimes against the Crown. A fine of ${crownFine().toLocaleString()} gold settles it. (You have ${STATE.gold.toLocaleString()} gold.)` : `Yer record with the Crown is clean, captain.${STATE.faction === 'brethren' ? ' Keep it that way: we watch Blackwater\'s men closely.' : ''}`, opts);
       return;
     }
     openQuartermaster(n);
@@ -10526,10 +10527,10 @@ window.__pgBoot = () => {
       const garrisonHere = bandits.some(b => b.home && b.home.x === G.home.x && b.home.z === G.home.z && b.state !== 'dead' && b.state !== 'gone');
       G.reload -= dt;
       if (!garrisonHere || G.reload > 0) continue;
-      const atYe = tgt && (G.faction !== 'british' || crownFoe()) ? Math.hypot(tgt.x - G.x, tgt.z - G.z) : 1e9;
-      if (!(atYe <= 480 && atYe >= 30)) {   // nothing to fire on but a Blackwater ship? Crown's Reach's guns take her (offline: online the server runs the battery)
-        if (G.faction !== 'british' || !offline || G.reload > -1) continue;
-        let foe = null, fd = 480; for (const r of raiders) { if (r.british || (r.state !== 'patrol' && r.state !== 'attack') || r.local) continue; const d = Math.hypot(r.x - G.x, r.z - G.z); if (d < fd && d > 30) { fd = d; foe = r; } }
+      const atYe = tgt && (G.faction === 'british' ? crownFoe() || STATE.faction === 'brethren' : !bwFriend()) ? Math.hypot(tgt.x - G.x, tgt.z - G.z) : 1e9;
+      if (!(atYe <= 480 && atYe >= 30)) {   // nothing to fire on but the other side's ship? the fort's guns take her (offline: online the server runs the batteries)
+        if (!offline || G.reload > -1) continue;
+        let foe = null, fd = 480; for (const r of raiders) { if (!!r.british === (G.faction === 'british') || (r.state !== 'patrol' && r.state !== 'attack') || r.local) continue; const d = Math.hypot(r.x - G.x, r.z - G.z); if (d < fd && d > 30) { fd = d; foe = r; } }
         if (!foe) continue;
         G.reload = 5 + Math.random() * 4; fortShot(G, foe, fd, { npc: foe }); continue;
       }
@@ -10579,12 +10580,12 @@ window.__pgBoot = () => {
       }
       if (window.__mpBanditFollow && window.__mpBanditFollow(b, dt)) continue;
       const tg = window.__mpTarget ? window.__mpTarget(b) : { x: P.pos.x, z: P.pos.z, remote: null };
-      if (b.faction === 'british' && !crownFoe()) { if (b.state === 'chase') b.state = 'idle'; b.target = null; }
+      if (banditSpares(b)) { if (b.state === 'chase') b.state = 'idle'; b.target = null; }
       can = tg.remote ? true : playerTargetable();
       const alive = tg.remote ? true : PLAYER.hp > 0;
       const dx = tg.x - b.pos.x, dz = tg.z - b.pos.z, d = Math.hypot(dx, dz);
-      if (b.state === 'idle' && can && d < 24 && alive && (b.faction !== 'british' || crownFoe())) b.state = 'chase';
-      if (b.state === 'chase' && (!can || d > 45 || !alive || (b.faction === 'british' && !crownFoe()))) b.state = 'idle';
+      if (b.state === 'idle' && can && d < 24 && alive && !banditSpares(b)) b.state = 'chase';
+      if (b.state === 'chase' && (!can || d > 45 || !alive || banditSpares(b))) b.state = 'idle';
       let spd = 0, action = null, tx, tz, want = 0;
       if (b.state === 'chase') {
         tx = tg.x; tz = tg.z;
@@ -11060,14 +11061,16 @@ window.__pgBoot = () => {
     tradePost = post; if (talk) closeDialog(); uiOpen = 'trade'; for (const k in keys) keys[k] = false;
     tradeEl.style.display = 'flex'; renderTrade();
   }
-  function tradePrice(post, k, way) { const p = postPrice(post, k); return facPerk(post.isl) ? Math.max(1, Math.round(p * (way === 'buy' ? 0.9 : 1.1))) : p; }
+  function tradePrice(post, k, way) { const p = postPrice(post, k); return facPerk(post.isl) ? Math.max(1, Math.round(p * (way === 'buy' ? 0.9 : 1.1))) : facTax(post.isl) ? Math.max(1, Math.round(p * (way === 'buy' ? 1.2 : 0.8))) : p; }
   function renderTrade() {
     const post = tradePost, body = tradeEl.querySelector('#trBody'); STATE.cargo = STATE.cargo || {}; STATE.cargoPaid = STATE.cargoPaid || {};
     tradeEl.querySelector('#trTitle').textContent = `Trading post · ${post.isl}`;
     const load = cargoLoad(), cap = holdCap();
     let h = `<p class="note" style="margin:0 0 8px">Gold: <b>${STATE.gold.toLocaleString()}</b> · Hold: <b>${load}/${cap}</b> crates (${(SHIP_TYPES[ownKey()] || {}).name || 'ship'}). Buy what's cheap here, sell where it's wanted. A loaded hold draws raiders from further off, and sinks with her.</p>`;
     h += '<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="text-align:left;opacity:.8"><th>Goods</th><th>Price</th><th>Here</th><th>In hold</th><th></th></tr>';
-    const perk = facPerk(post.isl); if (perk) h += `<p class="note" style="margin:0 0 8px;color:${FACTIONS[STATE.faction].col}">⚔ Yer side holds ${post.isl}: ye buy 10% cheaper and sell 10% dearer here.</p>`;
+    const perk = facPerk(post.isl), own = warOwner(post.isl); if (perk) h += `<p class="note" style="margin:0 0 8px;color:${FACTIONS[STATE.faction].col}">⚔ Yer side holds ${post.isl}: ye buy 10% cheaper and sell 10% dearer here.</p>`;
+    else if (facTax(post.isl)) h += `<p class="note" style="margin:0 0 8px;color:${FACTIONS[own].col}">⚔ ${FACTIONS[own].short} holds ${post.isl}, and taxes its enemies: ye pay 20% more and get 20% less here.</p>`;
+    else if (own) h += `<p class="note" style="margin:0 0 8px;color:${FACTIONS[own].col}">⚔ ${post.isl} is held by ${FACTIONS[own].name}.</p>`;
     for (const [k, G] of Object.entries(GOODS)) {
       const p = tradePrice(post, k, 'buy'), have = STATE.cargo[k] || 0, paid = STATE.cargoPaid[k] || 0, note = post.make.includes(k) ? '<span style="color:#2e7d32">cheap</span>' : post.want.includes(k) ? '<span style="color:#9a6400">wanted</span>' : '';
       const prof = have ? `<span style="color:${p - paid >= 0 ? '#2e7d32' : '#b71c1c'}">${p - paid >= 0 ? '+' : ''}${(p - paid) * have}</span>` : '';
@@ -11109,12 +11112,13 @@ window.__pgBoot = () => {
   const BNT = { players: [], nextT: 5 };
   function bountyFor(r) { return (STATE.bounties || []).find(b => raiders[b.i] === r); }
   function refreshBountyTags() { raiders.forEach((r, i) => { if (r.admiral || r.legend) return; const b = (STATE.bounties || []).find(x => x.i === i);
-    r.tag.innerHTML = (b ? `<span style="color:#ffd27a">☠ Capt. ${b.name} · ${b.gold.toLocaleString()} gold</span>` : (r.galleon ? 'Blackwater galleon' : 'Blackwater raider')) + '<div class="ehp"><div></div></div>'; r.bar = r.tag.querySelector('.ehp div'); r.bountied = !!b; }); }
+    r.tag.innerHTML = (b ? `<span style="color:#ffd27a">☠ Capt. ${b.name} · ${b.gold.toLocaleString()} gold</span>` : raiderName(r)) + '<div class="ehp"><div></div></div>'; r.bar = r.tag.querySelector('.ehp div'); r.bountied = !!b; }); }
   function updateBounties(dt) {
     STATE.bounties = STATE.bounties || [];
     BNT.nextT -= dt; if (BNT.nextT > 0) return; BNT.nextT = 20;
     if (STATE.bounties.length >= 3) return;
-    const free = raiders.map((r, i) => i).filter(i => !raiders[i].raid && !raiders[i].admiral && !raiders[i].legend && !STATE.bounties.some(b => b.i === i));
+    STATE.bounties = STATE.bounties.filter(b => raiders[b.i] && !raiders[b.i].british && !raiders[b.i].war);   // (only Blackwater's raiders carry bounties)
+    const free = raiders.map((r, i) => i).filter(i => !raiders[i].raid && !raiders[i].british && !raiders[i].war && !raiders[i].admiral && !raiders[i].legend && !STATE.bounties.some(b => b.i === i));
     if (!free.length) return;
     const i = free[Math.floor(Math.random() * free.length)], used = STATE.bounties.map(b => b.name), name = CAPTAINS.filter(n => !used.includes(n))[Math.floor(Math.random() * (CAPTAINS.length - used.length))];
     const gal = raiders[i].galleon, gold = Math.round((gal ? 3500 : 1800) * (0.8 + Math.random() * 0.5) / 50) * 50;
@@ -11364,7 +11368,7 @@ window.__pgBoot = () => {
       e.hp = Math.min(e.maxHp, e.hp + dt * 1.5);
       // an enemy close by? turn to bring the guns to bear
       let foe = null, fd = 450;
-      for (const r of raiders) { if ((r.state !== 'patrol' && r.state !== 'attack') || r.captured || (r.british && !crownFoe())) continue; const d = Math.hypot(r.x - e.x, r.z - e.z); if (d < fd) { fd = d; foe = r; } }
+      for (const r of raiders) { if ((r.state !== 'patrol' && r.state !== 'attack') || r.captured || !shipHates(r)) continue; const d = Math.hypot(r.x - e.x, r.z - e.z); if (d < fd) { fd = d; foe = r; } }
       let desired, want;
       if (foe) {
         const dx = foe.x - e.x, dz = foe.z - e.z, b = Math.atan2(dx, dz);
@@ -11986,12 +11990,14 @@ window.__pgBoot = () => {
         const b = { m, vx: 0, vy: 0, vz: 0, enemy: false, from: { isleTower: true }, life: 7, dmg: 30, noLand: 1.2 }; aimShot(b, x, y, z, tg, 0); balls.push(b); puff(x, y, z, { color: 0xdedad2, size: 5, life: 2.5, grow: 2, vy: 1.5, op: 0.75 }); } }
   }
 
-  // ===================== Faction war =====================
-  // Sign with the Navy or the Brethren of the Coast. Sinking Blackwater ships near an island, selling cargo at its post
-  // and storming its fort all win influence there for yer side; the side with the most influence controls the island,
-  // and its captains buy 10% cheaper and sell 10% dearer at that island's trading post. Online, every captain's deeds
-  // count toward their side's control; the map shows who holds what.
-  const FACTIONS = { navy: { name: 'the Royal Navy', col: '#2b6ad0' }, brethren: { name: 'the Brethren', col: '#c0392b' } };
+  // ===================== The war for the islands =====================
+  // The Royal Navy (out of Crown's Reach) and Blackwater (out of Skull Isle) are at war: each sends squadrons to take
+  // islands and hold them (war-core.js decides; online the server runs one war for every captain, offline yer own game
+  // runs yers). Swear to a side and ye fight for it: sinking the other side's ships near an island, selling cargo at its
+  // post and storming its fort wear the enemy's hold down there, or firm up yer own. Islands yer side holds give ye 10%
+  // better prices at their trading post; the enemy's tax ye 20%. Blackwater's ships, guns and soldiers leave its sworn
+  // captains be (unless they strike at Blackwater); the Royal Navy fires on them at sea, and Blackwater on the Navy's.
+  const FACTIONS = { navy: { name: 'the Royal Navy', short: 'Royal Navy', col: '#2b6ad0' }, brethren: { name: 'Blackwater', short: 'Blackwater', col: '#c0392b' } };
   // ===================== the Crown's standing =====================
   // Strike any British soldier or ship and the whole Crown turns on ye: every redcoat, the guns of Crown's Reach and the
   // Royal Navy's patrol (online, only on ye: other captains are left be). It fades in ten minutes or so, or the clerk on the
@@ -12024,35 +12030,108 @@ window.__pgBoot = () => {
     if ((CROWN.saveT += dt) > 15) { CROWN.saveT = 0; save(); }
     if (!crownHeat()) { STATE.crownHeat = 0; save(); crownHud(); toast('The Crown has let yer crimes lie... for now. The redcoats will leave ye be.'); }
   }
-  const FW = { isles: {} };   // island name -> [navy points, brethren points, owner]
-  const facIsles = () => ISLANDS.filter(I => I.kind !== 'islet' || I.name === 'Turtle Cay').map(I => I.name);
+  // ---------- Blackwater's standing (the mirror of the Crown's): strike at Blackwater and its ships stop sparing ye ----------
+  const BW = { el: null, t: 0, saveT: 0 };
+  const bwHeat = () => STATE.bwHeat || 0;
+  const bwFriend = () => STATE.faction === 'brethren' && !(bwHeat() > 0);
+  function bwOffend(kind) {
+    const was = bwHeat(); STATE.bwHeat = Math.min(CROWN_MAX, was > 0 ? was + ({ hit: 6, ship: 8, sink: 100 }[kind] || 6) : ({ hit: 60, ship: 70, sink: 100 }[kind] || 60));
+    if (!was && STATE.faction === 'brethren') { toast("Ye've struck at yer own Blackwater brothers! Their ships, guns and blades will turn on ye till it's forgotten."); try { SFX.horn(); } catch (e) {} }
+    BW.saveT = 0; save(); bwHud();
+  }
+  function bwHud() {
+    if (!BW.el) { const g = document.getElementById('gold'); if (!g) return; BW.el = document.createElement('div'); BW.el.id = 'bwWanted';
+      BW.el.style.cssText = 'margin-top:6px;padding:5px 12px;border-radius:16px;background:rgba(14,10,10,.85);border:1px solid #7a7a7a;color:#e6dcd0;font:14px Georgia,serif;text-align:right;display:none'; (CROWN.el || g).after(BW.el); }
+    const on = STATE.faction === 'brethren' && bwHeat() > 0; BW.el.style.display = on ? 'block' : 'none';
+    if (on) BW.el.textContent = `☠ Blackwater wants yer hide · ${Math.max(1, Math.ceil(bwHeat() / CROWN_DECAY / 60))} min`;
+  }
+  function updateBw(dt) {
+    if (!(bwHeat() > 0)) return;
+    STATE.bwHeat = Math.max(0, bwHeat() - dt * CROWN_DECAY);
+    if ((BW.t -= dt) <= 0) { BW.t = 1; bwHud(); }
+    if ((BW.saveT += dt) > 15) { BW.saveT = 0; save(); }
+    if (!bwHeat()) { STATE.bwHeat = 0; save(); bwHud(); if (STATE.faction === 'brethren') toast('Blackwater has let it lie. Its ships sail by ye as brothers again.'); }
+  }
+  // does this ship fire on ye? (the Royal Navy: on outlaws and Blackwater's sworn; the war's Blackwater squadrons: on the
+  // Navy's sworn and anyone who has struck at Blackwater; other Blackwater ships: on all but their own sworn captains)
+  function shipHates(r) {
+    if (r.british) return crownFoe() || STATE.faction === 'brethren';
+    if (bwFriend()) return false;
+    return r.war ? STATE.faction === 'navy' || bwHeat() > 0 : true;
+  }
+  const bwMan = b => b.faction === 'blackwater' || /Blackwater/.test(b.name || '');
+  const banditSpares = b => b.faction === 'british' ? !crownFoe() : bwMan(b) ? bwFriend() : false;
+
+  // ---------- the war itself ----------
+  const WAR_ISLES = ['Gull Island', 'Palm Key', 'Jungle Isle', 'Smoke Peak', 'Skull Isle', 'Port Coral', 'Turtle Cay', 'Mermaid Cove', 'Driftwood Isle', 'Thornback Isle', 'Greenhollow', 'Storm Reach', 'Tidewater Isle', "Corsair's Rest", 'Hollow Cay', 'Saltbone Key', "Crown's Reach"];   // (keep in step with world.js)
+  const WAR_HOMES = { navy: "Crown's Reach", brethren: 'Skull Isle' };
+  const WAR_SHIPS = ['navy', 'brethren'].flatMap(side => [0, 1, 2].flatMap(sq => ['galleon', 'brig', 'brig'].map(kind => [side, sq, kind])));
+  const WAR_PUSH = 0.1;   // hold moved per point of a captain's influence (the server uses the same)
+  const WAR = { core: null, view: null, push: { t: 0, pts: 0 }, viewT: 0, saveT: 0 };
+  const warOwner = isl => { const v = WAR.view && WAR.view.isl && WAR.view.isl[isl]; return (v && v[0]) || null; };
   function nearestIsle(x, z, within) { let best = null, bd = within; for (const I of ISLANDS) { const d = Math.hypot(I.c.x - x, I.c.y - z) - I.r; if (d < bd) { bd = d; best = I.name; } } return best; }
   function factionGain(isl, pts) {
-    if (!STATE.faction || !isl || !(pts > 0)) return; pts = Math.min(50, Math.round(pts));
+    if (!STATE.faction || !isl || !(pts > 0) || !WAR_ISLES.includes(isl)) return; pts = Math.min(50, Math.round(pts));
     if (window.__mpOnline && window.__mpOnline() && window.__mpFgain) { window.__mpFgain(isl, pts, STATE.faction); return; }
-    if (isl === CROWNS_REACH && STATE.faction !== 'navy') return;   // the Royal Navy's own harbour: the Brethren can't take it
-    const e = FW.isles[isl] = FW.isles[isl] || [0, 0, null]; e[STATE.faction === 'navy' ? 0 : 1] += pts; e[2] = facOwner(e, isl); STATE.fw = FW.isles; save();
+    const now = performance.now(); if (now - WAR.push.t > 60000) WAR.push = { t: now, pts: 0 };
+    pts = Math.min(pts, 150 - WAR.push.pts); if (pts <= 0) return; WAR.push.pts += pts;
+    if (WAR.core) { WAR.core.pressure(isl, STATE.faction, pts * WAR_PUSH, null); WAR.view = WAR.core.view(); }
   }
   const CROWNS_REACH = "Crown's Reach";
-  function facOwner(e, isl) { if (isl === CROWNS_REACH) return 'navy'; const [n, b] = e; if (Math.max(n, b) < 20) return null; return n > b * 1.1 ? 'navy' : b > n * 1.1 ? 'brethren' : null; }
-  const facPerk = isl => !!(STATE.faction && FW.isles[isl] && FW.isles[isl][2] === STATE.faction);
-  function setFactionCtl(isles) { if (isles && typeof isles === 'object') FW.isles = isles; if (uiOpen === 'quests') renderQuests(); }
+  const facPerk = isl => !!(STATE.faction && warOwner(isl) === STATE.faction);
+  const facTax = isl => !!(STATE.faction && warOwner(isl) && warOwner(isl) !== STATE.faction);
+  function setWarView(v) { if (v && typeof v === 'object' && v.isl) WAR.view = v; }
+  // war news: the big events for everyone; a squadron setting out only if it's bound for waters near ye
+  function warNews(d) {
+    if (!d || !d.s) return;
+    const k = d.k || d.kind;
+    if (k === 'sail') { const I = ISLANDS.find(i => i.name === d.isl); if (!I || Math.hypot(I.c.x - P.pos.x, I.c.y - P.pos.z) > 6000) return; }
+    if (k === 'retreat' || k === 'rebuilt') return;
+    toast('⚔ ' + d.s);
+    if ((k === 'capture' || k === 'broken') && STATE.faction) try { (d.side === STATE.faction ? SFX.fanfare : SFX.horn)(); } catch (e) {}
+  }
   function joinFaction(f) {
     if (STATE.faction === f) return;
     if (STATE.faction) { if (STATE.gold < 10000) { toast('Turning yer coat costs 10,000 gold.'); return; } addGold(-10000, `Turned yer coat to ${FACTIONS[f].name}`); }
-    STATE.faction = f; save(); toast(`Ye sign the articles of ${FACTIONS[f].name}. Win them islands!`); try { SFX.horn(); } catch (e) {} if (uiOpen === 'quests') renderQuests();
+    STATE.faction = f; STATE.bwHeat = 0; save(); bwHud();
+    toast(f === 'navy' ? "Ye take the King's commission. Blackwater's ships will hunt ye now; help the Royal Navy win the islands!" : "Ye sign Blackwater's articles. Its ships will spare ye, the Royal Navy will not. Help Blackwater win the islands!");
+    try { SFX.horn(); } catch (e) {} if (uiOpen === 'quests') renderQuests();
   }
   function renderFaction(el) {
+    const V = WAR.view || { isl: {}, sq: [], news: [] }, esc = t => String(t).replace(/[<>&]/g, '');
     const box = document.createElement('div'); box.className = 'q'; box.style.borderColor = STATE.faction ? FACTIONS[STATE.faction].col : '#6b4423';
-    const rows = facIsles().map(n => { const e = FW.isles[n] || [0, 0, null], o = e[2]; return `<div style="display:flex;justify-content:space-between"><span>${n}</span><span><span style="color:#2b6ad0">${Math.round(e[0])}</span> / <span style="color:#c0392b">${Math.round(e[1])}</span> · <b style="color:${o ? FACTIONS[o].col : 'inherit'}">${o ? (o === 'navy' ? 'Navy' : 'Brethren') : 'contested'}</b></span></div>`; }).join('');
-    box.innerHTML = `<div class="qt">⚔ Faction war<span>${STATE.faction ? 'sailing for ' + FACTIONS[STATE.faction].name : 'pick a side'}</span></div><div class="qd">Sink Blackwater ships near an island, sell cargo at its post and storm its fort to win it for yer side. Islands yer side holds give ye 10% better prices at their trading post.<div style="margin-top:6px">${rows}</div></div>`;
+    const col = o => o ? FACTIONS[o].col : '#8a7a62';
+    const count = { navy: 0, brethren: 0 }; for (const n in V.isl) if (V.isl[n][0]) count[V.isl[n][0]]++;
+    const siegeOf = n => V.sq.find(q => q[4] === n && q[2] === 'siege');
+    const rows = WAR_ISLES.map(n => { const e = V.isl[n] || [0, 0, 0], o = e[0], c = e[1], h = e[2], home = n === WAR_HOMES.navy || n === WAR_HOMES.brethren, sg = siegeOf(n);
+      const what = home ? (o ? `<b style="color:${col(o)}">${FACTIONS[o].short}'s home</b>` : '') : o ? `<b style="color:${col(o)}">${FACTIONS[o].short}</b> · hold ${h}` : c ? `<span style="color:${col(c)}">${FACTIONS[c].short} claiming ${h}/40</span>` : '<span style="opacity:.7">unclaimed</span>';
+      const bar = home ? '' : `<div style="height:4px;background:rgba(0,0,0,.18);border-radius:2px;margin:2px 0 4px"><div style="height:4px;width:${Math.min(100, o ? h : h / 40 * 100)}%;background:${col(o || c)};border-radius:2px"></div></div>`;
+      return `<div style="display:flex;justify-content:space-between;gap:8px"><span>${n}${sg ? ` <span style="color:${col(sg[0])}" title="under siege">⚔</span>` : ''}</span><span>${what}</span></div>${bar}`; }).join('');
+    const sqLine = q => { const [side, name, st, k, isl, n, of, , , t] = q;
+      const doing = st === 'refit' ? `being rebuilt (${Math.max(1, Math.ceil(t / 60))} min)` : st === 'siege' ? `besieging ${isl}` : st === 'guard' ? `holding ${isl}` : st === 'sail' ? (k === 'home' ? 'returning home' : `${k === 'hold' ? 'sailing to defend' : 'sailing for'} ${isl}`) : 'in harbour';
+      return `<div><span style="color:${col(side)}">■</span> ${esc(name.replace(/^the /, ''))}: ${doing}${st !== 'refit' ? ` · ${n}/${of} ships` : ''}</div>`; };
+    const news = (V.news || []).slice(0, 5).map(e => `<div style="opacity:.9">· ${esc(e.s)}</div>`).join('');
+    box.innerHTML = `<div class="qt">⚔ The war for the islands<span>${STATE.faction ? 'sailing for ' + FACTIONS[STATE.faction].name : 'pick a side'}</span></div><div class="qd">The Royal Navy and Blackwater send squadrons to take islands and hold them. Swear to a side to fight for it: sink the other side's ships near an island, sell cargo at its post and storm its fort to wear their hold down (or firm up yer own). Islands yer side holds give ye 10% better prices at their trading post; the other side's tax ye 20%. Blackwater's ships spare its sworn captains; the Royal Navy hunts them.
+      <div style="margin-top:6px"><b style="color:${col('navy')}">Royal Navy: ${count.navy} islands</b> · <b style="color:${col('brethren')}">Blackwater: ${count.brethren} islands</b></div>
+      <div style="margin-top:6px">${rows}</div><div style="margin-top:6px"><b>Squadrons</b>${V.sq.map(sqLine).join('')}</div>${news ? `<div style="margin-top:6px"><b>War news</b>${news}</div>` : ''}</div>`;
     const r = document.createElement('div'); r.style.marginTop = '6px';
     for (const [k, F] of Object.entries(FACTIONS)) { const b = document.createElement('button'); b.className = 'ch' + (STATE.faction === k ? ' on' : ''); b.textContent = STATE.faction === k ? `Sailing for ${F.name}` : `${STATE.faction ? 'Turn coat to' : 'Join'} ${F.name}${STATE.faction ? ' (10,000 gold)' : ''}`; b.onclick = e => { e.stopPropagation(); joinFaction(k); }; r.appendChild(b); }
     box.appendChild(r); el.prepend(box);
   }
-  function drawFactions(ctx, S) {
-    for (const n in FW.isles) { const o = FW.isles[n][2]; if (!o) continue; const I = ISLANDS.find(i => i.name === n); if (!I) continue; const [x, y] = S(I.c.x, I.c.y), [x2] = S(I.c.x + I.r * 1.15, I.c.y);
-      ctx.strokeStyle = FACTIONS[o].col; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(x, y, Math.max(6, Math.abs(x2 - x)), 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  // on the chart: who holds each island (a solid ring; a claim being raised is a part ring), and on the big chart where
+  // each squadron is and what it's bound for
+  function drawFactions(ctx, S, big) {
+    const V = WAR.view; if (!V) return;
+    for (const n in V.isl) { const [o, c, h] = V.isl[n]; if (!o && !c) continue; const I = ISLANDS.find(i => i.name === n); if (!I) continue;
+      const [x, y] = S(I.c.x, I.c.y), [x2] = S(I.c.x + I.r * 1.35, I.c.y), rr = Math.max(big ? 10 : 7, Math.abs(x2 - x));
+      if (o) { ctx.fillStyle = FACTIONS[o].col + '2e'; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.strokeStyle = FACTIONS[o].col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.stroke(); }
+      else { ctx.strokeStyle = FACTIONS[c].col; ctx.lineWidth = 2.5; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(x, y, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, h / 40)); ctx.stroke(); ctx.setLineDash([]); } }
+    if (!big) return;
+    for (const q of V.sq) { const [side, name, st, k, isl, n, of, x0, z0, , tx, tz] = q; if (st === 'refit' || !n) continue;
+      const [x, y] = S(x0, z0);
+      if (isl && st === 'sail') { const [a, b] = S(tx, tz); ctx.strokeStyle = FACTIONS[side].col; ctx.globalAlpha = 0.75; ctx.lineWidth = 1.5; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(a, b); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+      ctx.fillStyle = FACTIONS[side].col; ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - 6, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.font = 'italic 11px Georgia'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,14,8,.7)'; ctx.fillStyle = '#fff3d6'; const lb = name.replace(/^the /, '') + (st === 'siege' ? ' ⚔' : ''); ctx.strokeText(lb, x + 9, y + 4); ctx.fillText(lb, x + 9, y + 4); }
   }
 
   // ===================== Raid tiers and the raid leaderboard =====================
@@ -12121,6 +12200,7 @@ window.__pgBoot = () => {
   }
   function hitBandit(b, dmg) {
     if (b.faction === 'british') crownOffend('hit');
+    else if (bwMan(b)) bwOffend('hit');
     if (window.__mpBanditDmg && window.__mpBanditDmg(b, dmg)) return;
     b.hp -= dmg; b.state = 'chase'; SFX.hit(b.pos);
     puff(b.pos.x, b.pos.y + 1.4, b.pos.z, { color: 0xb02020, size: 0.9, life: 0.4, grow: 1, op: 0.9 });
@@ -12344,11 +12424,12 @@ window.__pgBoot = () => {
     if (tg.state !== 'patrol' && tg.state !== 'attack') return;
     tg.hp -= n; tg.lastHit = 0;
     if (tg.hp <= 0) { tg.hp = 0; tg.state = 'sinking'; tg.sinkT = 0; SFX.crash(tg);
-      if (Math.hypot(tg.x - P.pos.x, tg.z - P.pos.z) < 1500) toast(tg.british ? 'Blackwater guns sink a ship o\' the Royal Navy!' : `The Royal Navy sinks a Blackwater ${tg.galleon ? 'galleon' : 'raider'}!`); }
+      if (Math.hypot(tg.x - P.pos.x, tg.z - P.pos.z) < 1500) toast(tg.british ? `Blackwater guns sink ${tg.war ? 'an HMS ' + (tg.galleon ? 'ship of the line' : 'frigate') : 'a ship o\' the Royal Navy'}!` : `The Royal Navy sinks a Blackwater ${tg.galleon ? 'galleon' : tg.war ? 'brig' : 'raider'}!`); }
   }
   function damageShip(tg, n, pierce) {
     if (tg.escort) { escortHurt(tg, n); return; }
     if (tg.british && tg !== ship) crownOffend('ship');   // firing on the Royal Navy
+    else if (tg !== ship && !tg.remote && !tg.tut && raiders.includes(tg)) bwOffend('ship');   // (or on Blackwater)
     if (tg === ship && window.__god) return;
     if (tg === ship && !pierce) n *= armorMul();   // iron plating
     if (tg === ship && TUT.on) n = Math.min(n, Math.max(0, tg.hp - tg.maxHp * 0.35));   // the opening: only the Beast sinks her
@@ -12358,11 +12439,12 @@ window.__pgBoot = () => {
     if (tg === ship) { if (tg.hp <= 0) sinkPlayerShip(); }
     else if (tg.hp <= 0 && tg.state !== 'sinking') {
       tg.state = 'sinking'; tg.sinkT = 0; SFX.crash(tg);
-      if (tg.british) { crownOffend('sink'); if (STATE.faction === 'brethren') factionGain(nearestIsle(tg.x, tg.z, 2500), 6); return; }   // a Royal Navy ship: no Blackwater plunder, only the Crown's wrath
+      if (tg.british) { crownOffend('sink'); if (STATE.faction === 'brethren') factionGain(nearestIsle(tg.x, tg.z, 2500), tg.war ? 10 : 6); return; }   // a Royal Navy ship: no Blackwater plunder, only the Crown's wrath
+      if (!tg.tut) bwOffend('sink');
       if (STATE.faction === 'navy' && STATE.unlocked && STATE.unlocked.crownCommission && !tg.tut) addGold(150, "The Crown's bounty");   // a commissioned captain
       if (tg.admiral) { tg.captured = false; admiralDefeated(tg, 'sink'); return; }   // the flagship: her own prize
       if (tg.legend) { legendDefeated(tg); return; }   // this week's legend
-      if (!tg.captured && !(KR.lock === tg && KR.ally <= 0)) { bountyClaim(tg, 'sink'); noteWrath(); factionGain(nearestIsle(tg.x, tg.z, 2500), tg.galleon ? 8 : 5); }
+      if (!tg.captured && !(KR.lock === tg && KR.ally <= 0)) { bountyClaim(tg, 'sink'); noteWrath(); if (STATE.faction === 'navy') factionGain(nearestIsle(tg.x, tg.z, 2500), tg.war ? 10 : tg.galleon ? 8 : 5); }
       if (tg.captured) { tg.captured = false; questEvent('raider', tg.galleon ? 'galleon' : 'brig'); STATE.raiderKills = (STATE.raiderKills || 0) + 1; return; }   // a prize ye took and scuttled: the plunder's already yers
       if (!(KR.lock === tg && KR.ally <= 0)) { questEvent('raider', tg.galleon ? 'galleon' : 'brig'); if (!tg.tut) STATE.raiderKills = (STATE.raiderKills || 0) + 1; }   // sunk by ye (or yer kraken)
       if (KR.lock === tg && KR.ally > 0) { addGold(tg.galleon ? 600 : 250, `Yer kraken sank a Blackwater ${tg.galleon ? 'galleon' : 'raider'}!`); addMat('steel', tg.galleon ? 4 : 2); }
@@ -12425,15 +12507,22 @@ window.__pgBoot = () => {
     for (let i = 0; i < 60 && !ok; i++) { if (i % 2) { r.x = (Math.random() - 0.5) * 9000 * SPREAD; r.z = (Math.random() - 0.5) * 9000 * SPREAD; } else { const a = Math.random() * 6.28, d = 1400 + Math.random() * 3200; r.x = P.pos.x + Math.sin(a) * d; r.z = P.pos.z + Math.cos(a) * d; } ok = raidSea(r.x, r.z) && Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 1000 && !blockedAt(r, r.x, r.z, 0); }
     if (!ok) for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28; r.x = r.home.x + Math.cos(a) * 350; r.z = r.home.z + Math.sin(a) * 350; if (!blockedAt(r, r.x, r.z, 0)) break; }
     raiderWaypoint(r);
-    if (r.deckCrew) r.deckCrew.forEach(c => { c.ch.root.visible = true; c.krLost = false; c.krGrab = null; c.st = null; c.ch.root.rotation.x = 0; if (c.home) c.lp.copy(c.home); }); r.captured = false; r.boarded = false; if (r.flags) r.flags.forEach(f => f.visible = true);
+    if (r.deckCrew) r.deckCrew.forEach(c => { c.ch.root.visible = true; c.lodHid = false; c.krLost = false; c.krGrab = null; c.st = null; c.ch.root.rotation.x = 0; if (c.home) c.lp.copy(c.home); }); r.crewFar = false; r.captured = false; r.boarded = false; if (r.flags) r.flags.forEach(f => f.visible = true);
     r.heading = Math.random() * 6.28; r.speed = 10; r.hp = r.maxHp; r.state = 'patrol'; r.sinkT = 0; r.pitch = 0; r.roll = 0;
     r.group.rotation.set(0, r.heading, 0); scene.add(r.group);
   }
   [[2500, -1700, 'brig'], [-2300, -700, 'brig'], [3200, 1400, 'brig'], [-3400, 3400, 'brig'], [1800, 3600, 'brig'], [-3600, -3200, 'galleon'], [3800, -3800, 'galleon'], [300, -2400, 'galleon']].map(([x, z, k]) => [x * WS, z * WS, k])
     .concat(Array.from({ length: 16 }, (_, k) => [0, 0, k % 3 === 2 ? 'galleon' : 'brig', true]))   // the Blackwater raid fleet: only at sea during a raid (same 16 as the server's)
     .concat(Array.from({ length: 4 }, (_, k) => { const I = ISLANDS[22], a = k / 4 * Math.PI * 2, d = I.r * 2.1; return [I.c.x + Math.cos(a) * d, I.c.y + Math.sin(a) * d, k === 3 ? 'galleon' : 'brig', false, true]; })) // Royal Navy patrol fleet at Crown's Reach
-    .forEach(([x, z, kind, raid, british]) => makeRaider(x, z, kind, raid, british));
-  function makeRaider(x, z, kind, raid, british = false) {
+    .concat(WAR_SHIPS.map(([side, sq, kind]) => [0, 0, kind, false, side === 'navy', { side, sq }]))   // the war's squadrons (same 18 as the server's)
+    .forEach(([x, z, kind, raid, british, war]) => makeRaider(x, z, kind, raid, british, war));
+  // what a ship's name tag says (a bounty, when there's one on her captain, goes over it)
+  function raiderName(r) {
+    const SQ_SHORT = { navy: ['Channel Squadron', 'Windward Squadron', 'Leeward Squadron'], brethren: ['the Red Tide', 'the Dread Pack', 'the Black Wake'] };
+    if (r.war) return `${r.british ? 'HMS' : 'Blackwater'} ${r.galleon ? (r.british ? 'ship of the line' : 'galleon') : r.british ? 'frigate' : 'brig'} · ${SQ_SHORT[r.war.side][r.war.sq]}`;
+    return r.british ? (r.galleon ? 'Royal Navy galleon' : 'British patrol brig') : r.galleon ? 'Blackwater galleon' : 'Blackwater raider';
+  }
+  function makeRaider(x, z, kind, raid, british = false, war = null) {
     const gal = kind === 'galleon';
     const m = makeShip(kind, british ? { sail: 0xe8e4d4, hull: 0x172b45, trim: 0xc7a45b, flag: 'red' } : { sail: 0x2a2a2a, hull: 0x2a2421, trim: 0x8e1f1f, flag: 'jolly' });
     m.furl.forEach(f => { f.pv.scale.set(1, 1, 1); });
@@ -12444,18 +12533,42 @@ window.__pgBoot = () => {
       addProp(ch, 'blade');
       (m.deckCrew || (m.deckCrew = [])).push({ ch, lp: ch.root.position, facing: ch.root.rotation.y });
     }
-    const r = Object.assign(m, { home: { x, z }, maxHp: gal ? 520 : 230, galleon: gal, british, hostile: false, wp: Math.random() * 6.28, reload: { 1: 0, '-1': 0 }, steer: 0 });
-    const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = (british ? (gal ? 'Royal Navy galleon' : 'British patrol brig') : gal ? 'Blackwater galleon' : 'Blackwater raider') + '<div class="ehp"><div></div></div>'; tagLayer.appendChild(tag);
+    const r = Object.assign(m, { home: { x, z }, maxHp: gal ? 520 : 230, galleon: gal, british, war, hostile: false, wp: Math.random() * 6.28, reload: { 1: 0, '-1': 0 }, steer: 0 });
+    const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = raiderName(r) + '<div class="ehp"><div></div></div>'; tagLayer.appendChild(tag);
     r.tag = tag; r.bar = tag.querySelector('.ehp div');
-    if (raid) { r.raid = true; r.state = 'gone'; r.respawnT = Infinity; tag.style.display = 'none'; } else spawnRaider(r);
+    if (raid) { r.raid = true; r.state = 'gone'; r.respawnT = Infinity; tag.style.display = 'none'; }
+    else if (war) { r.state = 'gone'; r.respawnT = Infinity; r.pitch = 0; r.roll = 0; tag.style.display = 'none'; }   // the war puts her to sea
+    else spawnRaider(r);
     enableShadows(m.group); raiders.push(r); return r;
   }
   try { buildPosts(); refreshBountyTags(); } catch (e) { console.error(e); }
   try { FORTS.forEach(buildFort); } catch (e) { console.error(e); }
   try { buildAbyss(); } catch (e) { console.error(e); }
   try { syncIsle(); } catch (e) { console.error(e); }
-  if (STATE.fw && typeof STATE.fw === 'object') FW.isles = STATE.fw;   // offline: yer own tally
-  if (!FW.isles[CROWNS_REACH]) FW.isles[CROWNS_REACH] = [100, 0, 'navy'];   // Crown's Reach always flies the Royal Navy's colours
+  // the war's ships come back to sea (rebuilt at home, or picked up from a save)
+  function reviveWarShip(r) {
+    if (r.deckCrew) r.deckCrew.forEach(c => { c.ch.root.visible = true; c.lodHid = false; c.krLost = false; c.krGrab = null; c.st = null; c.ch.root.rotation.x = 0; if (c.home) c.lp.copy(c.home); });
+    r.crewFar = false; r.captured = false; r.boarded = false; r.devoured = false; r.npcFoe = null; r.eHold = false; if (r.flags) r.flags.forEach(f => f.visible = true);
+    r.pitch = 0; r.roll = 0; r.blockT = 0; r.group.visible = true; r.group.position.set(r.x, 0, r.z); r.group.rotation.set(0, r.heading, 0); scene.add(r.group);
+  }
+  try {
+    WAR.core = window.WarCore.createWarCore({
+      isles: ISLANDS.filter(I => WAR_ISLES.includes(I.name)).map(I => ({ name: I.name, x: I.c.x, z: I.c.y, r: I.r, town: SITES.some(S => (S.kind === 'town' || S.kind === 'village') && ISLANDS[S.i] === I) })),
+      homes: WAR_HOMES, obstacles: ISLANDS.map(I => ({ x: I.c.x, z: I.c.y, r: I.r })).concat([{ x: MIST.x, z: MIST.z, r: MIST.r }]),
+      ships: raiders.filter(r => r.war), sea: (x, z, r) => raidSea(x, z) && !(r && blockedAt(r, x, z, 0)),
+      revive: reviveWarShip, emit: (kind, d) => { try { warNews(Object.assign({ k: kind }, d)); } catch (e) {} },
+      hidden: (x, z) => Math.hypot(x - P.pos.x, z - P.pos.z) > 2500 && Math.hypot(x - camera.position.x, z - camera.position.z) > 2500,
+    });
+    if (!(STATE.war && WAR.core.load(STATE.war))) WAR.core.start();   // offline: yer own war, carried on from yer save
+    WAR.view = WAR.core.view();
+  } catch (e) { console.error(e); }
+  // offline, yer game runs the war (online the server does, and only its picture comes here)
+  function updateWar(dt) {
+    if (!WAR.core || (window.__mpOnline && window.__mpOnline())) return;
+    WAR.core.tick(dt);
+    if ((WAR.viewT -= dt) <= 0) { WAR.viewT = 1; WAR.view = WAR.core.view(); }
+    if ((WAR.saveT += dt) > 30) { WAR.saveT = 0; STATE.war = WAR.core.save(); save(); }
+  }
   function bob(r, dt, t) {
     const T = r.T, L = T.L, B = T.B, sx = Math.sin(r.heading), sz = Math.cos(r.heading);
     const hC = waveHeight(r.x, r.z, t), hF = waveHeight(r.x + sx * L * 0.4, r.z + sz * L * 0.4, t), hB = waveHeight(r.x - sx * L * 0.4, r.z - sz * L * 0.4, t);
@@ -12468,10 +12581,10 @@ window.__pgBoot = () => {
   function updateRaiders(dt, t) {
     const target0 = ship && !ship.sinking && !ship.submerged && (sailing || onShip || inInterior) ? ship : (krSwimming() || seaRunning() || RIDE.on) && !DUN.on ? P.pos : null;   // in the water, or running on it, ye're the target
     for (const r of raiders) {
-      const target = (TUT.on && !r.tut) || (r.british && !crownFoe()) ? null : target0;   // the opening: only its own raiders come for ye
+      const target = (TUT.on && !r.tut) || !shipHates(r) ? null : target0;   // the opening: only its own raiders come for ye
       // Online, the server sails the raiders; this only follows its snapshots.
       const net = !!(window.__mpRaiderSync && window.__mpRaiderSync(r, dt));
-      if (r.state === 'gone') { if (!net) { r.respawnT -= dt; if (r.respawnT <= 0) spawnRaider(r); } continue; }
+      if (r.state === 'gone') { if (!net && !r.war) { r.respawnT -= dt; if (r.respawnT <= 0) spawnRaider(r); } continue; }   // (the war rebuilds its own ships)
       if (r.state === 'sinking') {
         if (r.devoured) { r.group.visible = false; r.tag.style.display = 'none'; r.sinkT += dt; if (r.sinkT > 8) { scene.remove(r.group); r.state = 'gone'; r.respawnT = r.raid ? Infinity : 200; r.devoured = false; r.group.visible = true; } continue; }   // swallowed whole
         r.sinkT += dt; r.group.position.y -= dt * 1.5; r.roll += dt * 0.06; r.group.rotation.set(r.pitch, r.heading, r.roll);
@@ -12485,17 +12598,18 @@ window.__pgBoot = () => {
       // the other fleet: a Royal Navy ship goes for any Blackwater ship nearby (before ye); a Blackwater ship for a Royal
       // Navy one, if it's nearer than ye
       let nf = null, nd = 1e9; r.npcFoe = null;
-      if (!TUT.on && !r.captured && !r.boarded && !r.local && !r.admiral && !r.legend && !(KR.lock === r || r.eHold)) for (const o of raiders) { if (o === r || (o.state !== 'patrol' && o.state !== 'attack') || !!o.british === !!r.british || o.captured || o.local || o.tut) continue; const d = Math.hypot(o.x - r.x, o.z - r.z); if (d < nd) { nd = d; nf = o; } }
-      const reach = r.admiral ? 7000 : cargoLoad() > 0 ? 1700 : 1000;
-      if (nf && nd < (r.british ? 1200 : 800) && (r.british || !target || td >= reach || nd < td)) {
+      const esc = r.war && WAR.core && WAR.core.escaping(r);   // standing out to sea, clear of shallows she ran into
+      if (!esc && !TUT.on && !r.captured && !r.boarded && !r.local && !r.admiral && !r.legend && !(KR.lock === r || r.eHold)) for (const o of raiders) { if (o === r || (o.state !== 'patrol' && o.state !== 'attack') || !!o.british === !!r.british || o.captured || o.local || o.tut) continue; const d = Math.hypot(o.x - r.x, o.z - r.z); if (d < nd) { nd = d; nf = o; } }
+      const reach = r.war ? (r.state === 'attack' && !r.npcFoe ? 1400 : 900) : r.admiral ? 7000 : cargoLoad() > 0 ? 1700 : 1000;   // (the war's ships have islands to take: they won't chase ye far)
+      if (nf && nd < (r.war ? 1500 : r.british ? 1200 : 800) && (r.british || r.war || !target || td >= reach || nd < td) && (!WAR.core || WAR.core.clearLine(r.x, r.z, nf.x, nf.z))) {
         r.state = 'attack'; r.npcFoe = nf; r.huntsShip = false;
         const ndx = nf.x - r.x, ndz = nf.z - r.z, b = Math.atan2(ndx, ndz);
         if (nd > 180) { desired = b; want = 30; }   // close to a cable's length, then turn to bring the guns round
         else { const a1 = b + Math.PI / 2, a2 = b - Math.PI / 2; desired = Math.abs(angDiff(r.heading, a1)) < Math.abs(angDiff(r.heading, a2)) ? a1 : a2; want = 22; }
         if (nd < 260) { const fwd = (ndx * Math.sin(r.heading) + ndz * Math.cos(r.heading)) / nd, side = ndx * Math.cos(r.heading) - ndz * Math.sin(r.heading) > 0 ? 1 : -1;
           if (Math.abs(fwd) < 0.45 && r.reload[side] <= 0) { fireBroadside(r, side, false); r.reload[side] = 3.2 + Math.random() * 1.5; } }
-      } else if (target && td < reach && !r.captured && !r.boarded) {   // a loaded hold draws them from further off; the Admiral hunts ye across the sea   // (a crew fighting off boarders, or a prize that's struck, isn't working the guns)
-        if (r.state !== 'attack' && !warned) { warned = true; toast('Blackwater raiders! At the wheel, press Space to fire the guns on the side ye\'re lookin\'.'); }
+      } else if (target && !esc && td < reach && !r.captured && !r.boarded) {   // a loaded hold draws them from further off; the Admiral hunts ye across the sea   // (a crew fighting off boarders, or a prize that's struck, isn't working the guns)
+        if (r.state !== 'attack' && !warned) { warned = true; toast(`${r.british ? 'The Royal Navy is on ye' : 'Blackwater raiders'}! At the wheel, press Space to fire the guns on the side ye're lookin'.`); }
         r.huntsShip = target === ship;
         if (r.state !== 'attack' && !r.admiral) r.boarder = target === ship && Math.random() < (r.galleon ? 0.55 : 0.35) + (cargoLoad() > 0 ? 0.2 : 0);   // some mean to grapple and board rather than trade broadsides
         r.state = 'attack';
@@ -12508,6 +12622,9 @@ window.__pgBoot = () => {
           const side = tdx * Math.cos(r.heading) - tdz * Math.sin(r.heading) > 0 ? 1 : -1;
           if (Math.abs(fwdDot) < 0.4 && r.reload[side] <= 0) { fireBroadside(r, side, true); r.reload[side] = 3.5 + Math.random() * 1.5; }
         }
+      } else if (r.war) {   // the war's orders: where her squadron is bound, and her place in it
+        r.state = 'patrol';
+        const g = WAR.core && WAR.core.goal(r); if (g) { desired = Math.atan2(g.x - r.x, g.z - r.z); want = g.want; } else want = 0;
       } else {
         r.state = 'patrol';
         if (!r.wpt || Math.hypot(r.wpt.x - r.x, r.wpt.z - r.z) < 120) raiderWaypoint(r);
@@ -12518,14 +12635,16 @@ window.__pgBoot = () => {
       r.steer += (Math.sign(diff) * Math.min(1, Math.abs(diff)) - r.steer) * Math.min(1, dt * 2);
       r.speed += (want - r.speed) * Math.min(1, dt * 0.4);
       const nx = r.x + Math.sin(nh) * r.speed * dt, nz = r.z + Math.cos(nh) * r.speed * dt;
-      if (blockedAt(r, nx, nz, nh)) { r.heading += 0.9 * dt; r.speed *= 0.6; r.blockT = (r.blockT || 0) + dt; if (r.blockT > 4) { r.blockT = 0; raiderWaypoint(r); } }
+      if (blockedAt(r, nx, nz, nh)) { r.heading += 0.9 * dt; r.speed *= 0.6; r.blockT = (r.blockT || 0) + dt; if (r.blockT > 4) { r.blockT = 0; if (r.war && WAR.core) WAR.core.unstick(r); else raiderWaypoint(r); } }
       else { r.heading = nh; r.x = nx; r.z = nz; }
       }
       bob(r, dt, t); krTilt(r, t);
       if (r.eHold) elderHoldRaider(r, t);   // seized by the Elder Serpent
       if (r.krLift > 0) { r.group.position.y += r.krLift; r.group.rotation.z += Math.sin(t * 11) * 0.25; r.group.rotation.x += Math.sin(t * 7) * 0.15; }   // hauled out of the sea by the Elder Kraken
-      r.group.visible = r.state === 'sinking' || (r.british ? Math.hypot(r.group.position.x - camera.position.x, r.group.position.z - camera.position.z) < 9000 : Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 6000);   // (Royal Navy ships from further off, measured from where the ship really is)
+      r.group.visible = r.state === 'sinking' || (r.british && !r.war ? Math.hypot(r.group.position.x - camera.position.x, r.group.position.z - camera.position.z) < 9000 : Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 6000);   // (Royal Navy ships from further off, measured from where the ship really is)
       const cd = Math.hypot(r.x - P.pos.x, r.z - P.pos.z);
+      { const far = Math.hypot(r.x - camera.position.x, r.z - camera.position.z) > 650;   // a crew too far off to make out isn't drawn
+        if (r.deckCrew && !!r.crewFar !== far) { r.crewFar = far; for (const c of r.deckCrew) { if (far && c.ch.root.visible) { c.ch.root.visible = false; c.lodHid = true; } else if (!far && c.lodHid) { c.ch.root.visible = true; c.lodHid = false; } } } }
       if (!inInterior && cd < 700) {
         tmp2.set(r.x, r.group.position.y + r.T.H + 16, r.z).project(camera);
         if (tmp2.z < 1) {
@@ -12578,14 +12697,14 @@ window.__pgBoot = () => {
     }
     PLAYER.hurtT += dt;
     for (const e of [ship, ...raiders]) if (e && e.reload) for (const k in e.reload) e.reload[k] = Math.max(0, e.reload[k] - dt);
-    updateBandits(dt); updateRaiders(dt, t); try { updateBoarding(dt, t); } catch (e) { console.error(e); }
+    updateBandits(dt); updateRaiders(dt, t); try { updateWar(dt); } catch (e) { console.error(e); } try { updateBoarding(dt, t); } catch (e) { console.error(e); }
     try { updateAdmiral(dt); updateBounties(dt); updatePosts(); } catch (e) { console.error(e); }
     try { updateModules(dt); updateEscorts(dt, t); updateForts(dt, t); updateLegend(dt); updateLeviathan(dt, t); updateIsle(dt, t); if (window.__mpRemoteEscorts && window.__mpOnline && window.__mpOnline()) window.__mpRemoteEscorts(dt, t); } catch (e) { console.error(e); }
     { const G = gear(); if (G && G.regen && PLAYER.hp > 0 && PLAYER.hp < PLAYER.max) PLAYER.hp = Math.min(PLAYER.max, PLAYER.hp + G.regen * dt); }
     if ((MODFX.tagT = (MODFX.tagT || 0) - dt) <= 0) { MODFX.tagT = 3; if (window.__mpRetag) window.__mpRetag(); }
     if (autoRoute && autoRoute.active && ship && !ship.submerged) {
       autoFireT -= dt;
-      const hostile = raiders.filter(r => (r.state === 'attack' || r.state === 'patrol') && Math.hypot(r.x - ship.x, r.z - ship.z) < 520)
+      const hostile = raiders.filter(r => (r.state === 'attack' || r.state === 'patrol') && shipHates(r) && Math.hypot(r.x - ship.x, r.z - ship.z) < 520)
         .sort((a,b) => Math.hypot(a.x-ship.x,a.z-ship.z)-Math.hypot(b.x-ship.x,b.z-ship.z))[0];
       if (hostile && autoFireT <= 0) {
         const dx = hostile.x - ship.x, dz = hostile.z - ship.z;
@@ -18798,16 +18917,17 @@ window.__pgBoot = () => {
       MP.room.on('rfire', m => { const d = m.data; if (m.peer !== 'server' || !d) return; const r = raiders[d.i]; if (!r || (r.state !== 'patrol' && r.state !== 'attack')) return; if (Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 2500) return;
         try { if (Number.isInteger(d.f) && raiders[d.f]) { r.npcFoe = raiders[d.f]; fireBroadside(r, d.s > 0 ? 1 : -1, false, true); } else fireBroadside(r, d.s > 0 ? 1 : -1, true); } catch (e) {} });   // (f: at the other fleet's ship, just for show)
       MP.room.on('ffire', m => { const d = m.data; if (m.peer !== 'server' || !d) return; const r = raiders[d.i]; if (!r || Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 2500) return;   // Crown's Reach's battery firing on a Blackwater ship
-        let G = null, gd = 1e9; for (const g of FORT_GUNS) { if (g.faction !== 'british') continue; const dd = Math.hypot(g.x - r.x, g.z - r.z); if (dd < gd) { gd = dd; G = g; } }
+        let G = null, gd = 1e9; for (const g of FORT_GUNS) { if (g.faction !== (d.bw ? 'blackwater' : 'british')) continue; const dd = Math.hypot(g.x - r.x, g.z - r.z); if (dd < gd) { gd = dd; G = g; } }
         if (G) try { fortShot(G, r, gd, { npc: r, vis: true }); } catch (e) {} });
       MP.room.on('rsunk', m => {
         const d = m.data; if (m.peer !== 'server' || !d) return; const r = raiders[d.i]; if (!r) return;
         if (r.state !== 'sinking' && r.state !== 'gone') { r.state = 'sinking'; r.sinkT = 0; r.hp = 0; try { SFX.crash(r); } catch (e) {} }
         const near = Math.hypot(r.x - P.pos.x, r.z - P.pos.z) < 1500;
-        if (d.npc) { if (near) toast(d.brit ? 'Blackwater guns sink a ship o\' the Royal Navy!' : `The Royal Navy sinks a Blackwater ${d.gal ? 'galleon' : 'raider'}!`); return; }   // one fleet sank the other's ship
-        if (d.brit) { if (d.by === MP.me) { crownOffend('sink'); if (STATE.faction === 'brethren') factionGain(nearestIsle(r.x, r.z, 2500), 6); } else if (near) toast(`${(MP.peers.get(d.by)?.name || 'Another captain')} sank a ship o' the Royal Navy!`); return; }
+        if (d.npc) { if (near) toast(d.brit ? `Blackwater guns sink ${d.war ? 'an HMS ' + (d.gal ? 'ship of the line' : 'frigate') : 'a ship o\' the Royal Navy'}!` : `The Royal Navy sinks a Blackwater ${d.gal ? 'galleon' : d.war ? 'brig' : 'raider'}!`); return; }   // one fleet sank the other's ship
+        if (d.brit) { if (d.by === MP.me) { crownOffend('sink'); if (STATE.faction === 'brethren') factionGain(nearestIsle(r.x, r.z, 2500), d.war ? 10 : 6); } else if (near) toast(`${(MP.peers.get(d.by)?.name || 'Another captain')} sank a ship o' the Royal Navy!`); return; }
+        if (d.by === MP.me) bwOffend('sink');
         if (d.by === MP.me && STATE.faction === 'navy' && STATE.unlocked && STATE.unlocked.crownCommission) addGold(150, "The Crown's bounty");
-        if (d.by === MP.me) { try { if (!d.kr) { bountyClaim(r, 'sink'); noteWrath(); factionGain(nearestIsle(r.x, r.z, 2500), d.gal ? 8 : 5); } } catch (e) {} } else try { bountyVoid(r); } catch (e) {}
+        if (d.by === MP.me) { try { if (!d.kr) { bountyClaim(r, 'sink'); noteWrath(); if (STATE.faction === 'navy') factionGain(nearestIsle(r.x, r.z, 2500), d.war ? 10 : d.gal ? 8 : 5); } } catch (e) {} } else try { bountyVoid(r); } catch (e) {}
         if (d.by !== MP.me) { if (Math.hypot(r.x - P.pos.x, r.z - P.pos.z) < 700) toast(`${(MP.peers.get(d.by)?.name || 'Another captain')} sank a Blackwater ${d.gal ? 'galleon' : 'raider'}!`); return; }
         questEvent('raider', d.gal ? 'galleon' : 'brig'); STATE.raiderKills = (STATE.raiderKills || 0) + 1; try { lootRoll(d.gal ? 'galleon' : 'brig'); } catch (e) {}
         if (d.kr) { addGold(d.gal ? 600 : 250, `Yer kraken sank a Blackwater ${d.gal ? 'galleon' : 'raider'}!`); addMat('steel', d.gal ? 4 : 2); }
@@ -18831,10 +18951,10 @@ window.__pgBoot = () => {
         }
         if (r.state === 'gone' || r.state === 'sinking') {   // respawned on the server
           r.x = n.x; r.z = n.z; r.heading = n.h; r.pitch = 0; r.roll = 0; r.sinkT = 0;
-          if (r.deckCrew) r.deckCrew.forEach(c => { c.ch.root.visible = true; c.krLost = false; c.krGrab = null; c.st = null; c.ch.root.rotation.x = 0; if (c.home) c.lp.copy(c.home); }); r.captured = false; r.boarded = false; if (r.flags) r.flags.forEach(f => f.visible = true);
+          if (r.deckCrew) r.deckCrew.forEach(c => { c.ch.root.visible = true; c.lodHid = false; c.krLost = false; c.krGrab = null; c.st = null; c.ch.root.rotation.x = 0; if (c.home) c.lp.copy(c.home); }); r.crewFar = false; r.captured = false; r.boarded = false; if (r.flags) r.flags.forEach(f => f.visible = true);
           r.group.rotation.set(0, r.heading, 0); scene.add(r.group);
         }
-        if (n.st === 'attack' && n.tg === MP.me && !warned) { warned = true; toast('Blackwater raiders! At the wheel, press Space to fire the guns on the side ye\'re lookin\'.'); }
+        if (n.st === 'attack' && n.tg === MP.me && !warned) { warned = true; toast(`${r.british ? 'The Royal Navy is on ye' : 'Blackwater raiders'}! At the wheel, press Space to fire the guns on the side ye're lookin'.`); }
         r.state = n.st; r.hp = n.hp; r.speed = n.sp; r.steer = n.steer;
         const lead = Math.min(0.2, (performance.now() - n.t) / 1000), tx = n.x + (n.vx || 0) * lead, tz = n.z + (n.vz || 0) * lead;
         if (Math.hypot(tx - r.x, tz - r.z) > 150) { r.x = tx; r.z = tz; r.heading = n.h; }
@@ -18920,7 +19040,8 @@ window.__pgBoot = () => {
       window.__mpLvDmg = n => { if (online()) MP.room.emit('lvdmg', { dmg: Math.round(n), big: window.__bigShot ? 1 : 0 }).catch(() => {}); };
       window.__mpPeerShip = id => { const q = MP.peers.get(id); return q && q.ship && q.tgt && q.tgt.sh ? q.ship : null; };
       window.__mpFgain = (isl, pts, f) => { if (online()) MP.room.emit('fgain', { isl, pts, f }).catch(() => {}); };
-      MP.room.on('fctl', m => { if (m.peer !== 'server' || !m.data) return; try { setFactionCtl(m.data.isles); } catch (e) {} });
+      MP.room.on('war', m => { if (m.peer !== 'server' || !m.data) return; try { setWarView(m.data); } catch (e) {} });
+      MP.room.on('warnews', m => { if (m.peer !== 'server' || !m.data) return; try { warNews(m.data); } catch (e) {} });
       MP.room.on('raidtier', m => { const d = m.data; if (m.peer !== 'server' || !d) return; try { if (d.tier > 1) setRaidTier(d.tier, d.mul); else clearRaidSubs(); } catch (e) {} });
       MP.room.on('raidsub', m => { const d = m.data; if (m.peer !== 'server' || !d) return; try { markRaidSub(d.i | 0, d.mul || 1); } catch (e) {} });
       MP.room.on('raidboard', m => { const d = m.data; if (m.peer !== 'server' || !d) return; RAIDB.list = Array.isArray(d.list) ? d.list : []; RAIDB.best = Array.isArray(d.best) ? d.best : RAIDB.best; if (d.final && RAIDB.list.length) toast('Raid leaderboard: ' + RAIDB.list.slice(0, 3).map(([n, k], i) => `${i + 1}. ${String(n).replace(/[<>&]/g, '')} (${k})`).join(' · ')); });
@@ -18968,7 +19089,8 @@ window.__pgBoot = () => {
         if (DUN.on) { const d = dunDoor(); _mpV.set(d.x, heightAt(d.x, d.z) - 30, d.z); }   // down in the vaults: out of sight under the skull
         const r = v => Math.round(v * 100) / 100;
         const st = { x: r(_mpV.x), y: r(_mpV.y), z: r(_mpV.z), f: r(_mpE.y), cy: r(yaw), s: r(P.speed || 0), look: gearLook(), lg: STATE.legacy || 0, sw: STATE.sword, vw: VOID.st !== 'none' ? [Math.round(VOID.x), Math.round(VOID.z), +VOID.face.toFixed(2), +VOID.t.toFixed(1), VOID.st === 'leave' ? +VOID.leaveT.toFixed(1) : 0] : 0, tf: STATE.sword === 'seasword' && (SEAF.on || SEAF.intro > 0) ? 1 : 0, kd: SEAF.on && KA.dive ? 1 : 0, kb: SEAF.on && KA.breachT > 0 ? 1 : 0, ks: SEAF.on && KA.spinT > 0 ? 1 : 0, ki: SEAF.on && KA.inkT > 0 ? 1 : 0, kg: SEAF.on && KA.grab ? Math.round(KA.grab.d || 0) : 0, kt: SEAF.on && KA.stormT > 0 ? 1 : 0, a: PLAYER.slashT > 0 ? 1 : 0, sh: null, ob: null, eat: ELD.on && !ELD.leaving && ELD.mode === 'attack' && ELD.pick && (ELD.pick.kind === 'player' || ELD.pick.kind === 'person') ? ELD.pick.peer : null, esr: ELD.on && !ELD.leaving ? (() => { const T = ELD.mode === 'attack' ? ELD.pick : ELD.tg; return T && T.kind === 'rserp' ? T.peer : null; })() : null,   /* eat: whose ship or self his serpent's been sent after; esr: whose serpent he's going for */   /* ob must be cleared every send: presence is merged, so a stale 'aboard' would glue them to their deck after they jump off */
-          md: playerTargetable() && PLAYER.hp > 0 ? 1 : 0, cw: crownFoe() ? 1 : 0,   // cw: wanted by the Crown (the British fight ye)   // md: on foot and fair game for bandits
+          md: playerTargetable() && PLAYER.hp > 0 ? 1 : 0, cw: crownFoe() ? 1 : 0,   // cw: wanted by the Crown (the British fight ye)
+          fc: STATE.faction === 'navy' ? 1 : STATE.faction === 'brethren' ? 2 : 0, bh: bwHeat() > 0 ? 1 : 0,   // fc: sworn to the Navy (1) or Blackwater (2); bh: Blackwater wants yer hide   // md: on foot and fair game for bandits
           sl: ELD.on && STATE.serpLook && Object.keys(STATE.serpLook).length ? STATE.serpLook : null,   // yer serpent's colours, so others see him as ye've painted him
           swm: krSwimming() ? 1 : 0, wwk: seaRunning() ? 1 : 0, rid: RIDE.on ? (ELD.K.elder ? 2 : 1) : 0,   // (2 = riding the Elder Serpent) rid: riding a serpent (fair game for Blackwater ships, the Beast and the mist serpents)   // wwk: running on the water (Blackwater ships and the Beast will come for ye)   // swm: swimming in deep water, where the Kraken can take ye
           w: player.props.blade && player.props.blade.visible ? 1 : player.props.pistol && player.props.pistol.visible ? 2 : 0,   // w: weapon in hand
@@ -20300,7 +20422,7 @@ window.__pgBoot = () => {
     try { updateVoid(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     try { updateCursed(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     try { updateBake(dt); } catch (e) { if (tickErrs++ < 8) console.error(e); }
-    try { updateCrown(dt); } catch (e) { if (tickErrs++ < 8) console.error(e); }
+    try { updateCrown(dt); updateBw(dt); } catch (e) { if (tickErrs++ < 8) console.error(e); }
     if (CMB.shake > 0) { const k = CMB.shake * CMB.shake * 0.5 * SETTINGS.shake / 100; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; CMB.shake = Math.max(0, CMB.shake - 0.033 * 3); }
     renderer.render(DUN.on ? DUN.scene : inInterior ? interior.scene : (STOM.on || STOM.done) && STOM.scene ? STOM.scene : scene, camera);
     requestAnimationFrame(tick);
