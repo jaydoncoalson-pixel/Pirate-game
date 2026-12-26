@@ -264,7 +264,7 @@ wss.on('connection', ws => {
       if (m.topic === 'disadmin') {                                     // admin: a natural disaster now
         const d = m.data || {};
         if (!adminAllowed(me, d)) { send(ws, serverEmit('admin_denied', { what: 'disaster' })); return; }
-        if (disasters.admin(String(d.k || ''), me)) console.log(`admin ${me.name}: disaster ${d.k}`); return;
+        if (disasters.admin(String(d.k || ''), me, +d.tier || 0)) console.log(`admin ${me.name}: disaster ${d.k}${d.tier ? ' tier ' + d.tier : ''}`); return;
       }
       if (m.topic === 'gift_ack') {                                     // a player's game confirms a gift arrived
         const g = giftsPending.get(String((m.data || {}).id || '')); if (!g) return;

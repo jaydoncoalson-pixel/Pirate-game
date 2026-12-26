@@ -8,7 +8,9 @@
   const WARN = 120;
   const KINDS = {
     hurricane: { dur: 20 * 60, R: 9000, eye: 900, wall: 4000, path: 54000 },   // 18 km across; crosses ~54 km in 20 minutes
-    eruption: { dur: 9 * 60, R: 2600 },
+    // three sizes of eruption: 1 Smoke Peak stirs, 2 Smoke Peak erupts, 3 the Cataclysm (a blast, burning avalanches of
+    // ash racing out over the sea, and the sky gone black). dur/R here are the biggest; each tier has its own.
+    eruption: { dur: 12 * 60, R: 5000, tiers: [null, { dur: 5 * 60, R: 1800, name: 'Smoke Peak stirs' }, { dur: 9 * 60, R: 3200, name: 'Smoke Peak erupts' }, { dur: 12 * 60, R: 5000, name: 'The Cataclysm' }] },
     spouts: { dur: 3.5 * 60, R: 1400, n: 3, hit: 32 },
   };
   const MAJOR = [45 * 60, 90 * 60], MINOR = [15 * 60, 25 * 60];
@@ -33,7 +35,7 @@
         // bound across the sea through a captain's waters (or some island's), from a random quarter
         const tgt = opts.near || (C ? { x: C.x, z: C.z } : (I => ({ x: I.x, z: I.z }))(isles[Math.floor(rand() * isles.length)]));
         const a = rand() * 6.28; ev.dx = Math.cos(a); ev.dz = Math.sin(a); ev.x = Math.round(tgt.x); ev.z = Math.round(tgt.z);
-      } else if (k === 'eruption') { const I = isles.find(i => i.name === 'Smoke Peak'); ev.x = Math.round(I.x); ev.z = Math.round(I.z); }
+      } else if (k === 'eruption') { const I = isles.find(i => i.name === 'Smoke Peak'); ev.x = Math.round(I.x); ev.z = Math.round(I.z); const r = rand(); ev.tier = opts.tier || (r < 0.5 ? 1 : r < 0.85 ? 2 : 3); }
       else {
         const S = opts.near || C; if (!S) return null;
         let p = null; for (let i = 0; i < 30 && !p; i++) { const h = (S.h || 0) + (rand() - 0.5) * 1.2, d = 1600 + rand() * 1400, x = S.x + Math.sin(h) * d, z = S.z + Math.cos(h) * d; if (sea(x, z) && (k !== 'spouts' || sea(x + 600, z) && sea(x - 600, z) && sea(x, z + 600) && sea(x, z - 600))) p = { x, z }; }

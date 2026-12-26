@@ -1003,11 +1003,14 @@ window.__pgBoot = () => {
         if (X.vents.length < 7 && h > maxH * 0.3) X.vents.push({ x, z, h }); }
       const tx = X.temple.x, tz = X.temple.z;
       roadKit(X, [[vil.x, vil.z, 0, 0, 0, 0, 2.6, zig(vil.x, vil.z, tx + Math.cos(va) * 20, tz + Math.sin(va) * 20, 7, 45)]]);
-      const ash = new THREE.Color(0x77716a), bas = new THREE.Color(0x3a3430), crust = new THREE.Color(0x1e1a18), sulf = new THREE.Color(0xc8b43a), scorch = new THREE.Color(0x4a4036);
-      groundKit(X, I, { lush: 0x5d8a3e, dry: 0x8a9050, deep: 0x45683a, earth: 0x5a5046, verge: 0x6a6258, fsc: 0.005, fthr: 0.55, fseed: 31, mseed: 37, noRock: true, clear: [[I.c.x, I.c.y, rim.r + 200]],
+      // a dead land: charred, ash-grey lowlands, black basalt above, cracks glowing with fire, the lava rivers' banks scorched red
+      const ash = new THREE.Color(0x4e4a46), bas = new THREE.Color(0x2a2522), crust = new THREE.Color(0x141110), sulf = new THREE.Color(0xc8b43a), scorch = new THREE.Color(0x5a2a18), ember = new THREE.Color(0x8a2a0c);
+      groundKit(X, I, { lush: 0x3a3530, dry: 0x57504a, deep: 0x26211e, earth: 0x423830, verge: 0x4a423c, fsc: 0.005, fthr: 0.55, fseed: 31, mseed: 37, noRock: true, clear: [[I.c.x, I.c.y, rim.r + 200]],
         extra: (c, x, y, z) => { const hn = y / maxH; c.lerp(ash, sstep(0.08, 0.3, hn)).lerp(bas, sstep(0.3, 0.55, hn) * (0.7 + 0.3 * vnoise(x * 0.04, z * 0.04)));
           { const qc = Math.hypot(x - I.c.x, z - I.c.y) / (VOLC.CR * I.r); if (qc < 1.4) { c.lerp(crust, 1 - sstep(0.95, 1.4, qc)); if (qc < 1.1) c.lerp(tc.setHex(0x7a2410), 0.55 * (1 - sstep(0.75, 1.1, qc))); } }   // the crater: black glassy rock, glowing red where it meets the lake
           const ld = X.lavaD(x, z); if (ld < 30) c.lerp(ld < 14 ? crust : scorch, ld < 14 ? 1 : (30 - ld) / 16);
+          { const cn = vnoise(x * 0.035 + 7, z * 0.035 - 3), cr = Math.abs(vnoise(x * 0.11, z * 0.11) - 0.5); if (y > 4 && cn > 0.6 && cr < 0.05) c.lerp(ember, 0.75 * (1 - cr / 0.05) * Math.min(1, (cn - 0.6) * 6)); }   // cracks glowing with fire
+          if (y > 2 && y < 7) c.lerp(crust, 0.5);   // black sand
           for (const v of X.vents) { const d = Math.hypot(x - v.x, z - v.z); if (d < 22) c.lerp(sulf, 0.75 * (1 - d / 22) * (0.6 + 0.4 * vnoise(x * 0.3, z * 0.3))); }
           for (const v of X.springs) { const d = Math.hypot(x - v.x, z - v.z); if (d < 20) c.lerp(tc.setHex(0xb8744a), 0.6 * (1 - d / 20)); } } }); }
     // -- Mermaid Cove
@@ -1478,7 +1481,7 @@ window.__pgBoot = () => {
       const spillTex = lavaTex.clone(); spillTex.needsUpdate = true; spillTex.repeat.set(1, 1); VOLC.tex.push(spillTex);
       const sp = new THREE.Mesh(gS, new THREE.MeshBasicMaterial({ map: spillTex, side: THREE.DoubleSide })); I.group.add(sp); }
     for (let i = 0; i < 10; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0x8a8580, transparent: true, depthWrite: false }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: i < 3 ? 0x6a3a22 : 0x3a3532, transparent: true, depthWrite: false }));
       s.userData = { base: level + 3, off: i / 10, x: I.c.x, z: I.c.y };
       scene.add(s); smokePuffs.push(s);
     }
@@ -2147,7 +2150,14 @@ window.__pgBoot = () => {
         steam(v.x, hi + 0.8, v.z, { col: 0xf8f8f8, size: 5, vy: 2.5, spread: 6, life: 3, rate: 0.12, op: 0.4, near: 1200 }); SPOTS.push({ x: v.x, z: v.z, r: 16 }); }
       { const L = []; for (const p of scatter(I, 45, (x, z, h) => h > X.maxH * 0.35 && h < X.maxH * 0.85 && free(I, x, z, 6) && X.lavaD(x, z) > 20 && X.roadD(x, z) > 6, 6000)) { const s = 2 + Math.random() * 3; L.push(placed(p.x, p.h - 0.5, p.z, s * 0.6, s * (2 + Math.random() * 2), s * 0.6, (Math.random() - 0.5) * 0.3, Math.random() * 6, (Math.random() - 0.5) * 0.3)); colliders.push({ x: p.x, z: p.z, r: s * 0.5 }); }
         inst(G, new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0), Object.assign(new THREE.MeshPhongMaterial({ color: 0x141014, shininess: 100, specular: 0x8a7aa0 }), { userData: { settle: 'sink' } }), L); }   // obsidian spires
-      deadTrees(I, scatter(I, 140, (x, z, h) => h > 6 && h < X.maxH * 0.35 && free(I, x, z, 6) && X.lavaD(x, z) > 18 && X.roadD(x, z) > 5, 8000), 0x1e1a18);   // burnt trees
+      deadTrees(I, scatter(I, 300, (x, z, h) => h > 6 && h < X.maxH * 0.45 && free(I, x, z, 6) && X.lavaD(x, z) > 18 && X.roadD(x, z) > 5, 12000), 0x141110);   // burnt trees
+      // skulls of the drowned forest: bleached, broken stumps and fallen trunks on the ash
+      { const L = []; for (const p of scatter(I, 90, (x, z, h) => h > 5 && h < X.maxH * 0.3 && free(I, x, z, 5) && X.lavaD(x, z) > 14 && X.roadD(x, z) > 4, 6000)) { const s = 0.5 + Math.random() * 0.4, ln = 5 + Math.random() * 6; L.push(placed(p.x, p.h + s * 0.4, p.z, s, ln, s, Math.PI / 2, Math.random() * 6.28, 0)); }
+        inst(G, new THREE.CylinderGeometry(1, 1.2, 1, 6), lam(0x1a1614), L); }
+      // smouldering embers that glow in the ash, and smoke curling off the burnt land
+      for (const p of scatter(I, 26, (x, z, h) => h > 6 && h < X.maxH * 0.5 && X.lavaD(x, z) > 20 && X.roadD(x, z) > 6, 3000)) {
+        const g = grp(G, p.x, p.z, 0, -0.2); const e = mk(new THREE.CircleGeometry(2.4 + Math.random() * 2, 9), new THREE.MeshBasicMaterial({ color: 0xff4a10 }), 0, 0.15, 0, g, -Math.PI / 2); e.userData.settle = 'none';
+        steam(p.x, p.h + 0.5, p.z, { col: 0x3a3532, size: 7, vy: 4, spread: 2, life: 4, rate: 0.25, op: 0.55, near: 1500 }); }
     }
 
     // ===== Mermaid Cove: a sea arch, a waterfall into a pool, giant shells, tide pools, blossom trees, white shell paths =====
@@ -2794,9 +2804,11 @@ window.__pgBoot = () => {
         colliders.push({ x, z, r: 0.8 }); n++;
       }
       const mk = (geo, mat, list) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; I.group.add(im); };
-      mk(OAK_TRUNK_GEO, barkM, trunks); mk(OAK_TRUNK_GEO, barkM, pineTrunks); mk(CROWN_GEO, oakLeafM, crowns); mk(CROWN_GEO, oakLeafM2, crowns2); mk(PINE_GEO, pineM, pines);
+      if (I.kind === 'volcano') { const charM = lam(0x1a1614); mk(OAK_TRUNK_GEO, charM, trunks); mk(OAK_TRUNK_GEO, charM, pineTrunks); }   // Smoke Peak's woods are long dead: charred trunks, no leaves
+      else { mk(OAK_TRUNK_GEO, barkM, trunks); mk(OAK_TRUNK_GEO, barkM, pineTrunks); mk(CROWN_GEO, oakLeafM, crowns); mk(CROWN_GEO, oakLeafM2, crowns2); mk(PINE_GEO, pineM, pines); }
     }
     if (I.kind === 'jungle') buildJungle(I, clear);
+    if (I.kind === 'volcano') { floraBin.leaves = []; floraBin.bushes = []; }   // (palm trunks stand bare: burnt snags)
     flushFlora(I);
   }
   floraBin = null;
@@ -8170,7 +8182,7 @@ window.__pgBoot = () => {
     c = sec('The Ghost Whale' + (onServer ? ' (everyone on the server)' : ''));
     btn(c, 'Raise the Ghost Whale near my ship', () => { whaleAdmin(); closeUI(); });
     c = sec('Natural disasters' + (onServer ? ' (everyone on the server)' : ''));
-    [['Hurricane', 'hurricane'], ['Smoke Peak erupts', 'eruption'], ['Waterspouts', 'spouts']].forEach(([n, k]) => btn(c, n, () => { disAdminFire(k); closeUI(); }));
+    [['Hurricane', 'hurricane'], ['Eruption I: Smoke Peak stirs', 'eruption', 1], ['Eruption II: Smoke Peak erupts', 'eruption', 2], ['Eruption III: The Cataclysm', 'eruption', 3], ['Waterspouts', 'spouts']].forEach(([n, k, tier]) => btn(c, n, () => { disAdminFire(k, tier); closeUI(); }));
     c = sec('Blackwater raid (everyone on the server)');
     btn(c, 'Start a raid', () => { if (window.__mpRaid && window.__mpEnv && window.__mpEnv()) { window.__mpRaid('start'); closeUI(); } else toast('Raids run on the server. Join one first.'); });
     btn(c, 'Start a veteran raid', () => { if (window.__mpRaid && window.__mpEnv && window.__mpEnv()) { window.__mpRaid('start2'); closeUI(); } else toast('Raids run on the server. Join one first.'); });
@@ -13317,6 +13329,14 @@ window.__pgBoot = () => {
   const DCORE = window.DisasterCore;
   const DIS = { list: new Map(), sky: 0, wave: 0, ash: 0, acc: 0, lavaAcc: 0, strikeT: 4, spoutCd: 0, told: new Set(), bombs: [], crater: null };
   const disNow = () => performance.now() / 1000;
+  // an eruption's own size (its tier), else the kind's
+  const disK = E => E.k === 'eruption' ? Object.assign({}, DCORE.KINDS.eruption, DCORE.KINDS.eruption.tiers[E.tier || 2]) : DCORE.KINDS[E.k];
+  // what each tier of eruption does: plume height and width, lava bombs a second (and the share aimed at ships near),
+  // lava rivers, the hurt a bomb does (share of hull + flat; on foot), lava underfoot, the ash, the shaking
+  const ERT = [null,
+    { plume: 1300, pw: 0.6, bombs: 1.2, near: 0.2, flows: 3, bomb: [0.05, 10], bombHurt: 30, lava: 25, ash: 0.55, shake: 0.15, puffs: 22, flowT: 200 },
+    { plume: 2600, pw: 1, bombs: 3, near: 0.17, flows: 6, bomb: [0.09, 15], bombHurt: 45, lava: 35, ash: 0.85, shake: 0.3, puffs: 34, flowT: 150 },
+    { plume: 4300, pw: 1.6, bombs: 6, near: 0.13, flows: 9, bomb: [0.12, 20], bombHurt: 60, lava: 50, ash: 1, shake: 0.6, puffs: 50, flowT: 90 }];
   const disWhere = () => voyAboard() ? { x: ship.x, z: ship.z } : { x: P.pos.x, z: P.pos.z };
   const disCompass = (dx, dz) => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) % 8) + 8) % 8];
   const disSmooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -13326,7 +13346,10 @@ window.__pgBoot = () => {
     const me = disWhere(), age = ev.age || 0;
     if (E.k === 'hurricane') { const p = DCORE.eye(E, Math.max(0, age)), d = Math.hypot(p.x - me.x, p.z - me.z), mid = DCORE.eye(E, DCORE.KINDS.hurricane.dur / 2), cl = Math.hypot(mid.x - me.x, mid.z - me.z);
       toast(`⚠ ${age < 0 ? 'A hurricane is forming' : 'A hurricane is raging'} ${(d / 1000).toFixed(0)} km ${disCompass(p.x - me.x, p.z - me.z)} of ye${cl < 12000 ? ', and its path runs right through these waters' : ''}! It's on the chart: 18 km of wind that tears ships apart. Run from its path, or furl yer sails (S) and hope yer hull holds.`); try { SFX.horn(); } catch (e) {} }
-    else if (E.k === 'eruption') { toast(`⚠ The ground shakes on Smoke Peak: the volcano ${age < 0 ? 'will erupt within two minutes' : 'is erupting'}! Keep clear of the island.`); try { SFX.horn(); } catch (e) {} }
+    else if (E.k === 'eruption') { const tr = E.tier || 2;
+      toast(tr === 3 ? `⚠⚠⚠ THE CATACLYSM: Smoke Peak ${age < 0 ? 'is about to tear itself apart' : 'has blown apart'}! Burning avalanches of ash will race out over the sea. Get 5 km away, NOW.`
+        : tr === 2 ? `⚠⚠ Smoke Peak ${age < 0 ? 'will erupt within two minutes' : 'is erupting'}! Lava bombs and falling ash out to 3 km: keep well clear of the island.`
+        : `⚠ The ground shakes: Smoke Peak ${age < 0 ? 'is stirring' : 'is spitting fire'}. Lava bombs near the island: keep clear.`); try { SFX.horn(); } catch (e) {} }
     else { const d = Math.hypot(E.x - me.x, E.z - me.z); if (d < 6000) toast(`⚠ Waterspouts on the water ${(d / 1000).toFixed(1)} km ${disCompass(E.x - me.x, E.z - me.z)} of ye!`); }
   }
   function disDrop(E) { if (E.objs) { for (const o of E.objs) { scene.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); }); } E.objs = null; } }
@@ -13356,22 +13379,29 @@ window.__pgBoot = () => {
       for (let i = 0; i < 40; i++) { const ang = i / 40 * 6.28, sp = new THREE.Sprite(mat(i % 2 ? 0x2a2e34 : 0x363b42)), sz = 1100 + R() * 400; sp.scale.set(sz, sz * 1.4, 1); sp.position.set(Math.cos(ang) * K.eye * 1.6, 350 + (i % 4) * 520, Math.sin(ang) * K.eye * 1.6); g.add(sp); }
       g.userData.spin = [g]; objs.push(g);
     } else if (E.k === 'eruption') {
-      const C = DIS.crater, g = new THREE.Group(); g.position.set(C.x, C.y, C.z);
-      const plume = []; for (let i = 0; i < 34; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0x2a2522, transparent: true, opacity: 0.9, depthWrite: false, fog: false })); sp.userData.p = i / 34; sp.userData.a = Math.random() * 6.28; g.add(sp); plume.push(sp); }
+      const C = DIS.crater, T = ERT[E.tier || 2], g = new THREE.Group(); g.position.set(C.x, C.y, C.z);
+      const plume = []; for (let i = 0; i < T.puffs; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0x2a2522, transparent: true, opacity: 0.9, depthWrite: false, fog: false })); sp.userData.p = i / T.puffs; sp.userData.a = Math.random() * 6.28; sp.userData.r = Math.random(); g.add(sp); plume.push(sp); }
       g.userData.plume = plume;
-      const glow = new THREE.PointLight(0xff5a1a, 4, 900, 1.5); glow.position.y = 40; g.add(glow);
+      const glow = new THREE.PointLight(0xff5a1a, 3 + E.tier * 2, 900 + E.tier * 500, 1.5); glow.position.y = 40; g.add(glow); g.userData.glow = glow;
       objs.push(g);
-      // lava running down the slopes to the sea, downhill from the crater
+      // lava running down the slopes to the sea, downhill from the crater: more rivers, and wider, the bigger it is
       const lavaM = new THREE.MeshBasicMaterial({ color: 0xff5a14 });
       E.flows = [];
-      for (let k = 0; k < 5; k++) {
-        const a = k / 5 * 6.28 + (E.s % 100) / 30, pts = []; let x = C.x + Math.cos(a) * 40, z = C.z + Math.sin(a) * 40;
+      for (let k = 0; k < T.flows; k++) {
+        const a = k / T.flows * 6.28 + (E.s % 100) / 30, pts = []; let x = C.x + Math.cos(a) * 40, z = C.z + Math.sin(a) * 40;
         for (let i = 0; i < 160; i++) { const h = heightAt(x, z); pts.push(new THREE.Vector3(x, h + 0.6, z)); if (h < 0.5) break;
           let bx = 0, bz = 0, bh = h; for (let j = 0; j < 12; j++) { const b = a + (j - 6) * 0.25, nx = x + Math.cos(b) * 14, nz = z + Math.sin(b) * 14, nh = heightAt(nx, nz); if (nh < bh) { bh = nh; bx = nx; bz = nz; } }
           if (!bx && !bz) { x += Math.cos(a) * 14; z += Math.sin(a) * 14; } else { x = bx; z = bz; } }
         if (pts.length < 4) continue;
-        const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 3, 3.2, 6, false), m = new THREE.Mesh(geo, lavaM); m.frustumCulled = false;
-        geo.setDrawRange(0, 0); scene.add(m); objs.push(m); E.flows.push({ m, pts, n: geo.index.count });
+        const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 3, 2.6 + E.tier * 1.4, 6, false), m = new THREE.Mesh(geo, lavaM); m.frustumCulled = false;
+        geo.setDrawRange(0, 0); scene.add(m); objs.push(m); E.flows.push({ m, pts, n: geo.index.count, w: 4 + E.tier * 2 });
+      }
+      if (E.tier === 3) {
+        // the blast: a ring of shock and ash racing out across the sea
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 96), new THREE.MeshBasicMaterial({ color: 0xd8c8b0, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+        ring.rotation.x = -Math.PI / 2; ring.position.set(C.x, 6, C.z); ring.visible = false; scene.add(ring); objs.push(ring); E.ring = ring;
+        // pyroclastic flows: burning avalanches of ash rolling down the mountain and out over the water
+        E.pyro = []; for (let k = 0; k < 8; k++) { const sps = []; for (let i = 0; i < 24; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: i > 20 ? 0x9a5a30 : i % 3 ? 0x7a6e62 : 0x655b50, transparent: true, opacity: 0, depthWrite: false, fog: false })); sp.userData.j = Math.random(); scene.add(sp); objs.push(sp); sps.push(sp); } E.pyro.push({ a: 0, sps }); }
       }
     } else {
       const K = DCORE.KINDS.spouts; E.cols = [];
@@ -13431,6 +13461,7 @@ window.__pgBoot = () => {
   }
   function findCrater() {
     const I = ISLANDS.find(i => i.name === 'Smoke Peak'); if (!I) return null;
+    if (VOLC.level !== undefined) return { x: I.c.x, z: I.c.y, y: VOLC.level };   // the middle of the lava lake
     let best = { x: I.c.x, z: I.c.y, y: heightAt(I.c.x, I.c.y) };
     for (let r = 0; r < I.r * 0.45; r += 20) for (let a = 0; a < 6.28; a += 0.3) { const x = I.c.x + Math.cos(a) * r, z = I.c.y + Math.sin(a) * r, h = heightAt(x, z); if (h > best.y) best = { x, z, y: h }; }
     return best;
@@ -13449,7 +13480,7 @@ window.__pgBoot = () => {
     const me = disWhere(), aboard = voyAboard() && ship && !ship.sinking, onFoot = !onShip && !sailing && !inInterior && !RIDE.on;
     if ((DIS.spoutCd -= dt) < 0) DIS.spoutCd = 0;
     for (const E of [...DIS.list.values()]) {
-      const K = DCORE.KINDS[E.k], age = disNow() - E.t0;
+      const K = disK(E), age = disNow() - E.t0;
       if (age > K.dur + 3) { disDel(E.id); continue; }
       const on = age >= 0, f = on ? Math.min(1, age / 40, (K.dur - age) / 40) : 0;
       if (E.k === 'hurricane') {
@@ -13483,29 +13514,61 @@ window.__pgBoot = () => {
         } else if (d < K.eye && aboard) tellOnce(E, 'eye', 'Ye\'re in the eye of the hurricane. Blue sky, still water... and the other wall is coming.');
       } else if (E.k === 'eruption') {
         if (!DIS.crater) DIS.crater = findCrater(); const C = DIS.crater; if (!C) continue;
-        const d = Math.hypot(C.x - me.x, C.z - me.z);
-        if (!on) { if (d < 9000 && Math.random() < dt * 3) puff(C.x + (Math.random() - 0.5) * 60, C.y + 10, C.z + (Math.random() - 0.5) * 60, { color: 0x4a4440, size: 30, life: 5, grow: 2, vy: 14, op: 0.6 }); if (d < 6000) SEACTL.shake = Math.max(SEACTL.shake, 0.25); continue; }
-        if (!E.objs && d < 20000) disBuild(E); else if (E.objs && d > 24000) disDrop(E);
-        ash = Math.max(ash, f * disSmooth(9000, 3500, d));
+        const T = ERT[E.tier || 2], tier = E.tier || 2, d = Math.hypot(C.x - me.x, C.z - me.z), mh = ship ? ship.maxHp || 300 : 300;
+        if (!on) { if (d < 9000 && Math.random() < dt * 3) puff(C.x + (Math.random() - 0.5) * 60, C.y + 10, C.z + (Math.random() - 0.5) * 60, { color: 0x4a4440, size: 30, life: 5, grow: 2, vy: 14, op: 0.6 }); if (d < 6000) SEACTL.shake = Math.max(SEACTL.shake, 0.15 + 0.1 * tier); continue; }
+        if (!E.objs && d < 24000) disBuild(E); else if (E.objs && d > 28000) disDrop(E);
+        ash = Math.max(ash, f * T.ash * disSmooth(tier === 3 ? 15000 : 9000, tier === 3 ? 6000 : 3500, d));
         if (E.objs) {
           const g = E.objs[0], grow = Math.min(1, age / 40) * f;
-          for (const sp of g.userData.plume) { const u = sp.userData; u.p = (u.p + dt * 0.035) % 1; const h = u.p * 2300 * grow, sz = (300 + u.p * 1700) * (0.3 + 0.7 * grow);
-            sp.position.set(Math.cos(u.a) * u.p * 260 + u.p * u.p * 600, h + 30, Math.sin(u.a) * u.p * 260); sp.scale.set(sz, sz * 0.8, 1);
-            sp.material.opacity = 0.92 * Math.min(1, u.p * 8) * (1 - Math.max(0, u.p - 0.85) / 0.15); sp.material.color.setHex(u.p < 0.08 ? 0x7a3a1a : 0x2a2522); }
-          if (d < 12000 && Math.random() < dt * 8) puff(C.x + (Math.random() - 0.5) * 80, C.y + 20, C.z + (Math.random() - 0.5) * 80, { color: Math.random() < 0.2 ? 0xff6a1a : 0x2a2624, size: 40 + Math.random() * 30, life: 5, grow: 2.5, vy: 30 + Math.random() * 20, op: 0.7 });
-          for (const F of E.flows || []) F.m.geometry.setDrawRange(0, Math.floor(F.n * Math.min(1, age / 150)));
+          // the plume: straight up out of the crater, billowing wider as it climbs, its foot lit orange from the vent
+          for (const sp of g.userData.plume) { const u = sp.userData; u.p = (u.p + dt * 0.035) % 1; const h = u.p * T.plume * grow, sz = (260 + u.p * 1700) * T.pw * (0.3 + 0.7 * grow);
+            const spread = u.p * 220 * T.pw * u.r;
+            sp.position.set(Math.cos(u.a) * spread + u.p * u.p * 120, h + 30, Math.sin(u.a) * spread); sp.scale.set(sz, sz * 0.8, 1);
+            sp.material.opacity = 0.92 * Math.min(1, u.p * 8) * (1 - Math.max(0, u.p - 0.85) / 0.15); sp.material.color.setHex(u.p < 0.07 ? 0xc8501a : u.p < 0.14 ? 0x6a3218 : 0x2a2522); }
+          g.userData.glow.intensity = (3 + tier * 2) * (0.75 + 0.25 * Math.sin(t * 7)) * f;
+          if (d < 12000 && Math.random() < dt * 4 * tier) puff(C.x + (Math.random() - 0.5) * 80, C.y + 20, C.z + (Math.random() - 0.5) * 80, { color: Math.random() < 0.3 ? 0xff6a1a : 0x2a2624, size: 40 + Math.random() * 30 * tier, life: 5, grow: 2.5, vy: 30 + Math.random() * 20 * tier, op: 0.7 });
+          for (const F of E.flows || []) F.m.geometry.setDrawRange(0, Math.floor(F.n * Math.min(1, age / T.flowT)));
+          // lightning crackling in the ash cloud
+          if (tier >= 2 && d < 14000 && Math.random() < dt * 0.25 * tier) { const a = Math.random() * 6.28, r = Math.random() * 350 * T.pw; strikeAt(C.x + Math.cos(a) * r, C.z + Math.sin(a) * r); }
         }
-        if (d < 6000) SEACTL.shake = Math.max(SEACTL.shake, 0.18 * f);
+        if (d < 8000 + tier * 2000) SEACTL.shake = Math.max(SEACTL.shake, T.shake * f * (1 - d / (8000 + tier * 2000)));
+        // tier III: the blast as it begins, and then the burning avalanches, wave after wave
+        if (tier === 3) {
+          if (!E.blast) { E.blast = true;
+            if (age < 8) { SEACTL.shake = Math.max(SEACTL.shake, 2.5); try { SFX.crash({ x: C.x, z: C.z }); SFX.crash({ x: me.x, z: me.z }); } catch (e) {}
+              for (let k = 0; k < 30; k++) puff(C.x + (Math.random() - 0.5) * 200, C.y + Math.random() * 200, C.z + (Math.random() - 0.5) * 200, { color: k % 3 ? 0x3a302a : 0xff7a2a, size: 150 + Math.random() * 150, life: 6, grow: 3, vx: (Math.random() - 0.5) * 120, vy: 40 + Math.random() * 60, vz: (Math.random() - 0.5) * 120, op: 0.85 });
+              if (aboard && d < 4500) { damageShip(ship, Math.round(mh * 0.3 * (1 - d / 4500))); ship.krJolt = 3; ship.krRz = (ship.krRz || 0) + 0.45; if (onShip || sailing) hurtPlayer(Math.round(25 * (1 - d / 4500)) + 5); toast('The blast hits ye like a wall! Masts groan, timbers split!'); }
+              else if (onFoot && d < 2500) { hurtPlayer(Math.round(70 * (1 - d / 2500)) + 10); P.vy = 18; P.grounded = false; toast('The mountain explodes! The blast hurls ye through the air!'); } } }
+          if (E.ring) { const ra = Math.min(1, age / 9); E.ring.visible = age < 10; E.ring.scale.setScalar(80 + ra * 4500); E.ring.material.opacity = 0.65 * (1 - ra); }
+          if (E.pyro) {
+            const cyc = 75, k0 = Math.floor((age - 15) / cyc), ph = (age - 15) - k0 * cyc;   // a fresh wave every 75 s, from 15 s in
+            E.pyro.forEach((F, k) => {
+              if (k0 >= 0 && F.wave !== k0) { F.wave = k0; F.a = (k / E.pyro.length) * 6.28 + Math.random() * 0.6 + k0 * 0.37; }
+              const run = k0 >= 0 && age < K.dur - 20, front = run ? Math.min(2800, ph * 75) : 0, fade = !run ? 0 : ph < 40 ? 1 : Math.max(0, 1 - (ph - 40) / 20);
+              F.sps.forEach((sp, i) => { const u = (i + 1) / F.sps.length, r = front * (0.25 + 0.75 * u) + Math.sin(t + sp.userData.j * 9) * 20, x = C.x + Math.cos(F.a + (sp.userData.j - 0.5) * 0.12) * r, z = C.z + Math.sin(F.a + (sp.userData.j - 0.5) * 0.12) * r;
+                const sz = (200 + u * 260 + sp.userData.j * 120) * (0.4 + 0.6 * Math.min(1, front / 700)); sp.position.set(x, Math.max(0, heightAt(x, z)) + sz * 0.22 + sp.userData.j * 40, z); sp.scale.set(sz, sz * 0.62, 1); sp.material.opacity = 0.9 * fade * (front > 30 ? 1 : 0); });
+              if (fade < 0.3 || front < 100) return;
+              // caught in it: ship or captain, anywhere along it
+              const ax = Math.cos(F.a), az = Math.sin(F.a), rx = me.x - C.x, rz = me.z - C.z, along = rx * ax + rz * az, off = Math.abs(rx * az - rz * ax);
+              if (along > front * 0.2 && along < front + 80 && off < 140 + along * 0.05) {
+                if (aboard) { disShipHurt(mh * 0.045 * dt); if (onShip || sailing) { DIS.lavaAcc += 8 * dt; } tellOnce(E, 'pyro' + k0, 'A burning avalanche of ash rolls over yer ship! Her timbers are scorching: get out of it!'); }
+                else if (onFoot) { DIS.lavaAcc += 40 * dt; tellOnce(E, 'pyrof' + k0, 'The burning cloud engulfs ye! RUN!'); }
+                if (DIS.lavaAcc >= 1) { const n = Math.floor(DIS.lavaAcc); DIS.lavaAcc -= n; hurtPlayer(n); } }
+            }); }
+        }
+        // ash and cinders falling on the decks (tier II and III)
+        if (tier >= 2 && aboard && d < K.R) { disShipHurt(mh * 0.0006 * (tier - 1) * f * (1 - d / K.R) * dt); tellOnce(E, 'ash', 'Hot ash and cinders rain down on the deck: the sails are scorching. Get clear of the mountain!'); }
+        if (tier >= 2 && onFoot && !inInterior && d < 1400) { DIS.lavaAcc += 1.5 * (tier - 1) * f * dt; if (DIS.lavaAcc >= 1) { const n = Math.floor(DIS.lavaAcc); DIS.lavaAcc -= n; hurtPlayer(n); } tellOnce(E, 'choke', 'The ash is choking ye! Get off the mountain, or get indoors!'); }
         // lava bombs, thrown out across the island and the sea round it (and some at ye, if ye're close)
-        if (d < 9000 && Math.random() < dt * 1.6 * f) {
-          const near = d < K.R && Math.random() < 0.35, a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * K.R;
-          const tx = near ? me.x + (Math.random() - 0.5) * 50 : C.x + Math.cos(a) * r, tz = near ? me.z + (Math.random() - 0.5) * 50 : C.z + Math.sin(a) * r;
-          const m = new THREE.Mesh(new THREE.SphereGeometry(2.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff7a1a })); scene.add(m);
-          DIS.bombs.push({ m, x0: C.x, y0: C.y + 20, z0: C.z, x1: tx, z1: tz, t: 0, T: 3.5 + Math.random() * 2.5 });
+        if (d < 9000 + tier * 2000 && Math.random() < dt * T.bombs * f) {
+          const near = d < K.R && Math.random() < T.near, a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * K.R;
+          const tx = near ? me.x + (Math.random() - 0.5) * 60 : C.x + Math.cos(a) * r, tz = near ? me.z + (Math.random() - 0.5) * 60 : C.z + Math.sin(a) * r;
+          const m = new THREE.Mesh(new THREE.SphereGeometry(1.6 + tier * 0.9, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff7a1a })); scene.add(m);
+          DIS.bombs.push({ m, x0: C.x, y0: C.y + 20, z0: C.z, x1: tx, z1: tz, t: 0, T: 3.5 + Math.random() * 2.5 + Math.hypot(tx - C.x, tz - C.z) / 2500, tier, arc: 260 + Math.hypot(tx - C.x, tz - C.z) * 0.12 });
         }
         // lava underfoot burns
-        if (onFoot && E.flows) { let hot = false; for (const F of E.flows) { const n = Math.floor(F.pts.length * Math.min(1, age / 150)); for (let i = 0; i < n && !hot; i++) if (Math.hypot(F.pts[i].x - P.pos.x, F.pts[i].z - P.pos.z) < 5) hot = true; }
-          if (hot) { DIS.lavaAcc += 18 * dt; if (DIS.lavaAcc >= 1) { const k = Math.floor(DIS.lavaAcc); DIS.lavaAcc -= k; hurtPlayer(k); } tellOnce(E, 'lava', 'Lava! Get off it!'); } }
+        if (onFoot && E.flows) { let hot = false; for (const F of E.flows) { const n = Math.floor(F.pts.length * Math.min(1, age / T.flowT)); for (let i = 0; i < n && !hot; i++) if (Math.hypot(F.pts[i].x - P.pos.x, F.pts[i].z - P.pos.z) < F.w) hot = true; }
+          if (hot) { DIS.lavaAcc += T.lava * dt; if (DIS.lavaAcc >= 1) { const k = Math.floor(DIS.lavaAcc); DIS.lavaAcc -= k; hurtPlayer(k); } tellOnce(E, 'lava', 'Lava! Get off it!'); } }
       } else {   // waterspouts
         const d = Math.hypot(E.x - me.x, E.z - me.z);
         if (!E.objs && d < 7000) disBuild(E); else if (E.objs && d > 8000) disDrop(E);
@@ -13525,21 +13588,27 @@ window.__pgBoot = () => {
     // lava bombs in flight
     for (let i = DIS.bombs.length - 1; i >= 0; i--) {
       const B = DIS.bombs[i]; B.t += dt; const u = Math.min(1, B.t / B.T), x = B.x0 + (B.x1 - B.x0) * u, z = B.z0 + (B.z1 - B.z0) * u;
-      const gy = Math.max(0, heightAt(B.x1, B.z1)), y = B.y0 + (gy - B.y0) * u + Math.sin(u * Math.PI) * 260;
+      const gy = Math.max(0, heightAt(B.x1, B.z1)), y = B.y0 + (gy - B.y0) * u + Math.sin(u * Math.PI) * (B.arc || 260);
       B.m.position.set(x, y, z); if (Math.random() < 0.5) puff(x, y, z, { color: 0x3a3430, size: 3, life: 1, grow: 1.5, op: 0.6 });
       if (u < 1) continue;
       scene.remove(B.m); B.m.geometry.dispose(); DIS.bombs.splice(i, 1);
       for (let k = 0; k < 8; k++) puff(B.x1, gy + 1, B.z1, { color: k % 2 ? 0xff7a1a : 0x2a2624, size: 3 + Math.random() * 3, life: 1.2, grow: 1.4, vx: (Math.random() - 0.5) * 12, vy: 4 + Math.random() * 6, vz: (Math.random() - 0.5) * 12, op: 0.85 });
       if (gy <= 0.5) try { SFX.splash({ x: B.x1, z: B.z1 }, true); } catch (e) {}
-      if (aboard && Math.hypot(B.x1 - ship.x, B.z1 - ship.z) < ship.T.L * 0.5) { damageShip(ship, 30); toast('A lava bomb crashes onto yer deck!'); if ((onShip || sailing) && Math.random() < 0.5) hurtPlayer(10); }
-      else if (onFoot && Math.hypot(B.x1 - P.pos.x, B.z1 - P.pos.z) < 7) { hurtPlayer(25); toast('A lava bomb lands right beside ye!'); }
+      const BT = ERT[B.tier || 2];
+      if (aboard && Math.hypot(B.x1 - ship.x, B.z1 - ship.z) < ship.T.L * 0.5 + 4) { damageShip(ship, Math.round((ship.maxHp || 300) * BT.bomb[0] + BT.bomb[1])); ship.krJolt = Math.max(ship.krJolt || 0, 1.5); toast('A lava bomb crashes onto yer deck! Fire on the deck!'); if ((onShip || sailing) && Math.random() < 0.6) hurtPlayer(10 + 5 * (B.tier || 2)); }
+      else if (onFoot && Math.hypot(B.x1 - P.pos.x, B.z1 - P.pos.z) < 6 + 2 * (B.tier || 2)) { hurtPlayer(BT.bombHurt); toast('A lava bomb lands right beside ye!'); }
     }
+    // Smoke Peak never sleeps: a pall of ash hangs over it, embers drift up from the crater, and the ground grumbles
+    if (!inInterior && !DUN.on) { if (!DIS.crater) DIS.crater = findCrater(); const C = DIS.crater;
+      if (C) { const dv = Math.hypot(C.x - me.x, C.z - me.z); ash = Math.max(ash, 0.32 * disSmooth(3200, 1100, dv));
+        if (dv < 3500 && Math.random() < dt * 6) { const a = Math.random() * 6.28, r = Math.random() * 25; puff(C.x + Math.cos(a) * r, C.y + 4, C.z + Math.sin(a) * r, { color: Math.random() < 0.5 ? 0xff6a1a : 0xffa040, size: 1.5 + Math.random() * 2, life: 3, grow: 0.6, vx: (Math.random() - 0.5) * 8, vy: 22 + Math.random() * 20, vz: (Math.random() - 0.5) * 8, op: 0.95 }); }
+        if (dv < 1600 && Math.random() < dt * 0.04) { SEACTL.shake = Math.max(SEACTL.shake, 0.35); tellOnce({ id: 'smokepk' }, Math.floor(disNow() / 600), 'The ground rumbles under Smoke Peak...'); } } }
     DIS.sky = sky; DIS.wave = wave; DIS.ash = ash;
   }
   // the chart: the hurricane, where it's bound and how far its winds reach; the volcano; the spouts
   function drawDisasters(ctx, S, big) {
     for (const E of DIS.list.values()) {
-      const K = DCORE.KINDS[E.k], age = disNow() - E.t0, rad = (x, z, r) => { const [a] = S(x, z), [b] = S(x + r, z); return Math.max(4, Math.abs(b - a)); };
+      const K = disK(E), age = disNow() - E.t0, rad = (x, z, r) => { const [a] = S(x, z), [b] = S(x + r, z); return Math.max(4, Math.abs(b - a)); };
       if (E.k === 'hurricane') {
         const p = DCORE.eye(E, age), q = DCORE.eye(E, K.dur), [x, y] = S(p.x, p.z), [x2, y2] = S(q.x, q.z), r = rad(p.x, p.z, K.R);
         ctx.strokeStyle = 'rgba(220,230,240,.8)'; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
@@ -13549,15 +13618,15 @@ window.__pgBoot = () => {
       } else if (E.k === 'eruption') {
         const C = DIS.crater || findCrater(); if (!C) continue; DIS.crater = C; const [x, y] = S(C.x, C.z), r = rad(C.x, C.z, K.R);
         ctx.strokeStyle = age < 0 ? 'rgba(255,170,60,.9)' : '#ff4a1a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
-        if (big) { ctx.font = 'bold 12px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd0a0'; ctx.fillText(age < 0 ? `Eruption (in ${Math.ceil(-age)} s)` : 'Erupting!', x, y - r - 6); }
+        if (big) { ctx.font = 'bold 12px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd0a0'; ctx.fillText(`${['', 'I', 'II', 'III'][E.tier || 2]} · ${age < 0 ? `${K.name} (in ${Math.ceil(-age)} s)` : K.name}`, x, y - r - 6); }
       } else { for (let i = 0; i < K.n; i++) { const p = DCORE.spout(E, i, Math.max(0, age)), [x, y] = S(p.x, p.z); ctx.fillStyle = '#e8eef4'; ctx.beginPath(); ctx.arc(x, y, big ? 4 : 2.5, 0, 7); ctx.fill(); } if (big) { const [x, y] = S(E.x, E.z); ctx.font = 'italic 11px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8eef4'; ctx.fillText('Waterspouts', x, y); } }
     }
   }
   // admin: one now
-  function disAdminFire(k) {
-    if (window.__mpDis && voyOnline()) { window.__mpDis(k); return; }
+  function disAdminFire(k, tier) {
+    if (window.__mpDis && voyOnline()) { window.__mpDis(k, tier); return; }
     const near = ship ? { x: ship.x, z: ship.z, h: ship.heading } : { x: P.pos.x, z: P.pos.z, h: 0 };
-    DIS.sched.fire(k, k === 'eruption' ? 20 : 0, k === 'eruption' ? undefined : { near, shift: k === 'hurricane' ? DCORE.KINDS.hurricane.dur * (0.5 - (DCORE.KINDS.hurricane.R + 2500) / DCORE.KINDS.hurricane.path) : 0 });
+    DIS.sched.fire(k, k === 'eruption' ? 20 : 0, k === 'eruption' ? { tier } : { near, shift: k === 'hurricane' ? DCORE.KINDS.hurricane.dur * (0.5 - (DCORE.KINDS.hurricane.R + 2500) / DCORE.KINDS.hurricane.path) : 0 });
   }
   // the chart: things spotted at sea, treasure maps' X, where yer passengers are bound
   function drawVoyage(ctx, S, big) {
@@ -13981,6 +14050,7 @@ window.__pgBoot = () => {
     cFogC.copy(cGray).lerp(cTmp.setHex(0xc9cfd4).multiplyScalar(0.12 + 0.88 * day), Wx.fog);
     cHor.lerp(cFogC, ov);
     if (flash) { cTop.lerp(cTmp.setHex(0xcfd8ff), flash * 0.5); cHor.lerp(cTmp.setHex(0xffffff), flash * 0.7); }
+    { const da = DIS.ash || 0; if (da > 0.01) { cTmp.setHex(0x4a3a30).multiplyScalar(0.25 + 0.75 * day); cHor.lerp(cTmp, da * 0.8); cTop.lerp(cTmp.setHex(0x2a2220).multiplyScalar(0.3 + 0.7 * day), da * 0.75); } }   // volcanic ash: a brown-black murk
     SKY_TOP.copy(cTop); SKY_HORIZON.copy(cHor); scene.fog.color.copy(cHor);
     const fogFar = 5600 * (1 - 0.82 * Wx.fog) * (1 - 0.35 * Wx.rain);
     scene.fog.far = fogFar; scene.fog.near = fogFar * 0.1; oceanMat.uniforms.fogDist.value = fogFar * 0.68;
@@ -20193,7 +20263,7 @@ window.__pgBoot = () => {
       };
       window.__mpLvDmg = n => { if (online()) MP.room.emit('lvdmg', { dmg: Math.round(n), big: window.__bigShot ? 1 : 0 }).catch(() => {}); };
       window.__mpPeerShip = id => { const q = MP.peers.get(id); return q && q.ship && q.tgt && q.tgt.sh ? q.ship : null; };
-      window.__mpDis = k => { let key = ''; try { key = localStorage.getItem('pg_admin_key') || ''; } catch (e) {} MP.room.emit('disadmin', { k, key }).catch(() => {}); };
+      window.__mpDis = (k, tier) => { let key = ''; try { key = localStorage.getItem('pg_admin_key') || ''; } catch (e) {} MP.room.emit('disadmin', { k, key, tier }).catch(() => {}); };
       window.__mpEclaim = id => { if (online()) MP.room.emit('eclaim', { id }).catch(() => {}); };
       window.__mpFgain = (isl, pts, f) => { if (online()) MP.room.emit('fgain', { isl, pts, f }).catch(() => {}); };
       MP.room.on('war', m => { if (m.peer !== 'server' || !m.data) return; try { setWarView(m.data); } catch (e) {} });
@@ -21394,9 +21464,9 @@ window.__pgBoot = () => {
     // volcano smoke
     for (const s of smokePuffs) {
       const u = (t * 0.05 + s.userData.off) % 1;
-      s.position.set(s.userData.x + u * 60, s.userData.base + u * 140, s.userData.z + u * 25);
-      const sc = 30 + u * 120; s.scale.set(sc, sc * 0.7, 1);
-      s.material.opacity = Math.sin(u * Math.PI) * 0.75;
+      s.position.set(s.userData.x + u * 90, s.userData.base + u * 420, s.userData.z + u * 40);
+      const sc = 50 + u * 320; s.scale.set(sc, sc * 0.75, 1);
+      s.material.opacity = Math.sin(u * Math.PI) * 0.85;
     }
 
     // npcs
