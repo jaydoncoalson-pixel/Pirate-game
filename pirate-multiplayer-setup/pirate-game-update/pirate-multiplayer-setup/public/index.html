@@ -12533,7 +12533,7 @@ window.__pgBoot = () => {
       addProp(ch, 'blade');
       (m.deckCrew || (m.deckCrew = [])).push({ ch, lp: ch.root.position, facing: ch.root.rotation.y });
     }
-    const r = Object.assign(m, { home: { x, z }, maxHp: gal ? 520 : 230, galleon: gal, british, war, hostile: false, wp: Math.random() * 6.28, reload: { 1: 0, '-1': 0 }, steer: 0 });
+    const r = Object.assign(m, { home: { x, z }, maxHp: gal ? 520 : 230, galleon: gal, british, war, hostile: false, wp: Math.random() * 6.28, reload: { 1: 0, '-1': 0 }, steer: 0, pitch: 0, roll: 0 });
     const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = raiderName(r) + '<div class="ehp"><div></div></div>'; tagLayer.appendChild(tag);
     r.tag = tag; r.bar = tag.querySelector('.ehp div');
     if (raid) { r.raid = true; r.state = 'gone'; r.respawnT = Infinity; tag.style.display = 'none'; }
@@ -12573,6 +12573,7 @@ window.__pgBoot = () => {
     const T = r.T, L = T.L, B = T.B, sx = Math.sin(r.heading), sz = Math.cos(r.heading);
     const hC = waveHeight(r.x, r.z, t), hF = waveHeight(r.x + sx * L * 0.4, r.z + sz * L * 0.4, t), hB = waveHeight(r.x - sx * L * 0.4, r.z - sz * L * 0.4, t);
     const hR = waveHeight(r.x + sz * B * 0.5, r.z - sx * B * 0.5, t), hL = waveHeight(r.x - sz * B * 0.5, r.z + sx * B * 0.5, t);
+    if (!Number.isFinite(r.pitch)) r.pitch = 0; if (!Number.isFinite(r.roll)) r.roll = 0;   // (one bad value here and the whole ship vanishes)
     r.pitch += (-Math.atan((hF - hB) / (L * 0.8)) * 0.8 - r.pitch) * Math.min(1, dt * 3);
     r.roll += (Math.atan((hR - hL) / B) * 0.8 + r.steer * 0.06 - r.roll) * Math.min(1, dt * 3);
     r.group.position.set(r.x, hC * 0.8 - 0.1, r.z); r.group.rotation.set(r.pitch, r.heading, r.roll);
