@@ -9646,12 +9646,24 @@ window.__pgBoot = () => {
   // and Arsenal (what ye own, to equip). Ye craft at Tom's forge on Gull Island, or anywhere aboard yer own ship.
   // The everyday recipes are known from the start; the finer ones must be found: in Blackwater strongboxes, fort
   // treasuries, buried treasure, wrecks, and the hoards of the great sea beasts.
+  // The stronger the weapon, the harder it is to make: more of everything, the dangerous stuff (fire gems, Blackwater
+  // steel), and parts from bigger and bigger monsters. Tier 1 is the smith's everyday work; tier 5 takes the great beasts.
+  const WEAP_TIER = {
+    'sword:steel': 1, 'sword:axe': 1, 'sword:scimitar': 2, 'sword:rapier': 2, 'sword:saber': 3, 'sword:golden': 4, 'sword:flame': 5,
+    'pistol:navy': 1, 'pistol:twin': 2, 'pistol:blunder': 2, 'pistol:pepper': 3, 'pistol:duelist': 4, 'pistol:thunder': 5,
+  };
+  const weapTier = (kind, id) => { const it = (kind === 'sword' ? SWORDS : PISTOLS)[id]; return WEAP_TIER[kind + ':' + id] || (it && it.legendary ? 5 : 1); };
   const RECIPE_COST = {
-    // the plain ones are plain; everything finer needs a part cut from a monster
-    'sword:steel': [{ iron: 3, wood: 1 }, 80], 'sword:axe': [{ iron: 4, wood: 2, hide: 1 }, 60], 'sword:rapier': [{ iron: 3, pearl: 2, hide: 1 }, 150], 'sword:scimitar': [{ iron: 4, pearl: 1, fang: 1 }, 120],
-    'sword:saber': [{ steel: 4, iron: 2, fang: 2, hide: 1 }, 250], 'sword:golden': [{ pearl: 6, steel: 2, amber: 1, ink: 1 }, 500], 'sword:flame': [{ gem: 2, steel: 4, horn: 1, scale: 2 }, 400],
-    'pistol:navy': [{ iron: 3, wood: 1 }, 90], 'pistol:twin': [{ iron: 4, wood: 2, hide: 1 }, 160], 'pistol:blunder': [{ iron: 4, steel: 1, wood: 2, hide: 2 }, 140],
-    'pistol:pepper': [{ steel: 3, iron: 3, fang: 2 }, 260], 'pistol:duelist': [{ steel: 4, pearl: 3, ink: 1 }, 420], 'pistol:thunder': [{ gem: 2, steel: 4, tooth: 2, scale: 2 }, 650],
+    'sword:steel': [{ iron: 3, wood: 1 }, 80], 'sword:axe': [{ iron: 4, wood: 2 }, 70],
+    'sword:scimitar': [{ iron: 5, pearl: 1, hide: 1, fang: 1 }, 200], 'sword:rapier': [{ iron: 4, pearl: 2, hide: 2 }, 180],
+    'sword:saber': [{ steel: 5, iron: 3, gem: 1, hide: 2, fang: 2 }, 450],
+    'sword:golden': [{ pearl: 8, steel: 4, gem: 1, fang: 2, ink: 2, amber: 1 }, 900],
+    'sword:flame': [{ gem: 4, steel: 6, scale: 3, horn: 2, tooth: 1 }, 1600],
+    'pistol:navy': [{ iron: 3, wood: 1 }, 90],
+    'pistol:twin': [{ iron: 5, wood: 2, hide: 2 }, 200], 'pistol:blunder': [{ iron: 5, steel: 1, wood: 2, hide: 2 }, 220],
+    'pistol:pepper': [{ steel: 5, iron: 3, gem: 1, fang: 3 }, 480],
+    'pistol:duelist': [{ steel: 5, pearl: 5, gem: 1, scale: 2, ink: 2 }, 950],
+    'pistol:thunder': [{ gem: 4, steel: 6, scale: 3, tooth: 3, horn: 1 }, 1800],
   };
   const RECIPE_FREE = ['sword:steel', 'sword:axe', 'sword:rapier', 'sword:scimitar', 'pistol:navy', 'pistol:twin'];
   const RECIPE_HUNT = Object.keys(RECIPE_COST).filter(k => !RECIPE_FREE.includes(k));
@@ -9663,8 +9675,9 @@ window.__pgBoot = () => {
   // a recipe found somewhere: one ye don't know yet, if there's one left
   function findRecipe(chance, where) {
     if (Math.random() > chance) return false;
-    const left = RECIPE_HUNT.filter(k => !recipeKnown(k)); if (!left.length) return false;
-    const k = left[Math.floor(Math.random() * left.length)]; STATE.recipes.push(k); save();
+    const left = RECIPE_HUNT.filter(k => !recipeKnown(k) && (chance >= 0.5 || WEAP_TIER[k] < 5)); if (!left.length) return false;
+    let tot = 0; const w = left.map(k => (tot += 1 / (WEAP_TIER[k] * WEAP_TIER[k])));   // the finer the weapon, the rarer its recipe
+    const r = Math.random() * tot, k = left[w.findIndex(c => c >= r)]; STATE.recipes.push(k); save();
     setTimeout(() => { toast(`📜 ${where}: a recipe for the ${craftItem(k).name}! It's in yer crafting menu (I).`); try { SFX.quest(); } catch (e) {} }, 900);
     return true;
   }
@@ -9677,20 +9690,22 @@ window.__pgBoot = () => {
   }
   const costHtml = (c, g) => Object.entries(c).map(([k, v]) => `<span class="${(STATE.mats[k] || 0) >= v ? '' : 'no'}" title="${MATS[k].name}: ${MATS[k].from}">${MATS[k].part ? '☠ ' : ''}${v} ${MATS[k].name.toLowerCase()}</span>`).concat(`<span class="${STATE.gold >= g ? '' : 'no'}">${g.toLocaleString()} gold</span>`).join(' · ');
   function weapUpgCost(kind, id, t) {
-    const it = (kind === 'sword' ? SWORDS : PISTOLS)[id], G = it && it.gold > 0 && !it.legendary ? it.gold : 800;
-    if (t === 1) return [{ iron: 3, wood: 2, hide: 1 }, Math.round((G * 0.6 + 100) / 10) * 10];
-    if (t === 2) return [{ steel: 3, fang: 2, pearl: 1 }, Math.round((G * 1.2 + 300) / 10) * 10];
+    // a finer weapon takes more of everything to improve (tier 1 ×1 ... tier 5 ×3), and legendaries are tier 5
+    const it = (kind === 'sword' ? SWORDS : PISTOLS)[id], G = it && it.gold > 0 && !it.legendary ? it.gold : 2000, m = 1 + (weapTier(kind, id) - 1) * 0.5;
+    const sc = c => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Math.ceil(v * m)]));
+    if (t === 1) return [sc({ iron: 3, wood: 2, hide: 1 }), Math.round((G * 0.6 + 100) / 10) * 10];
+    if (t === 2) return [sc({ steel: 3, fang: 2, pearl: 1 }), Math.round((G * 1.2 + 300) / 10) * 10];
     // the last step takes a trophy from one of the great beasts: which one depends on the weapon
     const big = ['tooth', 'ink', 'horn', 'amber'][[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 4];
-    return [{ scale: 3, gem: 1, [big]: 1 }, Math.round((G * 2.5 + 800) / 10) * 10];
+    return [sc({ scale: 3, gem: 1, [big]: 1 }), Math.round((G * 2.5 + 800) / 10) * 10];
   }
   const CRAFT = { tab: 'craft', job: null };
   // the work takes a few seconds at the bench; the materials go when it's done
-  function craftDo(label, cost, gold, done) {
+  function craftDo(label, cost, gold, done, tier = 1) {
     if (CRAFT.job) return;
     const at = craftStation(); if (!at) { toast("Ye can only craft at Tom's forge on Gull Island, or aboard yer own ship."); return; }
     if (!haveMats(cost) || STATE.gold < gold) { toast('Ye don\'t have what that takes.'); return; }
-    CRAFT.job = { label, t0: performance.now() }; renderForge(); try { SFX.anvil(); } catch (e) {}
+    const ms = 1600 + tier * 1100; CRAFT.job = { label, t0: performance.now(), ms }; renderForge(); try { SFX.anvil(); } catch (e) {}
     setTimeout(() => {
       CRAFT.job = null;
       if (!craftStation() || !haveMats(cost) || STATE.gold < gold) { toast('The work is spoiled: ye left the bench.'); if (uiOpen === 'forge') renderForge(); return; }
@@ -9698,7 +9713,7 @@ window.__pgBoot = () => {
       if (gold) addGold(-gold, label);
       done(); save(); try { SFX.anvil(); } catch (e) {}
       if (uiOpen === 'forge') renderForge();
-    }, 2600);
+    }, ms);
   }
   function craftCard(host, { title, sub, stats, cost, gold, btn, ok, onClick, icon, locked }) {
     const card = document.createElement('div'); card.className = 'sword'; if (locked) card.style.opacity = '0.7';
@@ -9712,16 +9727,16 @@ window.__pgBoot = () => {
       const h = document.createElement('h3'); h.style.cssText = 'margin:10px 0 6px'; h.textContent = kind === 'sword' ? 'Swords' : 'Pistols'; host.appendChild(h);
       for (const k of Object.keys(RECIPE_COST).filter(k => k.startsWith(kind))) {
         const it = craftItem(k), id = k.split(':')[1], known = recipeKnown(k), own = craftOwned(k);
-        if (!known) { craftCard(host, { title: '??? <span style="font-size:12px;opacity:.7">(recipe not found)</span>', sub: 'Recipes turn up in Blackwater strongboxes and fort treasuries, buried treasure, ships in distress, sunk galleons, and the hoards of the great sea beasts.', btn: 'Locked', ok: false, locked: true }); continue; }
+        if (!known) { craftCard(host, { title: `??? <span style="color:#b07a1a;font-size:12px">${'★'.repeat(WEAP_TIER[k])}${'☆'.repeat(5 - WEAP_TIER[k])}</span> <span style="font-size:12px;opacity:.7">(recipe not found${WEAP_TIER[k] >= 5 ? ': only the greatest hoards hold this one' : ''})</span>`, sub: 'Recipes turn up in Blackwater strongboxes and fort treasuries, buried treasure, ships in distress, sunk galleons, and the hoards of the great sea beasts.', btn: 'Locked', ok: false, locked: true }); continue; }
         const stats = kind === 'sword' ? `<span>Damage <b>${it.dmg}</b></span><span>Speed <b>${it.cool < 0.35 ? 'Very fast' : it.cool < 0.55 ? 'Normal' : 'Slow'}</b></span><span>Reach <b>${it.reach}</b></span>` : `<span>Damage <b>${it.pellets ? it.dmg + ' × ' + it.pellets : it.dmg}</b></span><span>Shots <b>${it.rounds}</b></span><span>Reload <b>${it.reload.toFixed(1)}s</b></span>`;
-        craftCard(host, { title: it.name, sub: it.desc, stats, cost: own ? null : it.cost, gold: it.gold, btn: own ? 'Owned' : CRAFT.job ? '…' : 'Craft', ok: !own && !CRAFT.job && !!craftStation() && haveMats(it.cost) && STATE.gold >= it.gold,
+        craftCard(host, { title: `${it.name} <span style="color:#b07a1a;font-size:12px" title="Tier ${WEAP_TIER[k]} of 5: the stronger the weapon, the harder it is to make">${'★'.repeat(WEAP_TIER[k])}${'☆'.repeat(5 - WEAP_TIER[k])}</span>`, sub: it.desc, stats, cost: own ? null : it.cost, gold: it.gold, btn: own ? 'Owned' : CRAFT.job ? '…' : 'Craft', ok: !own && !CRAFT.job && !!craftStation() && haveMats(it.cost) && STATE.gold >= it.gold,
           icon: cv => (kind === 'sword' ? drawSwordIcon : drawPistolIcon)(cv, it.look),
-          onClick: () => craftDo(`Crafted a ${it.name}`, it.cost, it.gold, () => { if (kind === 'sword') { STATE.swords.push(id); STATE.sword = id; refreshBlade(); onSwordChanged(); } else { STATE.pistols.push(id); pistolEquip(id); } toast(`Ye've made a ${it.name}! It's in hand.`); }) });
+          onClick: () => craftDo(`Crafted a ${it.name}`, it.cost, it.gold, () => { if (kind === 'sword') { STATE.swords.push(id); STATE.sword = id; refreshBlade(); onSwordChanged(); } else { STATE.pistols.push(id); pistolEquip(id); } toast(`Ye've made a ${it.name}! It's in hand.`); }, weapTier(kind, id)) });
       }
     }
   }
   function renderUpgrade(host) {
-    host.insertAdjacentHTML('beforeend', '<p class="note" style="margin:0 0 10px">Each step is +10% damage (and a pistol loads 6% faster). +1 takes sharkskin, +2 Blackwater steel and serpent fangs, +3 a trophy from one of the great sea beasts.</p>');
+    host.insertAdjacentHTML('beforeend', '<p class="note" style="margin:0 0 10px">Each step is +10% damage (and a pistol loads 6% faster). +1 takes sharkskin, +2 Blackwater steel and serpent fangs, +3 a trophy from one of the great sea beasts. The finer the weapon, the more each step takes.');
     const own = [...STATE.swords.filter(id => SWORDS[id] && !SWORDS[id].admin && id !== 'twig' && id !== 'rusty').map(id => ['sword', id]), ...(STATE.pistols || []).filter(id => PISTOLS[id] && id !== 'flint').map(id => ['pistol', id])];
     if (!own.length) host.insertAdjacentHTML('beforeend', '<p class="note">Craft or win a weapon first: the Old Cutlass and the Rusty Flintlock aren\'t worth the iron.</p>');
     for (const [kind, id] of own) {
@@ -9731,7 +9746,7 @@ window.__pgBoot = () => {
       craftCard(host, { title: `${it.name} <span style="color:#b07a1a">${t ? '+' + t : ''}</span>`, stats: `<span>Damage <b>${now}${max ? '' : ' → ' + next}</b></span>${kind === 'pistol' ? `<span>Reload <b>${(it.reload * (1 - 0.06 * t)).toFixed(2)}s${max ? '' : ' → ' + (it.reload * (1 - 0.06 * (t + 1))).toFixed(2) + 's'}</b></span>` : ''}`,
         cost, gold, btn: max ? 'Finest it gets' : CRAFT.job ? '…' : `Upgrade to +${t + 1}`, ok: !max && !CRAFT.job && !!craftStation() && haveMats(cost || {}) && STATE.gold >= gold,
         icon: cv => (kind === 'sword' ? drawSwordIcon : drawPistolIcon)(cv, it.look),
-        onClick: () => craftDo(`Upgraded the ${it.name} to +${t + 1}`, cost, gold, () => { STATE.upg[kind + ':' + id] = t + 1; if (kind === 'sword' && STATE.sword === id) { refreshBlade(); setWeapon(PLAYER.weapon); } toast(`The ${it.name} is now +${t + 1}!`); }) });
+        onClick: () => craftDo(`Upgraded the ${it.name} to +${t + 1}`, cost, gold, () => { STATE.upg[kind + ':' + id] = t + 1; if (kind === 'sword' && STATE.sword === id) { refreshBlade(); setWeapon(PLAYER.weapon); } toast(`The ${it.name} is now +${t + 1}!`); }, Math.min(5, weapTier(kind, id) + t)) });
     }
   }
   function renderForge() {
