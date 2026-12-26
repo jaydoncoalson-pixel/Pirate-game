@@ -13,6 +13,7 @@ const { createAbyss } = require('./abyss');
 const { createEnv } = require('./env');
 const W = require('./world');
 const { createAccounts } = require('./accounts');
+const { createVoyage } = require('./voyage');
 
 const PORT = +process.env.PORT || 8080;
 const MAX_PLAYERS = +process.env.MAX_PLAYERS || 16;
@@ -184,6 +185,12 @@ function onFgain(me, d) {
   sim.warPressure(d.isl, side, pts * WAR_PUSH, me.name);
 }
 const warMsg = () => serverEmit('war', sim.warView());
+// ---------- shared sea encounters (voyage.js) ----------
+const voyage = createVoyage({
+  sendTo: (id, topic, data) => { const q = players.get(id); if (q) send(q.ws, serverEmit(topic, data)); },
+  broadcast: (topic, data) => broadcastRaw(serverEmit(topic, data)),
+});
+setInterval(() => { try { voyage.tick(1, players); } catch (e) { console.error('voyage:', e.message); } }, 1000);
 setInterval(() => { if (players.size) broadcastRaw(warMsg()); }, 4000);
 const WAR_KEY = 'war';
 let warReady = false;
@@ -223,6 +230,7 @@ wss.on('connection', ws => {
       send(ws, cursedMsg(players.get(id)));
       send(ws, serverEmit('bounties', { list: bountyList() }));
       send(ws, warMsg());
+      send(ws, serverEmit('enc', voyage.list()));
       send(ws, serverEmit('lvsnap', abyss.snapshot()));
       { const ri = sim.raidInfo(); send(ws, serverEmit('raidtier', { tier: ri.tier, mul: ri.mul })); for (const i of ri.subs) send(ws, serverEmit('raidsub', { i, mul: ri.mul })); if (ri.list.length || ri.best.length) send(ws, serverEmit('raidboard', { list: ri.list, best: ri.best })); }
       broadcastRaw({ t: 'join', id, name }, id);
@@ -246,6 +254,7 @@ wss.on('connection', ws => {
       if (m.topic === 'hclaim') { hornClaim(me); return; }
       if (m.topic === 'psunk') { onPsunk(id, me, m.data); return; }
       if (m.topic === 'fgain') { onFgain(me, m.data); return; }
+      if (m.topic === 'eclaim') { voyage.claim(id, me, m.data); return; }
       if (m.topic === 'gift_ack') {                                     // a player's game confirms a gift arrived
         const g = giftsPending.get(String((m.data || {}).id || '')); if (!g) return;
         clearTimeout(g.timer); giftsPending.delete(String(m.data.id));

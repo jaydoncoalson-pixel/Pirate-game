@@ -386,6 +386,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="abyss-core.js"></script>
 <script src="war-core.js"></script>
+<script src="voyage-core.js"></script>
 <script>
 window.__pgBoot = () => {
   if (!window.THREE) { document.getElementById('err').style.display = 'flex'; return; }
@@ -5858,7 +5859,7 @@ window.__pgBoot = () => {
         const desired = Math.atan2(dx, dz), err = angDiff(ship.heading, desired);
         const steer = Math.abs(err) < 0.025 ? 0 : Math.sign(err);
         ship.sailTarget = 1;
-        const seaBuff = (STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1) * (ship.bileT > 0 ? 0.55 : 1);
+        const seaBuff = (STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1) * (ship.bileT > 0 ? 0.55 : 1) * voyMul();
         // full sail on a straight run; ease off for sharp turns and when closing on the last mark
         const cruiseSpeed = T.speed * seaBuff * 0.9 * Math.max(0.35, Math.cos(Math.min(Math.PI / 2, Math.abs(err)))) * (last ? Math.min(1, 0.25 + d / 160) : 1);
         ship.speed += (cruiseSpeed * Math.max(0.2, ship.sailSet) - ship.speed) * Math.min(1, dt * 0.4);
@@ -5873,7 +5874,7 @@ window.__pgBoot = () => {
       if (SAIL_LOCK.on) { if (thr < 0) sailLock(false); else thr = 1; }   // sails locked: she keeps full sail without W; S lets them go
       const steer = (keys['a'] || keys['arrowleft'] ? 1 : 0) - (keys['d'] || keys['arrowright'] ? 1 : 0);
       if (thr > 0) ship.sailTarget = 1; else if (thr < 0 && Math.abs(ship.speed) < 2) ship.sailTarget = 0.12;
-      const seaBuff = (STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1) * (ship.bileT > 0 ? 0.55 : 1);   // the Sword of the Sea fills yer sails (and the Tidecaller carries the ship on the current)
+      const seaBuff = (STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1) * (ship.bileT > 0 ? 0.55 : 1) * voyMul();   // the Sword of the Sea fills yer sails (and the Tidecaller carries the ship on the current)
       if (thr > 0) ship.speed += (T.speed * seaBuff * Math.max(0.15, ship.sailSet) - ship.speed) * Math.min(1, dt * 0.5);
       else if (thr < 0) ship.speed += (-T.speed * 0.3 - ship.speed) * Math.min(1, dt * 0.8);
       else ship.speed *= 1 - dt * 0.3;
@@ -5881,7 +5882,7 @@ window.__pgBoot = () => {
       if (!shipBlocked(ship.x, ship.z, nh)) ship.heading = nh;
       ship.steer += (steer - ship.steer) * Math.min(1, dt * 2);
     } else if (SAIL_LOCK.on && (onShip || inInterior || sailing) && !ship.sinking) {   // sails locked and the captain away from the wheel: she holds her course at full sail
-      const seaBuff = (STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1) * (ship.bileT > 0 ? 0.55 : 1);
+      const seaBuff = (STATE.sword === 'seasword' && !ship.wraith ? 1.6 : STATE.sword === 'tidecaller' ? 1.2 : 1) * (ship.bileT > 0 ? 0.55 : 1) * voyMul();
       ship.sailTarget = 1; ship.speed += (T.speed * seaBuff * Math.max(0.15, ship.sailSet) - ship.speed) * Math.min(1, dt * 0.5); ship.steer *= 1 - dt * 2;
     } else if (TUT.cruise) { ship.sailTarget = 1; ship.speed += (T.speed * 0.5 * Math.max(0.2, ship.sailSet) - ship.speed) * Math.min(1, dt * 0.5); ship.steer *= 1 - dt * 2; }   // the opening: the crew keep her under way
     else { ship.speed *= 1 - dt * 0.8; ship.steer *= 1 - dt * 2; if (Math.abs(ship.speed) < 1) ship.sailTarget = 0.12; }
@@ -5983,7 +5984,7 @@ window.__pgBoot = () => {
     return Math.abs(lx) < ship.T.B / 2 + 3.5 && Math.abs(lz) < ship.T.L / 2 + 3.5;
   }
   const hudHint = document.querySelector('#hud p'), walkHint = hudHint.innerHTML;
-  const deckHint = 'WASD to walk the deck &middot; Shift to run &middot; Space to jump (jump over the rail to go overboard) &middot; E at the wheel to steer';
+  const deckHint = 'WASD to walk the deck &middot; Shift to run &middot; Space to jump (jump over the rail to go overboard) &middot; E at the wheel to steer &middot; E at the rail to fish, or at the mainmast to climb to the lookout';
   const wheelHint = 'W to sail &middot; S to slow down &middot; A / D to steer &middot; X to lock the sails &middot; Space to fire the cannons on the side ye\'re looking &middot; E to step away from the wheel';
   const PL = new THREE.Vector3(), PS = { facing: 0, vy: 0, grounded: true };
   let onShip = false;
@@ -8190,7 +8191,7 @@ window.__pgBoot = () => {
     if (which === 'forge') renderForge();
     for (const k in keys) keys[k] = false;
   }
-  function closeUI() { uiOpen = null; document.getElementById('inv').style.display = 'none'; panel.style.display = qlog.style.display = bigmap.style.display = forgeEl.style.display = acctEl.style.display = adminEl.style.display = 'none'; const trd = document.getElementById('trade'); if (trd) trd.style.display = 'none'; const ih = document.getElementById('isleHall'); if (ih) ih.style.display = 'none'; const se = document.getElementById('settings'); if (se) se.style.display = 'none'; const kp = document.getElementById('krpick'); if (kp) kp.style.display = 'none'; const ep = document.getElementById('elpick'); if (ep) ep.style.display = 'none'; const up = document.getElementById('upgr'); if (up) up.style.display = 'none'; }
+  function closeUI() { uiOpen = null; try { voyCloseUI(); } catch (e) {} document.getElementById('inv').style.display = 'none'; panel.style.display = qlog.style.display = bigmap.style.display = forgeEl.style.display = acctEl.style.display = adminEl.style.display = 'none'; const trd = document.getElementById('trade'); if (trd) trd.style.display = 'none'; const ih = document.getElementById('isleHall'); if (ih) ih.style.display = 'none'; const se = document.getElementById('settings'); if (se) se.style.display = 'none'; const kp = document.getElementById('krpick'); if (kp) kp.style.display = 'none'; const ep = document.getElementById('elpick'); if (ep) ep.style.display = 'none'; const up = document.getElementById('upgr'); if (up) up.style.display = 'none'; }
   function toggleUI(w) { if (uiOpen === w) closeUI(); else openUI(w); }
   document.querySelectorAll('[data-ui]').forEach(b => b.addEventListener('click', () => toggleUI(b.dataset.ui)));
   document.querySelectorAll('.ovl .close').forEach(b => b.addEventListener('click', closeUI));
@@ -8340,7 +8341,7 @@ window.__pgBoot = () => {
       if (typeof s === 'number') { d.style.cursor = 'pointer'; d.title = 'Click to follow this quest'; d.addEventListener('click', () => { STATE.track = id; save(); refreshQuestHud(); renderQuests(); }); }
       qlist.appendChild(d);
     });
-    try { renderBountyBoard(qlist); renderLegacy(qlist); renderRaidBoard(qlist); renderFaction(qlist); } catch (e) { console.error(e); }
+    try { renderBountyBoard(qlist); renderLegacy(qlist); renderRaidBoard(qlist); renderFaction(qlist); renderVoyLog(qlist); } catch (e) { console.error(e); }
     const tip = document.createElement('p'); tip.className = 'note'; tip.textContent = 'Click a quest in progress to follow it. The gold marker on yer minimap and in the sky points the way.';
     qlist.appendChild(tip);
   }
@@ -8430,6 +8431,7 @@ window.__pgBoot = () => {
     try { if (ABY.built) { const [x, y] = S(ABY.x, ABY.z), [x2] = S(ABY.x + 600, ABY.z), rr = Math.max(5, Math.abs(x2 - x)); ctx.fillStyle = 'rgba(2,10,14,.75)'; ctx.strokeStyle = '#3ff2ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.stroke(); if (big) { ctx.fillStyle = '#bff8ff'; ctx.font = 'italic 13px Georgia'; ctx.textAlign = 'center'; ctx.fillText('The Abyssal Trench', x, y - rr - 6); } } } catch (e) {}
     try { if (isleOwned()) { const I = isleI(), [x, y] = S(I.c.x, I.c.y); ctx.fillStyle = '#2b4a7a'; ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 7, y - 1); ctx.lineTo(x + 5, y - 1); ctx.lineTo(x + 5, y + 6); ctx.lineTo(x - 5, y + 6); ctx.lineTo(x - 5, y - 1); ctx.lineTo(x - 7, y - 1); ctx.closePath(); ctx.fill(); ctx.stroke(); } } catch (e) {}
     try { drawFactions(ctx, S, big); } catch (e) {}
+    try { drawVoyage(ctx, S, big); } catch (e) {}
     try { drawForts(ctx, S, W, H); if (LEG.spot && !legendBeaten()) { const [x, y] = S(LEG.r ? LEG.r.x : LEG.spot.x, LEG.r ? LEG.r.z : LEG.spot.z); ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = '#3a2a00'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, rr = k % 2 ? 3.5 : 8; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.stroke(); } } catch (e) {}
     if (ship && !(sailing || onShip || inInterior)) {
       const [x, y] = S(ship.x, ship.z); ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI - ship.heading);
@@ -8566,12 +8568,13 @@ window.__pgBoot = () => {
       if (talk.line >= lines.length) { const fin = talk.end; closeDialog(); if (fin) fin(); } else showLine();
       return;
     }
+    if (voyInteract()) return;   // fishing, the lookout, things at sea, trouble aboard, a treasure map's X
     if (RIDE.on) { elderDismount(); return; }
     if (canMount()) { elderMount(); return; }
     if (sailing) { const rb = nearRaiderToBoard(); if (rb) { raiderBoard(rb); return; } leaveWheel(); return; }
     if (inInterior) { if (deskSeated) { if (uiOpen === 'map') closeUI(); else openCaptainChart(); return; }
       if (Math.hypot(IP.x, IP.z + 4.7) < 1.7) { openCaptainChart(); return; }
-      if (nearLadder()) goUp(); else if (interior.nearCat && interior.nearCat()) interior.petCat(); else if (nearBed()) sleep(); else if (nearWardrobe()) openUI('custom', 'pirate'); else if (nearTrophies()) showTrophies(); else { const n = nearestNpc(); if (n && n.def.name === 'Cookie' && interior.tick) openCookChat(n, true); else if (n) { talk = { npc: n, line: 0 }; showLine(); } } return; }
+      if (nearLadder()) goUp(); else if (interior.nearCat && interior.nearCat()) interior.petCat(); else if (nearBed()) sleep(); else if (nearWardrobe()) openUI('custom', 'pirate'); else if (nearTrophies()) showTrophies(); else { const n = nearestNpc(); if (n && n.def.name === 'Cookie' && interior.tick) openCookChat(n, true); else if (n && (n.def.lines === CREW_LINES.cards || n.def.lines === CREW_LINES.cards2)) offerDice(n); else if (n) { talk = { npc: n, line: 0 }; showLine(); } } return; }
     if (nearHatch()) { goBelow(); return; }
     if (nearDoor()) { goInside('quarters'); return; }
     { const fc = nearFortChest(); if (fc) { openFortChest(fc); return; } }
@@ -12569,6 +12572,543 @@ window.__pgBoot = () => {
     if ((WAR.viewT -= dt) <= 0) { WAR.viewT = 1; WAR.view = WAR.core.view(); }
     if ((WAR.saveT += dt) > 30) { WAR.saveT = 0; STATE.war = WAR.core.save(); save(); }
   }
+
+  // ===================== Long voyages: things to do aboard =====================
+  // Fishing off the rail (or a dock), things met at sea (flotsam, bottles with treasure maps, castaways to carry home,
+  // merchant ships in distress; online the server places these and every captain near sees the same one), a lookout in
+  // the crow's nest with a spyglass, trouble aboard under way (leaks, fouled rigging, fires) and Liar's dice with the
+  // card players at the mess table. All of it works while the first mate sails ye on autopilot.
+  const VC = window.VoyageCore;
+  const VOY = { fish: null, nest: null, enc: new Map(), encT: 0, encNext: 150, help: null, inc: null, incT: 240, buff: 0, spot: new Map(), sightT: 0, seenSail: new Map(), detour: null, work: null, lastSh: null };
+  const voyOnline = () => !!(window.__mpOnline && window.__mpOnline());
+  const voyAboard = () => !!ship && !ship.sinking && (onShip || sailing || (inInterior && !DUN.on)) && !GUEST.on;
+  // trouble aboard slows her; a crew in good spirits drives her harder
+  function voyMul() { let m = 1; const I = VOY.inc; if (I && !I.fixed) m *= INC[I.k].slow; if (VOY.buff > 0) m *= 1.08; return m; }
+
+  // ---------- fishing ----------
+  // what bites depends on where ye are and when: coastal fish near land, the big ones far out, strange things at night,
+  // in the Abyssal Trench, off Smoke Peak and in the Mistwrack Shoals. Three legendary fish, one of each to land.
+  const FISH = [
+    { id: 'mackerel', name: 'Mackerel', col: '#7a9ab0', value: 12, heal: 20, w: c => c.coast ? 6 : 3, diff: 0.15, kg: [0.4, 1.6] },
+    { id: 'seabass', name: 'Sea bass', col: '#8a9a88', value: 22, heal: 30, w: c => c.coast ? 4 : 1, diff: 0.3, kg: [1, 6] },
+    { id: 'snapper', name: 'Red snapper', col: '#c8503a', value: 30, heal: 30, w: c => c.coast && !c.night ? 3 : 0.8, diff: 0.35, kg: [1, 7] },
+    { id: 'mahi', name: 'Mahi-mahi', col: '#6ac04a', value: 55, heal: 40, w: c => c.coast ? 0.5 : 2.4, diff: 0.5, kg: [5, 22] },
+    { id: 'tuna', name: 'Bluefin tuna', col: '#2a4a7a', value: 75, heal: 45, w: c => c.coast ? 0.3 : 2.6, diff: 0.62, kg: [25, 140] },
+    { id: 'swordfish', name: 'Swordfish', col: '#5a6a8a', value: 150, heal: 50, w: c => c.coast ? 0.1 : 1, diff: 0.75, kg: [40, 220] },
+    { id: 'moonfin', name: 'Moonfin', col: '#cfe0ff', value: 180, heal: 40, w: c => c.night ? 1 : 0, diff: 0.6, kg: [2, 9] },
+    { id: 'lanternfish', name: 'Lanternfish', col: '#3ac0d0', value: 220, heal: 30, w: c => c.trench ? 3 : 0, diff: 0.65, kg: [1, 4] },
+    { id: 'goldmarlin', name: 'Golden Marlin', col: '#f0c040', value: 1500, legend: true, w: c => c.far ? 0.06 : 0, diff: 0.95, kg: [180, 420], where: 'far out in open sea, 5 km from any land' },
+    { id: 'emberfin', name: 'Emberfin Eel', col: '#ff5a1f', value: 1200, legend: true, w: c => c.smoke ? 0.14 : 0, diff: 0.9, kg: [15, 45], where: 'in the waters off Smoke Peak' },
+    { id: 'ghostpike', name: 'Ghost Pike', col: '#d8f0e8', value: 1400, legend: true, w: c => c.mist && c.night ? 0.3 : 0, diff: 0.92, kg: [10, 34], where: 'in the Mistwrack Shoals, by night' },
+  ];
+  const JUNK = [['boot', 'an old boot, full of crabs', 0.5], ['weed', 'a clump of weed', 0.6], ['pouch', 'a barnacled pouch with a few coins in it', 0.18]];
+  for (const F of FISH) {
+    ITEMS[F.id] = { name: F.name, desc: F.legend ? `A legendary catch, caught ${F.where}. Any trading post pays a fortune for one.` : `Fresh-caught. Restores ${F.heal} health, or sell it at a trading post.`, icon: 'fish', color: F.col, value: F.value, stack: F.legend ? 3 : 10 };
+    if (!F.legend) { const I = ITEMS[F.id]; Object.assign(I, { heal: F.heal, food: true }); I.use = () => { const f = ITEMS.fish, keep = [f.heal, f.name]; f.heal = I.heal; f.name = I.name; try { return f.use(); } finally { [f.heal, f.name] = keep; } }; }
+  }
+  function fishCtx(x, z) {
+    let edge = 1e9; for (const I of ISLANDS) edge = Math.min(edge, Math.hypot(x - I.c.x, z - I.c.y) - I.r);
+    const smoke = ISLANDS.find(I => I.name === 'Smoke Peak');
+    return { coast: edge < 1200, far: edge > 5000, night: isNight(), trench: Math.hypot(x - ABY.x, z - ABY.z) < ABY.R * 1.6, smoke: !!smoke && Math.hypot(x - smoke.c.x, z - smoke.c.y) < smoke.r + 4000, mist: Math.hypot(x - MIST.x, z - MIST.z) < MIST.r * 2.2 };
+  }
+  function rollFish(x, z) {
+    const c = fishCtx(x, z), log = STATE.fishLog || {};
+    if (Math.random() < 0.07) { const J = JUNK[Math.floor(Math.random() * JUNK.length)]; return { junk: J }; }
+    const opts = FISH.map(F => [F, F.legend && log[F.id] ? 0 : F.w(c)]).filter(o => o[1] > 0);
+    let tot = opts.reduce((a, o) => a + o[1], 0), r = Math.random() * tot;
+    for (const [F, w] of opts) if ((r -= w) <= 0) return { F };
+    return { F: FISH[0] };
+  }
+  // where a line goes in: over the rail of yer ship, or off a dock into open water
+  function atRail() {
+    if (!onShip || sailing || inInterior || GUEST.on || VOY.nest || !ship || ship.submerged) return 0;
+    const W = ship.walk; if (Math.abs(PL.z) > W.L / 2 - 2) return 0;
+    const half = W.F.pt(PL.z / (W.L / 2), 1)[0] * 0.97 - 0.45;
+    return Math.abs(PL.x) > half - 1.1 * (ship.K > 1 ? 1 : 1) ? Math.sign(PL.x) || 1 : 0;
+  }
+  function dockCast() {
+    if (onShip || sailing || inInterior || GUEST.on || RIDE.on || DUN.on || !onDock(P.pos.x, P.pos.z)) return null;
+    const fx = Math.sin(P.facing), fz = Math.cos(P.facing);
+    for (const d of [3, 5]) { const x = P.pos.x + fx * d, z = P.pos.z + fz * d; if (!onDock(x, z) && heightAt(x, z) < -1.5) return { x: P.pos.x + fx * 10, z: P.pos.z + fz * 10 }; }
+    return null;
+  }
+  const canFish = () => !VOY.fish && PLAYER.hp > 0 && !TUT.on && (atRail() || dockCast());
+  const FUI = { el: null };
+  function fishUI(html) {
+    if (!FUI.el) { FUI.el = document.createElement('div'); FUI.el.style.cssText = 'position:absolute;left:50%;bottom:150px;transform:translateX(-50%);min-width:300px;padding:8px 14px;border-radius:10px;background:rgba(14,10,6,.8);border:1px solid #c9a646;color:#f2ead8;font:15px Georgia,serif;text-align:center;pointer-events:none;display:none;z-index:5'; document.body.appendChild(FUI.el); }
+    FUI.el.style.display = html ? 'block' : 'none'; if (html && FUI.el.innerHTML !== html) FUI.el.innerHTML = html;
+  }
+  function castLine() {
+    const side = atRail(), dk = side ? null : dockCast(); if (!side && !dk) return;
+    const rod = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.045, 2.8, 6), lam(0x6a4a2a)); pole.position.y = 1.4; rod.add(pole);
+    rod.position.set(0.28, 1.15, 0.35); rod.rotation.x = 0.95; player.root.add(rod);
+    const bob = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshLambertMaterial({ color: 0xd8302a })); scene.add(bob);
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xe8e8e8, transparent: true, opacity: 0.7 })); line.frustumCulled = false; scene.add(line);
+    VOY.fish = { st: 'wait', t: 0, biteAt: 4 + Math.random() * 9, side, dk, rod, bob, line, space: false, tension: 0.3, prog: 0, slackT: 0, runT: 0, run: 0 };
+    PS.facing = side ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : PS.facing;
+    try { SFX.splash && SFX.splash({ x: P.pos.x, z: P.pos.z }, false); } catch (e) {}
+  }
+  function stopFishing(msg) {
+    const F = VOY.fish; if (!F) return; VOY.fish = null;
+    if (F.rod.parent) F.rod.parent.remove(F.rod); scene.remove(F.bob); scene.remove(F.line); F.line.geometry.dispose();
+    fishUI(null); if (msg) toast(msg);
+  }
+  const _ft = new THREE.Vector3();
+  function bobberPos(F, t) {
+    if (F.dk) return { x: F.dk.x, z: F.dk.z };
+    const W = ship.walk, half = W.F.pt(Math.max(-1, Math.min(1, PL.z / (W.L / 2))), 1)[0], lx = F.side * (half + 9 / ship.K), lz = PL.z - (ship.speed > 4 ? 14 / ship.K : 0);
+    _ft.set(lx, 0, lz); ship.group.localToWorld(_ft); return { x: _ft.x, z: _ft.z };
+  }
+  function updateFishing(dt, t) {
+    const F = VOY.fish; if (!F) return;
+    if ((F.side && (!onShip || sailing || inInterior)) || (F.dk && (onShip || Math.hypot(P.pos.x - F.dk.x, P.pos.z - F.dk.z) > 16)) || PLAYER.hp <= 0 || talk || uiOpen) { stopFishing(); return; }
+    if (keys['w'] || keys['a'] || keys['s'] || keys['d'] || keys['arrowup'] || keys['arrowdown']) { stopFishing('Ye reel in yer line.'); return; }
+    const b = bobberPos(F, t), dip = F.st === 'bite' ? -0.5 - Math.sin(t * 30) * 0.2 : F.st === 'reel' ? -0.3 + Math.sin(t * 9) * 0.15 : 0;
+    F.bob.position.set(b.x, waveHeight(b.x, b.z, t) + dip + 0.05, b.z);
+    F.rod.updateMatrixWorld(true); _ft.set(0, 2.8, 0); F.rod.localToWorld(_ft);
+    const pa = F.line.geometry.attributes.position; pa.setXYZ(0, _ft.x, _ft.y, _ft.z); pa.setXYZ(1, F.bob.position.x, F.bob.position.y, F.bob.position.z); pa.needsUpdate = true;
+    F.t += dt;
+    if (F.st === 'wait') {
+      fishUI('🎣 Waitin\' for a bite… <span style="opacity:.7">(E reels the line in)</span>');
+      if (F.t >= F.biteAt) { F.st = 'bite'; F.t = 0; F.catch = rollFish(b.x, b.z); try { SFX.splash({ x: b.x, z: b.z }, false); } catch (e) {} for (let k = 0; k < 6; k++) puff(b.x, F.bob.position.y + 0.2, b.z, { color: 0xffffff, size: 0.3, life: 0.5, grow: 0.6, vx: (Math.random() - 0.5) * 3, vy: 2, vz: (Math.random() - 0.5) * 3 }); }
+    } else if (F.st === 'bite') {
+      fishUI('<b style="color:#ffd27a;font-size:18px">A bite! Press Space!</b>');
+      if (F.space) { F.st = 'reel'; F.t = 0; F.tension = 0.4; F.prog = 0.15; const d = F.catch.F ? F.catch.F.diff : 0.1; F.diff = d; }
+      else if (F.t > 1.2) { F.st = 'wait'; F.t = 0; F.biteAt = 3 + Math.random() * 8; toast('It stole the bait and got away. Ye bait the hook again.'); }
+    } else if (F.st === 'reel') {
+      const d = F.diff;
+      if ((F.runT -= dt) <= 0) { F.run = Math.random() < 0.25 + d * 0.45 ? (0.35 + Math.random() * 0.65) * d : 0; F.runT = 0.8 + Math.random() * 1.6; }   // the fish runs, then tires
+      F.tension += ((F.space ? 0.55 : -0.7) + F.run * 1.1) * dt;
+      F.tension = Math.max(0, F.tension);
+      const good = F.tension > 0.22 && F.tension < 0.82;
+      if (F.space) F.prog += (good ? 0.16 : 0.05) * (1 - d * 0.55) * dt; else F.prog -= (0.03 + F.run * 0.12) * dt;
+      F.slackT = F.tension < 0.06 ? F.slackT + dt : 0;
+      const bar = (v, col) => `<div style="height:9px;background:rgba(255,255,255,.12);border-radius:5px;margin:4px 0;position:relative;overflow:hidden">${col === 'band' ? '<div style="position:absolute;left:22%;width:60%;top:0;bottom:0;background:rgba(80,200,90,.35)"></div>' : ''}<div style="position:absolute;left:${col === 'band' ? Math.min(98, v * 100) : 0}%;width:${col === 'band' ? 2 : Math.min(100, v * 100)}%;top:0;bottom:0;background:${col === 'band' ? (good ? '#9f9' : '#f66') : '#ffd27a'}"></div></div>`;
+      fishUI(`<b>Hold Space to reel</b>, ease off when the line's too tight${F.run > 0.3 ? ' <span style="color:#ff9a7a">· it\'s running!</span>' : ''}<div style="text-align:left;font-size:12px;opacity:.8">Line tension</div>${bar(F.tension, 'band')}<div style="text-align:left;font-size:12px;opacity:.8">Reeled in</div>${bar(F.prog)}`);
+      if (F.tension >= 1) { F.st = 'wait'; F.t = 0; F.biteAt = 5 + Math.random() * 8; F.tension = 0; toast('Snap! The line parts and the fish is gone. Ye tie on a new hook.'); try { SFX.creak(); } catch (e) {} }
+      else if (F.prog <= 0 || F.slackT > 2.5) { F.st = 'wait'; F.t = 0; F.biteAt = 5 + Math.random() * 8; toast('The line goes slack. It slipped the hook.'); }
+      else if (F.prog >= 1) { landCatch(F.catch); F.st = 'wait'; F.t = 0; F.biteAt = 4 + Math.random() * 9; }
+    }
+  }
+  function landCatch(c) {
+    try { SFX.pickup(); } catch (e) {}
+    if (c.junk) { if (c.junk[0] === 'pouch') { const g = 20 + Math.floor(Math.random() * 60); addGold(g, 'A pouch fished from the sea'); toast(`Ye reel in ${c.junk[1]}: ${g} gold!`); } else toast(`Ye reel in ${c.junk[1]}. Back it goes.`); return; }
+    const F = c.F, kg = F.kg[0] + Math.pow(Math.random(), 1.6) * (F.kg[1] - F.kg[0]), kgs = kg < 10 ? kg.toFixed(1) : Math.round(kg);
+    const log = STATE.fishLog = STATE.fishLog || {}, e = log[F.id] = log[F.id] || { n: 0, best: 0 }, first = !e.n, rec = kg > e.best;
+    e.n++; e.best = Math.max(e.best, Math.round(kg * 10) / 10);
+    const left = addItem(F.id, 1, true);
+    if (F.legend) { toast(`⭐ LEGENDARY! Ye land the ${F.name}, all ${kgs} kg of it! The crew will tell this one for years.`); try { SFX.fanfare(); } catch (e2) {} }
+    else toast(`Ye land a ${kgs} kg ${F.name.toLowerCase()}!${first ? ' (A new one for yer fishing log.)' : rec ? ' (Yer biggest yet!)' : ''}${left ? ' But yer hold is full: it goes back.' : ''}`);
+    save();
+  }
+  addEventListener('keydown', e => {   // while fishing, Space works the line (and doesn't jump ye over the rail)
+    if (!VOY.fish || e.key !== ' ') return; e.preventDefault(); e.stopImmediatePropagation(); VOY.fish.space = true;
+  }, true);
+  addEventListener('keyup', e => { if (VOY.fish && e.key === ' ') { VOY.fish.space = false; e.stopImmediatePropagation(); } }, true);
+
+  // ---------- the crow's nest ----------
+  // climb to the lookout platform on the mainmast: ye see further from up there (things at sea are spotted and marked on
+  // yer chart, sails are called out, islands in sight are charted), and Z puts a spyglass to yer eye
+  function nestMast() {
+    if (!ship || !ship.walk || !ship.walk.masts) return null;
+    let best = null; for (const m of ship.walk.masts) if (typeof m.pTop === 'number' && (!best || m.pTop > best.pTop)) best = m;
+    return best;
+  }
+  const nearMastFoot = () => { if (!onShip || sailing || inInterior || GUEST.on || VOY.nest || VOY.fish) return null; const m = nestMast(); return m && Math.hypot(PL.x, PL.z - m.z) * ship.K < 2.6 && Math.abs(PL.y - ship.walk.F.deckY(m.z)) < 1.5 ? m : null; };
+  function climbNest(m) {
+    VOY.nest = { m, dist, zoom: false, t: 0 };
+    PL.set(-1.0, m.pTop + 0.12, m.z); PS.vy = 0; PS.grounded = true; dist = 0.35; pitch = 0.05; player.root.visible = false;   // (ye see through yer own eyes up here)
+    hudHint.innerHTML = 'Up in the crow\'s nest &middot; drag to look round &middot; <b>Z</b> spyglass &middot; <b>E</b> climb down';
+    toast('Ye climb to the lookout. Anything at sea within a few kilometres gets spotted and marked on yer chart.'); try { SFX.creak(); } catch (e) {}
+  }
+  function leaveNest() {
+    const N = VOY.nest; if (!N) return; VOY.nest = null;
+    if (N.zoom) { camera.fov = 55; camera.updateProjectionMatrix(); }
+    const z = N.m.z - 1.2; PL.set(0.9, shipFloor(0.9, z) ?? ship.walk.F.deckY(z), z); PS.vy = 0; PS.grounded = true; dist = N.dist; player.root.visible = true;
+    hudHint.innerHTML = deckHint;
+  }
+  function nestUpdate(dt) {
+    const N = VOY.nest; if (!N || !onShip || sailing || !ship) { if (N) { VOY.nest = null; player.root.visible = true; camera.fov = 55; camera.updateProjectionMatrix(); } return; }
+    if (dist > 0.6) dist = 0.35;
+    PL.set(-1.0, N.m.pTop + 0.12, N.m.z); PS.facing = angLerp(PS.facing, yaw + Math.PI - ship.heading, Math.min(1, dt * 6));
+    player.root.position.copy(PL); player.root.rotation.set(0, PS.facing, 0);
+    player.update(dt, 0, false, false, N.zoom ? 'scan' : null);
+    ship.group.updateMatrixWorld(); player.root.getWorldPosition(P.pos);
+    const fov = N.zoom ? 18 : 55; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 8); camera.updateProjectionMatrix(); }
+    if (!VOY.glass) { VOY.glass = document.createElement('div'); VOY.glass.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%, transparent 0, transparent 34vmin, rgba(10,8,4,.92) 36vmin);display:none;z-index:1'; document.body.appendChild(VOY.glass); }
+    VOY.glass.style.display = N.zoom && camera.fov < 30 ? 'block' : 'none';
+  }
+  addEventListener('keydown', e => { if (e.repeat || !VOY.nest || uiOpen || talk || e.key.toLowerCase() !== 'z') return; VOY.nest.zoom = !VOY.nest.zoom; e.stopImmediatePropagation(); }, true);
+  const bearing = (x, z) => { const a = angDiff(ship.heading, Math.atan2(x - ship.x, z - ship.z)); return Math.abs(a) < 0.4 ? 'dead ahead' : Math.abs(a) > 2.7 ? 'astern' : `off the ${a > 0 ? 'port' : 'starboard'} ${Math.abs(a) < 1.3 ? 'bow' : Math.abs(a) < 1.9 ? 'beam' : 'quarter'}`; };
+  function lookout(dt) {
+    if (!VOY.nest || (VOY.sightT -= dt) > 0) return; VOY.sightT = 0.5;
+    const look = yaw + Math.PI, inGlass = (x, z) => VOY.nest.zoom && Math.abs(angDiff(look, Math.atan2(x - ship.x, z - ship.z))) < 0.3;
+    const range = (x, z) => inGlass(x, z) ? 8000 : 4000;
+    for (const E of VOY.enc.values()) {
+      if (VOY.spot.has(E.id)) continue; const d = Math.hypot(E.x - ship.x, E.z - ship.z); if (d > range(E.x, E.z)) continue;
+      VOY.spot.set(E.id, true); E.spotted = true;
+      toast(`Lookout! ${VC.KINDS[E.k].name} ${(d / 1000).toFixed(1)} km ${bearing(E.x, E.z)}. Marked on yer chart.`);
+      if (d > 1500) { addGold(10, 'Lookout\'s share'); }
+    }
+    const now = performance.now();
+    for (const r of raiders) {
+      if ((r.state !== 'patrol' && r.state !== 'attack') || (VOY.seenSail.get(r) || 0) > now) continue;
+      const d = Math.hypot(r.x - ship.x, r.z - ship.z); if (d < 900 || d > range(r.x, r.z)) continue;
+      VOY.seenSail.set(r, now + 180000);
+      toast(`Sail ho! ${r.british ? 'A Royal Navy ship' : r.galleon ? 'A Blackwater galleon' : 'A Blackwater raider'}, ${(d / 1000).toFixed(1)} km ${bearing(r.x, r.z)}${shipHates(r) ? ', and she\'s no friend of ours!' : '.'}`);
+      break;
+    }
+    for (const I of ISLANDS) {
+      if (STATE.discoveredIslands.includes(I.name)) continue;
+      const d = Math.hypot(I.c.x - ship.x, I.c.y - ship.z) - I.r; if (d > (inGlass(I.c.x, I.c.y) ? 7000 : 3500)) continue;
+      STATE.discoveredIslands.push(I.name); save(); addGold(40, `Charted ${I.name}`);
+      toast(`Land ho! Ye chart ${I.name} from the masthead. Its dock is now a spawn point.`); try { SFX.quest(); } catch (e) {}
+      break;
+    }
+  }
+
+  // ---------- things met at sea ----------
+  const encGeo = {};
+  function encMesh(E) {
+    const g = new THREE.Group(), wood = lam(0x7a5230), dark = lam(0x4a2f1a), R = VC.seeded(E.s);
+    if (E.k === 'flotsam') {
+      for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.4, 10), i % 2 ? wood : dark); b.rotation.z = Math.PI / 2; b.rotation.y = R() * 3; b.position.set((R() - 0.5) * 5, 0.1, (R() - 0.5) * 5); g.add(b); }
+      const cr = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 1.3), lam(0x8a6538)); cr.position.set(1.5, 0.15, -1.2); cr.rotation.y = 0.5; g.add(cr);
+      for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 3 + R() * 2), wood); p.position.set((R() - 0.5) * 7, 0.05, (R() - 0.5) * 7); p.rotation.y = R() * 3; g.add(p); }
+    } else if (E.k === 'bottle') {
+      const glass = new THREE.MeshLambertMaterial({ color: 0x3a8a5a, transparent: true, opacity: 0.85 });
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.6, 10), glass); b.rotation.z = 1.3; g.add(b);
+      const n = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.3, 8), glass); n.rotation.z = 1.3; n.position.set(-0.4, 0.08, 0); g.add(n);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false })); glint.position.y = 0.4; g.add(glint); g.userData.glint = glint;
+    } else if (E.k === 'castaway') {
+      for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.25, 4), wood); p.position.set(-1.1 + i * 0.55, 0, 0); g.add(p); }
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.2, 6), dark); mast.position.set(0.6, 1.6, 1.2); g.add(mast);
+      const rag = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.9), new THREE.MeshLambertMaterial({ color: 0xe8e0c8, side: THREE.DoubleSide })); rag.position.set(0.6, 2.7, 1.85); rag.rotation.y = Math.PI / 2; g.add(rag);
+      try { const ch = makeCharacter({ shirt: 0xd9c7a0, pants: 0x4f3a28, skin: 0xc98f62, hair: 0x3b2414, beard: 0x3b2414, longHair: true, scale: 0.95 }); ch.root.position.set(-0.3, 0.15, -0.6); g.add(ch.root); g.userData.ch = ch; } catch (e) {}
+    } else {   // a merchant ship in distress: dismasted, listing, smoke from her hold
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(6, 3.2, 20), dark); hull.position.y = 0.6; g.add(hull);
+      const bow = new THREE.Mesh(new THREE.ConeGeometry(3, 6, 4), dark); bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 0.6); bow.position.set(0, 0.6, 12.5); g.add(bow);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.2, 19.6), wood); deck.position.y = 2.25; g.add(deck);
+      const m1 = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.32, 14, 8), dark); m1.position.set(0, 9, 2); g.add(m1);
+      const m2 = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 5, 8), dark); m2.position.set(0, 4.6, -5); g.add(m2);   // the mizzen, snapped off
+      const fallen = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 11, 8), dark); fallen.rotation.z = 1.2; fallen.position.set(3.5, 2.8, -6); g.add(fallen);
+      const sail = new THREE.Mesh(new THREE.PlaneGeometry(7, 6, 4, 3), new THREE.MeshLambertMaterial({ color: 0xd8ccb0, side: THREE.DoubleSide })); sail.position.set(0, 10, 2.4); g.add(sail);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1), new THREE.MeshLambertMaterial({ color: 0x2a5a9a, side: THREE.DoubleSide })); flag.position.set(0.9, 15.2, 2); flag.rotation.z = Math.PI; g.add(flag);   // flown upside down: a call for help
+      g.rotation.z = 0.16; g.scale.setScalar(1.7); g.userData.smoke = true;
+    }
+    g.rotation.y = R() * 6.28; scene.add(g); return g;
+  }
+  function encDrop(E) { if (E.mesh) { scene.remove(E.mesh); E.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); E.mesh = null; } }
+  function encAdd(e, local) {
+    if (!e || VOY.enc.has(e.id) || !VC.KINDS[e.k]) return;
+    VOY.enc.set(e.id, { id: e.id, k: e.k, x: e.x, z: e.z, s: e.s, local: !!local, born: performance.now(), spotted: false, mesh: null });
+  }
+  function encDel(id, by) {
+    const E = VOY.enc.get(id); if (!E) return; encDrop(E); VOY.enc.delete(id); VOY.spot.delete(id);
+    if (VOY.help && VOY.help.id === id) { VOY.help = null; fishUI(null); }
+    if (by && ship && Math.hypot(E.x - ship.x, E.z - ship.z) < 2500) toast(`${by} got to the ${VC.KINDS[E.k].name.toLowerCase().replace(/^a /, '')} first.`);
+    if (VOY.detour && VOY.detour.id === id) endDetour();
+  }
+  // offline: yer own game places them, by the same rules as the server
+  function encSpawnLocal(dt) {
+    if (voyOnline() || !ship || ship.sinking || !voyAboard()) { VOY.lastSh = null; return; }
+    const L = VOY.lastSh; VOY.lastSh = { x: ship.x, z: ship.z };
+    if (!L) return; const spd = Math.hypot(ship.x - L.x, ship.z - L.z) / Math.max(dt, 1e-3);
+    if (spd < 3 || !raidSea(ship.x, ship.z) || TUT.on) return;
+    if ((VOY.encT += dt) < VOY.encNext) return;
+    VOY.encT = 0; VOY.encNext = VC.gap(Math.random);
+    const all = [...VOY.enc.values()]; if (all.filter(e => Math.hypot(e.x - ship.x, e.z - ship.z) < 3000).length >= VC.NEAR_MAX) return;
+    const p = VC.placeAhead({ x: ship.x, z: ship.z, h: ship.heading }, raidSea, all, Math.random); if (!p) return;
+    encAdd({ id: 'L' + Math.floor(Math.random() * 1e9), k: VC.pickKind(Math.random), x: p.x, z: p.z, s: Math.floor(Math.random() * 1e9) }, true);
+  }
+  function encReach(E) {   // close enough to do something about it?
+    const K = VC.KINDS[E.k];
+    if (voyAboard() && !inInterior && Math.hypot(E.x - ship.x, E.z - ship.z) < K.reach + ship.T.L * 0.5) return true;
+    return !onShip && !sailing && !inInterior && Math.hypot(E.x - P.pos.x, E.z - P.pos.z) < 9;
+  }
+  const encNear = () => { if (VOY.help || PLAYER.hp <= 0) return null; for (const E of VOY.enc.values()) if (encReach(E)) return E; return null; };
+  function encClaim(E) {
+    if (E.local || !voyOnline()) { encDel(E.id); encReward(E.k, E.s); return; }
+    if (window.__mpEclaim) window.__mpEclaim(E.id); E.asked = performance.now();
+  }
+  function encAct(E) {
+    if (E.k === 'distress') { VOY.help = { id: E.id, t: 0 }; toast('Ye bring her alongside and send a party across with tools and water. Stay close while they work.'); return; }
+    encClaim(E);
+  }
+  function updateEncounters(dt, t) {
+    encSpawnLocal(dt);
+    const cx = camera.position.x, cz = camera.position.z, now = performance.now();
+    for (const E of [...VOY.enc.values()]) {
+      if (E.local && now - E.born > VC.LIFE * 1000) { encDel(E.id); continue; }
+      const d = Math.hypot(E.x - cx, E.z - cz), show = d < (E.spotted ? 5000 : 1800);
+      if (show && !E.mesh) E.mesh = encMesh(E); else if (!show && E.mesh && d > (E.spotted ? 5500 : 2200)) encDrop(E);
+      if (!E.mesh) continue;
+      const g = E.mesh; g.position.set(E.x, waveHeight(E.x, E.z, t) * 0.8 - (E.k === 'distress' ? 0.6 : 0.1), E.z);
+      if (g.userData.glint) g.userData.glint.material.opacity = 0.2 + 0.8 * Math.max(0, Math.sin(t * 3 + E.s % 7)) ** 6;
+      if (g.userData.ch && d < 600) try { g.userData.ch.update(dt, 0, false, false, 'scan'); } catch (e) {}
+      if (g.userData.smoke && d < 2500 && Math.random() < dt * 4) puff(E.x + (Math.random() - 0.5) * 5, 5, E.z + (Math.random() - 0.5) * 10, { color: 0x3a3a3a, size: 2.4, life: 4, grow: 3, vy: 3.5, vx: 1, op: 0.55 });
+    }
+    // the party across on a ship in distress
+    const H = VOY.help;
+    if (H) { const E = VOY.enc.get(H.id); if (!E) { VOY.help = null; fishUI(null); }
+      else if (!voyAboard() || Math.hypot(E.x - ship.x, E.z - ship.z) > VC.KINDS.distress.reach * 1.8) { VOY.help = null; fishUI(null); toast('Ye drew off too far: yer party rows back, the work unfinished.'); }
+      else { H.t += dt; fishUI(`⚓ Yer party is aboard her, pumping and patching… ${Math.min(100, Math.round(H.t / VC.KINDS.distress.hold * 100))}%`);
+        if (H.t >= VC.KINDS.distress.hold) { VOY.help = null; fishUI(null); encClaim(E); } } }
+  }
+  // what's in it: the same for whoever gets it, from its seed
+  const CAST_NAMES = ['Ned Gilly', 'Molly Crane', 'Old Abe', 'Tomas Reyes', 'Hester Wick', 'Little Jem', 'Silas Moor', 'Bess Harrow'];
+  function encReward(k, s) {
+    const R = VC.seeded(s), ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+    try { SFX.pickup(); } catch (e) {}
+    if (k === 'flotsam') {
+      const g = ri(40, 160); addGold(g, 'Flotsam hauled aboard'); const got = [`${g} gold`];
+      for (let i = 0; i < 2; i++) { const r = R();
+        if (r < 0.3) { const n = ri(1, 3); STATE.mats.wood = (STATE.mats.wood || 0) + n; got.push(`${n} hardwood`); }
+        else if (r < 0.5) { const n = ri(1, 2); STATE.mats.iron = (STATE.mats.iron || 0) + n; got.push(`${n} iron scrap`); }
+        else if (r < 0.8) { const id = ['hardtack', 'rum', 'fish'][ri(0, 2)]; addItem(id, ri(1, 2), true); got.push(ITEMS[id].name.toLowerCase()); }
+        else if (r < 0.93) { addItem('compass', 1, true); got.push('an old compass'); }
+        else { addItem('goblet', 1, true); got.push('a jeweled goblet'); } }
+      save(); toast(`Ye haul the flotsam aboard: ${got.join(', ')}.`); return;
+    }
+    if (k === 'bottle') {
+      const maps = STATE.voyMaps = STATE.voyMaps || [];
+      if (R() < 0.25 || maps.length >= 4) { const g = ri(30, 90); addGold(g, 'A message in a bottle'); toast(`A letter in the bottle: "${['If ye find this, tell my Annie I never stopped lookin\' for the way home.', 'Blackwater took the Merry Wren. Three of us got off. God help the rest.', 'To whoever reads this: the fish off Smoke Peak glow at night. I swear it.', 'Ate the last biscuit today. The gull is lookin\' at me funny.'][ri(0, 3)]}" Tucked in with it: ${g} gold.`); return; }
+      const isles = ISLANDS.filter(I => I.kind !== 'islet' && I.kind !== 'home' && I.name !== "Crown's Reach" && I.name !== 'Skull Isle');
+      for (let tries = 0; tries < 6; tries++) {
+        const I = isles[ri(0, isles.length - 1)];
+        for (let j = 0; j < 60; j++) { const a = R() * 6.28, rr = I.r * (0.45 + R() * 0.75), x = I.c.x + Math.cos(a) * rr, z = I.c.y + Math.sin(a) * rr, h = heightAt(x, z);
+          if (h < 0.8 || h > 6 || SITES.some(S => Math.hypot(S.x - x, S.z - z) < 120)) continue;
+          maps.push({ x: Math.round(x), z: Math.round(z), isl: I.name, g: ri(350, 950) }); save();
+          toast(`The bottle holds a treasure map! X marks a spot on the beach at ${I.name}. It's on yer chart: land there and dig.`); try { SFX.quest(); } catch (e) {} return; }
+      }
+      addGold(60, 'A message in a bottle'); toast('The map in the bottle is too sodden to read. There\'s a little silver in with it: 60 gold.'); return;
+    }
+    if (k === 'castaway') {
+      const name = CAST_NAMES[ri(0, CAST_NAMES.length - 1)], pax = STATE.passengers = STATE.passengers || [];
+      const posts = POSTS.filter(p => p.g).sort((a, b) => Math.hypot(a.x - ship.x, a.z - ship.z) - Math.hypot(b.x - ship.x, b.z - ship.z));
+      if (pax.length >= 3 || posts.length < 2) { addGold(40, 'A castaway\'s thanks'); toast(`${name} is hauled aboard, half-dead of thirst. There's no room for another passenger, so ye give water and a boat and point the way to land. (40 gold, for yer kindness)`); return; }
+      const P2 = posts[ri(1, Math.min(posts.length - 1, 3))];
+      pax.push({ name, isl: P2.isl, pay: ri(250, 650) }); save();
+      toast(`Ye haul ${name} aboard, half-dead of thirst. "Bless ye, captain! Get me to the trading post at ${P2.isl} and I'll see ye paid." (It's on yer chart.)`); return;
+    }
+    // a merchant ship in distress
+    const g = ri(300, 800); addGold(g, 'A grateful merchant\'s reward'); const got = [`${g} gold`];
+    const id = ['rum', 'chicken', 'compass', 'spyglass'][ri(0, 3)]; addItem(id, 1, true); got.push(ITEMS[id].name.toLowerCase());
+    if (R() < 0.35) { const goods = Object.keys(GOODS), gk = goods[ri(0, goods.length - 1)], room = holdCap() - cargoLoad(), n = Math.min(room, ri(3, 6)); if (n > 0) { STATE.cargo[gk] = (STATE.cargo[gk] || 0) + n; got.push(`${n} crates of ${GOODS[gk].name.toLowerCase()}`); } }
+    save(); toast(`The merchant's crew cheer as she rights herself. Her captain sends across ${got.join(', ')}.`);
+  }
+  // treasure maps from bottles: land and dig; passengers: carried to their port
+  const nearDig = () => { if (onShip || sailing || inInterior || RIDE.on || DUN.on) return null; return (STATE.voyMaps || []).find(m => Math.hypot(m.x - P.pos.x, m.z - P.pos.z) < 4) || null; };
+  function digMap(m) {
+    STATE.voyMaps = STATE.voyMaps.filter(x => x !== m);
+    addGold(m.g, `Treasure dug up on ${m.isl}`); const extra = Math.random() < 0.5 ? 'goblet' : 'idol'; addItem(extra, 1, true);
+    if (Math.random() < 0.4) STATE.mats.pearl = (STATE.mats.pearl || 0) + 1;
+    for (let k = 0; k < 14; k++) puff(m.x + (Math.random() - 0.5) * 2, heightAt(m.x, m.z) + 0.3, m.z + (Math.random() - 0.5) * 2, { color: 0xcdb27a, size: 0.5, life: 0.8, grow: 0.8, vy: 3 });
+    save(); try { SFX.fanfare(); } catch (e) {} toast(`Ye dig, and the spade strikes wood! A sea chest: ${m.g} gold and a ${ITEMS[extra].name.toLowerCase()}.`);
+  }
+  function updatePassengers() {
+    const pax = STATE.passengers; if (!pax || !pax.length) return;
+    const px = voyAboard() ? ship.x : P.pos.x, pz = voyAboard() ? ship.z : P.pos.z;
+    for (const p of [...pax]) { const post = POSTS.find(q => q.isl === p.isl && q.g); if (!post || Math.hypot(post.x - px, post.z - pz) > 300) continue;
+      STATE.passengers = STATE.passengers.filter(x => x !== p); addGold(p.pay, `Carried ${p.name} to ${p.isl}`); save();
+      toast(`${p.name} steps ashore at ${p.isl}, kisses the dock and pays ye ${p.pay} gold. "I'll drink to ye every night, captain!"`); try { SFX.quest(); } catch (e) {} }
+  }
+  // on autopilot: O tells the mate to steer for the nearest thing at sea ye can see, then carry on to where ye were bound
+  function startDetour() {
+    if (!autoRoute || !autoRoute.active || !ship) return false;
+    let best = null, bd = 3500; for (const E of VOY.enc.values()) { const d = Math.hypot(E.x - ship.x, E.z - ship.z); if ((E.mesh || E.spotted) && d < bd) { bd = d; best = E; } }
+    if (!best) return false;
+    const plan = planRoute(ship.x, ship.z, best.x, best.z); if (!plan) return false;
+    VOY.detour = { id: best.id, x: autoRoute.x, z: autoRoute.z };
+    autoRoute.x = plan.dest.x; autoRoute.z = plan.dest.z; autoRoute.path = plan.pts; autoRoute.wp = 0;
+    toast(`"Aye, captain!" The mate puts the helm over for the ${VC.KINDS[best.k].name.toLowerCase().replace(/^a /, '')}. She'll resume her course after.`); return true;
+  }
+  function endDetour() {
+    const D = VOY.detour; VOY.detour = null; if (!D || !ship) return;
+    const plan = planRoute(ship.x, ship.z, D.x, D.z); if (!plan) return;
+    if (autoRoute && autoRoute.active) { autoRoute.x = plan.dest.x; autoRoute.z = plan.dest.z; autoRoute.path = plan.pts; autoRoute.wp = 0; }
+    else { autoRoute = { x: plan.dest.x, z: plan.dest.z, path: plan.pts, wp: 0, active: true, firing: true, startedAt: clock.elapsedTime, startX: ship.x, startZ: ship.z, crewAssignment: assignAutopilotCrew() }; }
+    toast('The mate brings her back onto her course.');
+  }
+  addEventListener('keydown', e => { if (e.repeat || uiOpen || talk || e.key.toLowerCase() !== 'o') return; if (!startDetour() && autoRoute && autoRoute.active) toast('Nothing in sight to steer for. Climb to the lookout to spot things further off.'); });
+
+  // ---------- trouble aboard under way ----------
+  const INC = {
+    leak: { name: 'A leak below the waterline', slow: 0.85, dmg: 0.5, fix: 4, label: 'Man the pump and plug the leak', crewFix: 150, say: "She's taking water, captain! The pump by the mainmast, quick!" },
+    rigging: { name: 'Fouled rigging', slow: 0.78, dmg: 0, fix: 3, label: 'Clear the fouled rigging', crewFix: 150, say: "The rigging's fouled on the foremast, captain! She can't carry full sail like this!" },
+    fire: { name: 'Fire on deck', slow: 1, dmg: 1.6, fix: 3.5, label: 'Douse the fire', crewFix: 90, say: "FIRE! Fire on deck, captain! Buckets!" },
+  };
+  function incSpot(k) {
+    const W = ship.walk, ms = W.masts || [];
+    const m = k === 'rigging' ? ms[ms.length - 1] || ms[0] : ms[0];
+    let z = m ? m.z + (k === 'leak' ? 2.2 : 1.6) / Math.max(0.6, ship.K) : 0, x = k === 'fire' ? (Math.random() < 0.5 ? -1 : 1) * 1.2 : k === 'leak' ? 0.9 : -0.8;
+    if (k === 'fire') z = (Math.random() - 0.5) * W.L * 0.5;
+    if (shipFloor(x, z) === null) { x = 0; z = 0; }
+    return { x, z, y: shipFloor(x, z) ?? W.F.deckY(z) };
+  }
+  function updateIncidents(dt, t) {
+    if (VOY.buff > 0) VOY.buff -= dt;
+    const I = VOY.inc;
+    if (!I) {
+      if (!voyAboard() || ship.submerged || Math.abs(ship.speed) < 4 || TUT.on || ship.key === 'raft' || !(ship.walk && ship.walk.masts && ship.walk.masts.length)) return;
+      if ((VOY.incT -= dt) > 0) return;
+      VOY.incT = 240 + Math.random() * 180;
+      const k = ['leak', 'rigging', 'fire'][Math.floor(Math.random() * 3)];
+      VOY.inc = { k, t: 0, at: incSpot(k), fixed: false };
+      toast(`⚠ ${INC[k].say}`); try { (k === 'fire' ? SFX.horn : SFX.creak)(); } catch (e) {}
+      return;
+    }
+    if (!ship || ship.sinking) { VOY.inc = null; return; }
+    const D = INC[I.k]; I.t += dt;
+    // what it looks like
+    if (Math.random() < dt * (I.k === 'fire' ? 14 : 6)) { _ft.set(I.at.x + (Math.random() - 0.5) * 0.6, I.at.y + 0.2, I.at.z + (Math.random() - 0.5) * 0.6); ship.group.localToWorld(_ft);
+      if (I.k === 'fire') { puff(_ft.x, _ft.y, _ft.z, { color: Math.random() < 0.5 ? 0xff7a1a : 0xffc040, size: 0.5 + Math.min(1, I.t / 60) * 0.6, life: 0.6, grow: 0.6, vy: 2.5, op: 0.9 }); if (Math.random() < 0.5) puff(_ft.x, _ft.y + 1, _ft.z, { color: 0x2a2a2a, size: 1, life: 2, grow: 2, vy: 2.5, op: 0.5 }); }
+      else if (I.k === 'leak') puff(_ft.x, _ft.y, _ft.z, { color: 0xbfe6ff, size: 0.25, life: 0.6, grow: 0.4, vy: 3, vx: (Math.random() - 0.5) * 2, vz: (Math.random() - 0.5) * 2, op: 0.8 });
+      else puff(_ft.x, _ft.y + 2 + Math.random() * 3, _ft.z, { color: 0x8a6a3a, size: 0.15, life: 0.5, grow: 0.2, vy: -0.5, op: 0.7 }); }
+    // what it costs while it lasts
+    if (D.dmg && ship.hp > ship.maxHp * 0.3) ship.hp = Math.max(ship.maxHp * 0.3, ship.hp - D.dmg * (I.k === 'fire' && I.t > 45 ? 2 : 1) * dt);
+    // ye at work on it
+    const W2 = VOY.work;
+    if (W2) { if (!onShip || sailing || Math.hypot(PL.x - I.at.x, PL.z - I.at.z) * ship.K > 3.2) { VOY.work = null; fishUI(null); }
+      else { W2.t += dt; fishUI(`🔧 ${D.label}… ${Math.min(100, Math.round(W2.t / D.fix * 100))}%`); if (W2.t >= D.fix) { VOY.work = null; fishUI(null); incDone(true); return; } } }
+    if (I.t > D.crewFix) incDone(false);
+  }
+  function incDone(byYou) {
+    const I = VOY.inc; if (!I) return; VOY.inc = null;
+    if (byYou && I.t < 45) { VOY.buff = 120; toast(`Smartly done! The crew\'s spirits rise: +8% speed for two minutes.`); try { SFX.quest(); } catch (e) {} }
+    else if (byYou) toast(`${INC[I.k].name}: dealt with. Back to yer stations, lads.`);
+    else toast(I.k === 'fire' ? 'The crew beat the fire out at last, but she\'s scorched.' : I.k === 'leak' ? 'The bosun has plugged the leak himself. She\'s shipped a deal of water.' : 'The topmen cleared the rigging themselves, in their own sweet time.');
+  }
+  const nearIncident = () => { const I = VOY.inc; if (!I || VOY.work || !onShip || sailing || inInterior || VOY.nest) return null; return Math.hypot(PL.x - I.at.x, PL.z - I.at.z) * ship.K < 3 && Math.abs(PL.y - I.at.y) < 2 ? I : null; };
+
+  // ---------- Liar's dice with the card players below deck ----------
+  // Ye and two of the crew each shake five dice under a cup. Each in turn bids how many of a face there are among ALL the
+  // dice (ones are wild), or calls the last bid a lie. Wrong, and ye lose a die. Last with dice takes the pot.
+  const DICE = { el: null };
+  const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+  function diceOpen(n, stake) {
+    if (STATE.gold < stake) { toast(`The stake's ${stake} gold, captain. Ye haven't got it.`); return; }
+    addGold(-stake, "Liar's dice stake");
+    const others = (interior && interior.crew ? interior.crew.filter(c => c.def.lines === CREW_LINES.cards || c.def.lines === CREW_LINES.cards2) : []).map(c => c.def.name);
+    while (others.length < 2) others.push(['Lucky Lou', 'Barnacle Bill'][others.length]);
+    DICE.g = { stake, pot: stake * 3, P: [{ name: 'Ye', n: 5, d: [] }, { name: others[0], n: 5, d: [] }, { name: others[1], n: 5, d: [] }], turn: 0, bid: null, log: [], reveal: null, q: 1, f: 2 };
+    if (!DICE.el) { DICE.el = document.createElement('div'); DICE.el.id = 'dice'; DICE.el.className = 'ovl'; DICE.el.innerHTML = '<div class="box" style="width:min(520px,calc(100vw - 32px))"><h2>Liar\'s dice</h2><div id="diceBody"></div></div>'; document.body.appendChild(DICE.el); }
+    uiOpen = 'dice'; DICE.el.style.display = 'flex'; diceRound(Math.floor(Math.random() * 3));
+  }
+  function diceClose() { if (DICE.el) DICE.el.style.display = 'none'; if (uiOpen === 'dice') uiOpen = null; DICE.g = null; }
+  function diceRound(start) {
+    const G = DICE.g; G.bid = null; G.reveal = null; G.log = [];
+    for (const p of G.P) p.d = Array.from({ length: p.n }, () => 1 + Math.floor(Math.random() * 6));
+    G.turn = start; while (!G.P[G.turn].n) G.turn = (G.turn + 1) % 3;
+    G.q = 1; G.f = 2; diceRender(); if (G.turn) setTimeout(diceAI, 900);
+  }
+  const diceTotal = () => DICE.g.P.reduce((a, p) => a + p.n, 0);
+  const legal = (q, f) => { const b = DICE.g.bid; return !b || q > b.q || (q === b.q && f > b.f); };
+  function diceNext() { const G = DICE.g; do G.turn = (G.turn + 1) % 3; while (!G.P[G.turn].n); diceRender(); if (G.turn) setTimeout(diceAI, 1000 + Math.random() * 600); }
+  function diceBid(i, q, f) { const G = DICE.g; G.bid = { q, f, by: i }; G.log.unshift(`${G.P[i].name} ${i ? 'bids' : 'bid'} ${q} × ${FACE[f]}`); diceNext(); }
+  function diceCall(i) {
+    const G = DICE.g, b = G.bid, all = G.P.flatMap(p => p.d), have = all.filter(v => v === b.f || v === 1).length, liar = have < b.q;
+    const loser = liar ? b.by : i;
+    G.reveal = { have, b, caller: i, loser };
+    G.log.unshift(`${G.P[i].name} ${i ? 'calls' : 'call'} "Liar!" There ${have === 1 ? 'is' : 'are'} ${have} × ${FACE[b.f]}. ${G.P[loser].name} ${loser ? 'loses' : 'lose'} a die.`);
+    G.P[loser].n--; try { SFX.pickup(); } catch (e) {}
+    diceRender();
+  }
+  function diceAI() {
+    const G = DICE.g; if (!G || !G.turn || G.reveal) return;
+    const me = G.P[G.turn], unknown = diceTotal() - me.n, b = G.bid;
+    const est = f => me.d.filter(v => v === f || v === 1).length + unknown / 3;
+    if (b && b.q > est(b.f) + 0.9 + Math.random() * 0.8) { diceCall(G.turn); return; }
+    let best = null; for (let f = 2; f <= 6; f++) { let q = b ? (f > b.f ? b.q : b.q + 1) : 1; const e = est(f); while (q + 1 <= Math.floor(e) && !b && q < 2) q++; const sc = e - q + Math.random() * 0.6; if (!best || sc > best.sc) best = { q, f, sc }; }
+    if (b && best.sc < -0.6 && Math.random() < 0.7) { diceCall(G.turn); return; }
+    diceBid(G.turn, best.q, best.f);
+  }
+  function diceRender() {
+    const G = DICE.g, el = document.getElementById('diceBody'); if (!G || !el) return;
+    const alive = G.P.filter(p => p.n);
+    const row = (p, i) => `<div style="display:flex;justify-content:space-between;align-items:center;margin:3px 0;${G.turn === i && !G.reveal ? 'font-weight:bold' : ''}"><span>${p.name}${G.turn === i && !G.reveal ? ' ◀' : ''}</span><span style="font-size:26px;letter-spacing:2px">${p.n ? (i === 0 || G.reveal ? p.d.map(v => `<span style="${G.reveal && (v === G.reveal.b.f || v === 1) ? 'color:#b02a1a' : ''}">${FACE[v]}</span>`).join('') : '▢'.repeat(p.n)) : '<span style="font-size:14px;opacity:.6">out</span>'}</span></div>`;
+    let ctl = '';
+    if (!G.P[0].n || alive.length === 1) {
+      const won = G.P[0].n > 0;
+      if (!G.done) { G.done = true; if (won) addGold(G.pot, "Liar's dice winnings"); }
+      ctl = `<p><b>${won ? `Ye win the pot: ${G.pot} gold!` : `Ye're out. ${alive[0].name} rakes in the pot.`}</b></p><button class="ch" id="dQuit">Leave the table</button> <button class="ch" id="dAgain">Another game (${G.stake} gold)</button>`;
+    } else if (G.reveal) ctl = '<button class="ch" id="dNext">Next round</button>';
+    else if (G.turn === 0) {
+      if (!legal(G.q, G.f)) { if (G.bid) { G.q = G.bid.q; G.f = G.bid.f + 1; if (G.f > 6) { G.q++; G.f = 2; } } }
+      ctl = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">Bid <button class="ch" id="dQm">−</button><b style="min-width:24px;text-align:center">${G.q}</b><button class="ch" id="dQp">+</button> ×
+        <button class="ch" id="dFm">◀</button><span style="font-size:26px">${FACE[G.f]}</span><button class="ch" id="dFp">▶</button>
+        <button class="ch" id="dBid" ${legal(G.q, G.f) ? '' : 'disabled'}>Bid</button>${G.bid ? '<button class="ch" id="dLiar">Liar!</button>' : ''}</div>`;
+    } else ctl = `<p style="opacity:.8">${G.P[G.turn].name} is thinking…</p>`;
+    el.innerHTML = `<p class="note" style="margin-top:0">Each shakes their dice under a cup. Bid how many of a face are among <i>all</i> the dice on the table (ones are wild), or call the last bid a lie. Whoever's wrong loses a die. Last with dice takes the pot (${G.pot} gold).</p>
+      ${G.P.map(row).join('')}
+      <p style="margin:8px 0"><b>${G.bid ? `Bid: ${G.bid.q} × ${FACE[G.bid.f]}` : 'No bid yet'}</b> · ${diceTotal()} dice on the table</p>${ctl}
+      <div style="margin-top:8px;font-size:13px;opacity:.85;max-height:90px;overflow:auto">${G.log.slice(0, 6).map(s => `<div>· ${s}</div>`).join('')}</div>
+      <div class="foot"><button class="close" id="dLeave">${G.done ? 'Close' : 'Fold (lose yer stake)'}</button></div>`;
+    const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = e => { e.stopPropagation(); f(); }; };
+    on('dQm', () => { G.q = Math.max(1, G.q - 1); diceRender(); }); on('dQp', () => { G.q = Math.min(diceTotal(), G.q + 1); diceRender(); });
+    on('dFm', () => { G.f = G.f <= 2 ? 6 : G.f - 1; diceRender(); }); on('dFp', () => { G.f = G.f >= 6 ? 2 : G.f + 1; diceRender(); });
+    on('dBid', () => { if (legal(G.q, G.f)) diceBid(0, G.q, G.f); }); on('dLiar', () => diceCall(0));
+    on('dNext', () => diceRound(G.reveal.loser)); on('dQuit', diceClose); on('dLeave', diceClose);
+    on('dAgain', () => { const st = G.stake; diceClose(); diceOpen(null, st); });
+  }
+  function offerDice(n) {
+    openChoice(n, `${pick(n.def.lines)} ...Or are ye a dice man, captain? Liar's dice, three hands, the pot to the last one standing. (You have ${STATE.gold.toLocaleString()} gold.)`,
+      [50, 200, 500].map(st => ({ label: `Play for ${st} gold <span>· pot ${st * 3}</span>`, fn: () => diceOpen(n, st) })).concat([{ label: 'Not now', fn: () => {} }]));
+  }
+
+  // ---------- the game's hooks ----------
+  function voyPrompt() {
+    if (VOY.fish) return null;
+    if (VOY.nest) return `<b>E</b> Climb down · <b>Z</b> Spyglass${autoRoute && autoRoute.active ? ' · <b>O</b> Steer for what ye spot' : ''}`;
+    if (VOY.work) return null;
+    const E = encNear(); if (E) return `<b>E</b> ${VC.KINDS[E.k].label}`;
+    if (nearIncident()) return `<b>E</b> ${INC[VOY.inc.k].label}`;
+    if (nearDig()) return '<b>E</b> Dig up the buried treasure';
+    if (nearMastFoot()) return `<b>E</b> Climb to the lookout${canFish() ? '' : ''}`;
+    if (canFish()) return `<b>E</b> Cast a line${autoRoute && autoRoute.active ? ' · <b>O</b> Steer for something at sea' : ''}`;
+    return null;
+  }
+  function voyInteract() {
+    if (VOY.fish) { stopFishing('Ye reel in yer line.'); return true; }
+    if (VOY.nest) { leaveNest(); return true; }
+    if (VOY.work) return true;
+    const E = encNear(); if (E) { if (E.asked && performance.now() - E.asked < 3000) return true; encAct(E); return true; }
+    const I = nearIncident(); if (I) { VOY.work = { t: 0 }; return true; }
+    const m = nearDig(); if (m) { digMap(m); return true; }
+    const mf = nearMastFoot(); if (mf) { climbNest(mf); return true; }
+    if (canFish()) { castLine(); return true; }
+    return false;
+  }
+  function updateVoyage(dt, t) {
+    if (VOY.nest && (!onShip || sailing || !ship)) { VOY.nest = null; player.root.visible = true; camera.fov = 55; camera.updateProjectionMatrix(); }   // (knocked off the mast somehow)
+    if (VOY.glass && !VOY.nest) VOY.glass.style.display = 'none';
+    updateFishing(dt, t); lookout(dt); updateEncounters(dt, t); updateIncidents(dt, t); updatePassengers();
+    if (VOY.detour) { const E = VOY.enc.get(VOY.detour.id); if (!E || !autoRoute || !autoRoute.active) { if (!E) endDetour(); else VOY.detour = null; } }
+  }
+  // the chart: things spotted at sea, treasure maps' X, where yer passengers are bound
+  function drawVoyage(ctx, S, big) {
+    for (const E of VOY.enc.values()) { if (!E.spotted && !E.mesh) continue; const [x, y] = S(E.x, E.z);
+      ctx.fillStyle = E.k === 'distress' ? '#ff9a3a' : E.k === 'castaway' ? '#f2ead8' : E.k === 'bottle' ? '#7ad8a0' : '#c9a646'; ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, y, big ? 5 : 3.5, 0, 7); ctx.fill(); ctx.stroke();
+      if (big) { ctx.font = 'italic 11px Georgia'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff3d6'; ctx.fillText(VC.KINDS[E.k].name, x + 7, y + 4); } }
+    for (const m of STATE.voyMaps || []) { const [x, y] = S(m.x, m.z), r = big ? 6 : 4; ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke(); }
+    if (big) for (const p of STATE.passengers || []) { const post = POSTS.find(q => q.isl === p.isl && q.g); if (!post) continue; const [x, y] = S(post.x, post.z); ctx.font = 'bold 12px Georgia'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,14,8,.75)'; ctx.fillStyle = '#ffe9a8'; ctx.strokeText(`⚓ ${p.name}`, x, y - 10); ctx.fillText(`⚓ ${p.name}`, x, y - 10); }
+  }
+  // the quest log: passengers, treasure maps and yer fishing log
+  function voyCloseUI() { if (DICE.el) DICE.el.style.display = 'none'; DICE.g = null; }
+  function renderVoyLog(el) {
+    const log = STATE.fishLog || {}, pax = STATE.passengers || [], maps = STATE.voyMaps || [];
+    const box = document.createElement('div'); box.className = 'q';
+    const caught = FISH.filter(F => log[F.id]);
+    box.innerHTML = `<div class="qt">⚓ Voyages<span>${caught.length}/${FISH.length} fish in yer log</span></div><div class="qd">
+      ${pax.length ? `<div><b>Passengers</b>${pax.map(p => `<div>· ${p.name}, bound for the trading post at ${p.isl} (pays ${p.pay} gold)</div>`).join('')}</div>` : ''}
+      ${maps.length ? `<div style="margin-top:4px"><b>Treasure maps</b>${maps.map(m => `<div>· X marks a spot on the beach at ${m.isl} (on yer chart)</div>`).join('')}</div>` : ''}
+      <div style="margin-top:4px"><b>Fishing log</b> <span style="opacity:.75">(cast a line from yer ship's rail or a dock)</span>${FISH.map(F => `<div style="display:flex;justify-content:space-between"><span>${log[F.id] ? F.name : F.legend ? '★ ???' : '???'}${F.legend ? ' <span style="opacity:.7">(legendary)</span>' : ''}</span><span>${log[F.id] ? `${log[F.id].n} caught · best ${log[F.id].best} kg` : F.legend ? `<span style="opacity:.75">${F.where}</span>` : ''}</span></div>`).join('')}</div>
+      <div style="margin-top:4px;opacity:.85">At sea: climb to the lookout at the mainmast to spot things far off. On autopilot, press O and the mate steers for what ye've spotted.</div></div>`;
+    el.prepend(box);
+  }
+
   function bob(r, dt, t) {
     const T = r.T, L = T.L, B = T.B, sx = Math.sin(r.heading), sz = Math.cos(r.heading);
     const hC = waveHeight(r.x, r.z, t), hF = waveHeight(r.x + sx * L * 0.4, r.z + sz * L * 0.4, t), hB = waveHeight(r.x - sx * L * 0.4, r.z - sz * L * 0.4, t);
@@ -12698,7 +13238,7 @@ window.__pgBoot = () => {
     }
     PLAYER.hurtT += dt;
     for (const e of [ship, ...raiders]) if (e && e.reload) for (const k in e.reload) e.reload[k] = Math.max(0, e.reload[k] - dt);
-    updateBandits(dt); updateRaiders(dt, t); try { updateWar(dt); } catch (e) { console.error(e); } try { updateBoarding(dt, t); } catch (e) { console.error(e); }
+    updateBandits(dt); updateRaiders(dt, t); try { updateWar(dt); } catch (e) { console.error(e); } try { updateVoyage(dt, t); } catch (e) { if (tickErrs++ < 8) console.error(e); } try { updateBoarding(dt, t); } catch (e) { console.error(e); }
     try { updateAdmiral(dt); updateBounties(dt); updatePosts(); } catch (e) { console.error(e); }
     try { updateModules(dt); updateEscorts(dt, t); updateForts(dt, t); updateLegend(dt); updateLeviathan(dt, t); updateIsle(dt, t); if (window.__mpRemoteEscorts && window.__mpOnline && window.__mpOnline()) window.__mpRemoteEscorts(dt, t); } catch (e) { console.error(e); }
     { const G = gear(); if (G && G.regen && PLAYER.hp > 0 && PLAYER.hp < PLAYER.max) PLAYER.hp = Math.min(PLAYER.max, PLAYER.hp + G.regen * dt); }
@@ -19040,8 +19580,12 @@ window.__pgBoot = () => {
       };
       window.__mpLvDmg = n => { if (online()) MP.room.emit('lvdmg', { dmg: Math.round(n), big: window.__bigShot ? 1 : 0 }).catch(() => {}); };
       window.__mpPeerShip = id => { const q = MP.peers.get(id); return q && q.ship && q.tgt && q.tgt.sh ? q.ship : null; };
+      window.__mpEclaim = id => { if (online()) MP.room.emit('eclaim', { id }).catch(() => {}); };
       window.__mpFgain = (isl, pts, f) => { if (online()) MP.room.emit('fgain', { isl, pts, f }).catch(() => {}); };
       MP.room.on('war', m => { if (m.peer !== 'server' || !m.data) return; try { setWarView(m.data); } catch (e) {} });
+      MP.room.on('enc', m => { if (m.peer !== 'server' || !m.data) return; try { const d = m.data; if (d.all) { for (const E of [...VOY.enc.values()]) if (!E.local) encDel(E.id); d.all.forEach(e => encAdd(e)); } if (d.add) d.add.forEach(e => encAdd(e)); if (d.del) encDel(d.del, d.by); } catch (e) {} });
+      MP.room.on('egot', m => { if (m.peer !== 'server' || !m.data) return; try { encDel(m.data.id); encReward(m.data.k, m.data.s); } catch (e) { console.error(e); } });
+      MP.room.on('egone', m => { if (m.peer !== 'server' || !m.data) return; try { encDel(m.data.id); toast('Too late: someone else got there first.'); } catch (e) {} });
       MP.room.on('warnews', m => { if (m.peer !== 'server' || !m.data) return; try { warNews(m.data); } catch (e) {} });
       MP.room.on('raidtier', m => { const d = m.data; if (m.peer !== 'server' || !d) return; try { if (d.tier > 1) setRaidTier(d.tier, d.mul); else clearRaidSubs(); } catch (e) {} });
       MP.room.on('raidsub', m => { const d = m.data; if (m.peer !== 'server' || !d) return; try { markRaidSub(d.i | 0, d.mul || 1); } catch (e) {} });
@@ -20179,7 +20723,7 @@ window.__pgBoot = () => {
     } else if (GUEST.on) {
       guestUpdate(dt);
     } else if (onShip) {
-      shipWalk(dt);
+      if (VOY.nest) nestUpdate(dt); else shipWalk(dt);
     } else {
     // player
     let fwd = 0, side = 0;
@@ -20307,6 +20851,7 @@ window.__pgBoot = () => {
     else if (nearMonke()) promptHtml = '<b>E</b> Talk to Monke';
     else { const qs = nearQSpot(), nd = nearNode(), near = nearestNpc(); if (qs) promptHtml = '<b>E</b> ' + qs.label; else if (nearDunDoor()) promptHtml = STATE.dunFound ? '<b>E</b> Descend into the Blackwater Vaults' : '<b>E</b> Search the rock beneath the skull\'s jaw'; else if (nearSwordStone()) promptHtml = '<b>E</b> Try to pull the sword from the stone'; else if (nd) promptHtml = '<b>E</b> ' + nd.label; else if (nearCampChest()) promptHtml = nearCampChest().cd > 0 ? 'The plunder chest is empty' : '<b>E</b> Open the raiders\' plunder chest'; else if (near) promptHtml = `<b>E</b> Talk to ${near.def.name}`; else if (!onShip && nearShip()) promptHtml = `<b>E</b> Board the ${ship.T.name}`; else { const rs = nearRemoteShip(); if (rs) promptHtml = `<b>E</b> Board ${rs.name}'s ${rs.ship.T.name}`; } }
     if (GUEST.on && !talk && !uiOpen) promptHtml = `Aboard ${GUEST.p ? GUEST.p.name : 'a'}'s ship &middot; <b>E</b> Go ashore`;
+    if (!talk && !uiOpen) { const vp = voyPrompt(); if (vp) promptHtml = vp; else if (VOY.fish || VOY.work || VOY.help) promptHtml = null; }
     if (!talk && !uiOpen) { if (GUEST.raider) promptHtml = boardPrompt(); else if ((sailing || !nearWheel()) && !RIDE.on && !inInterior) { const rb = nearRaiderToBoard(); if (rb) promptHtml = `<b>E</b> ${onShip || sailing ? 'Throw grapples and board' : 'Climb aboard'} the ${rb.admiral ? 'Admiral\'s flagship' : rb.galleon ? 'Blackwater galleon' : 'Blackwater raider'}`; }
       if (SIEGE.on && sailing) promptHtml = '<b>Boarders on yer deck!</b> &middot; <b>E</b> Leave the wheel and fight';
       { const fc = nearFortChest(); if (fc) promptHtml = '<b>E</b> Break open the fort\'s treasury'; }
