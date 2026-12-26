@@ -879,6 +879,7 @@ window.__pgBoot = () => {
   function siteRoads(S) {
     if (S.kind === 'town') return [[-62, -44, 62, -44, 4], [-62, 44, 62, 44, 4], [-45, -44, -45, 44, 3.5], [35, -44, 35, 44, 3.5], [-70, 0, -34, 0, 4]];
     if (S.kind === 'village') return [[-48, 0, 48, 0, 4], [0, -42, 0, 42, 3.5], [-48, -26, -48, 26, 2.5]];
+    if (S.kind === 'fort' && S.british) return [];   // (Crown's Reach lays its own gravel walks)
     if (S.kind === 'fort') return [[0, 0, S.gu * 0.98, S.gv * 0.98, 6], [0, 0, S.A * 0.6 - 128, 0, 6], [-S.A * 0.75, 0, 0, 0, 4], [-S.A * 0.4, -S.B * 0.55, -S.A * 0.4, S.B * 0.55, 4]];
     return [];
   }
@@ -3360,9 +3361,17 @@ window.__pgBoot = () => {
     }
     return false;
   }
-  const groundAt = (x, z) => onDock(x, z) ? Math.max(heightAt(x, z), DOCK_TOP) : heightAt(x, z);
-  const walkable = (x, z) => { if (onDock(x, z)) return true; const h = heightAt(x, z); return h > 0.6 && h < 300; };
-  const playerOK = (x, z) => onDock(x, z) || heightAt(x, z) < 300;   // the hills are there to be climbed
+  // stairways ye can walk: a sloping strip from (bx,bz) outward along (dx,dz), k0..k1 metres out, hw half-wide, rising y0 to y1
+  // (Crown's Reach's stairs from its piers up to the fort; filled in when the fort's built)
+  const RAMPS = [];
+  function rampAt(x, z) {
+    for (const R of RAMPS) { const px = x - R.bx, pz = z - R.bz, k = px * R.dx + pz * R.dz; if (k < R.k0 || k > R.k1) continue; if (Math.abs(px * R.dz - pz * R.dx) > R.hw) continue; return R.y0 + (R.y1 - R.y0) * (k - R.k0) / (R.k1 - R.k0); }
+    return null;
+  }
+  const groundAt = (x, z) => { const r = RAMPS.length ? rampAt(x, z) : null; if (r !== null) return Math.max(r, heightAt(x, z)); return onDock(x, z) ? Math.max(heightAt(x, z), DOCK_TOP) : heightAt(x, z); };
+  const onRamp = (x, z) => RAMPS.length > 0 && rampAt(x, z) !== null;
+  const walkable = (x, z) => { if (onDock(x, z) || onRamp(x, z)) return true; const h = heightAt(x, z); return h > 0.6 && h < 300; };
+  const playerOK = (x, z) => onDock(x, z) || onRamp(x, z) || heightAt(x, z) < 300;   // the hills are there to be climbed
   function waveHeight(x, z, t) {
     let y = 0;
     for (let i = 0; i < WAVE_N; i++) { const w = waveUniform[i], k = 2 * Math.PI / w.w, c = Math.sqrt(9.8 / k); y += (w.z / k) * Math.sin(k * (w.x * x + w.y * z - c * t) + wavePhase[i]); }
@@ -9884,6 +9893,14 @@ window.__pgBoot = () => {
   const campCleared = C => !bandits.some(b => b.home.x === C.home.x && b.home.z === C.home.z && b.state !== 'dead' && b.state !== 'gone');
   function nearCampChest() { if (onShip || sailing || inInterior) return null; return CAMP_CHESTS.find(C => Math.hypot(C.x - P.pos.x, C.z - P.pos.z) < 3) || null; }
   function lootCampChest(C) {
+    if (C.crown) {   // the Crown's treasury at Crown's Reach
+      if (C.cd > 0) { toast("The pay chest is empty. The Admiralty's next pay-ship will fill it again before long."); return; }
+      if (!campCleared(C)) { toast(crownFoe() ? "The redcoats still hold Crown's Reach! Cut down every last one before ye touch the King's gold." : "The Crown's pay chest, under guard. Ye'd have to fight the whole garrison for it, and the Crown would never forget."); return; }
+      C.cd = 900; SFX.coin && SFX.coin(); crownOffend('sink');
+      addGold(2500 + Math.floor(crand() * 2000), "Robbed the Crown's treasury"); addMat('steel', 4); addMat('pearl', 3); addMat('gem', 2);
+      if (STATE.faction === 'brethren') factionGain(nearestIsle(C.x, C.z, 2500), 10);
+      toast('Ye robbed the King himself! Every Royal Navy ship and redcoat will be after ye.'); return;
+    }
     if (C.cd > 0) { toast(C.big ? "The strongbox is bare. The Blackwater pay-ship will fill it again before long." : "The chest's empty. The raiders will have stashed more by and by."); return; }
     if (!campCleared(C)) { toast(C.big ? "The garrison still holds the fort! Cut down every soldier before ye touch the commander's gold." : "Not with raiders still standin' guard! Deal with 'em first."); return; }
     C.cd = 600; SFX.coin && SFX.coin();
@@ -10451,6 +10468,30 @@ window.__pgBoot = () => {
         add(o, box(1.4, 0.7, 2.4, Mt.wood), 0, 0.55, 0); for (const sx of [-0.75, 0.75]) for (const sz of [-0.85, 0.85]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.24, 10), Mt.wood); wh.rotation.z = Math.PI / 2; add(o, wh, sx, 0.42, sz); }
         const bb = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 3.2, 10), Mt.black); bb.rotation.x = Math.PI / 2 - 0.06; add(o, bb, 0, 1.15, 1.0); colliders.push({ x: o.position.x, z: o.position.z, r: 1.4 }); }
       for (const sv of [-1, 1]) { const o = grp(-74, sv * 32); for (let lv = 0; lv < 4; lv++) for (let i = 0; i < 4 - lv; i++) for (let j = 0; j < 4 - lv; j++) put('shot', shotG, Mt.black, o, (i - (3 - lv) / 2) * 0.62, 0.32 + lv * 0.52, (j - (3 - lv) / 2) * 0.62); colliders.push({ x: o.position.x, z: o.position.z, r: 1.5 }); } }
+    // ---------------- stone stairs from each of the Royal Navy's piers up to the fort ----------------
+    // Each starts on the pier's deck where it meets the quay wall and climbs away from the basin to the fort's level ground:
+    // broad steps between stone side walls with a coping, a wall down into the water under it, and a lamp at the top.
+    for (const d of DOCKS.filter(d => d.fortSite === S.name)) {
+      const ox = -d.dir.x, oz = -d.dir.y, k0 = 1.5, k1 = 19, hw = 3.2, y0 = DOCK_TOP, y1 = Y, run = k1 - k0, rise = y1 - y0, n = Math.round(rise / 0.45);
+      RAMPS.push({ bx: d.base.x, bz: d.base.y, dx: ox, dz: oz, k0, k1: k1 + 0.5, hw, y0, y1 });
+      const o = new THREE.Group(); o.position.set(d.base.x, 0, d.base.y); o.rotation.y = Math.atan2(ox, oz); g.add(o); o.updateMatrixWorld(true);   // local +z: up the stairs
+      for (let i = 0; i < n; i++) { const z0 = k0 + run * i / n, z1 = k0 + run * (i + 1) / n, yT = y0 + rise * (i + 1) / n;
+        put('step', winG, Mt.stone, o, 0, (yT - 6) / 2 + 0.0, (z0 + z1) / 2, 0, hw * 2, yT + 6, z1 - z0 + 0.02);
+        put('nosing', winG, Mt.coping, o, 0, yT - 0.08, z0 + 0.12, 0, hw * 2, 0.16, 0.24); }
+      const slope = Math.atan2(rise, run), L = Math.hypot(rise, run);
+      for (const sx of [-1, 1]) { const wl = box(0.9, 1.4, L, Mt.stoneS); wl.rotation.x = -slope; add(o, wl, sx * (hw + 0.45), y0 + rise / 2 + 0.7, k0 + run / 2);
+        const cp = box(1.1, 0.25, L, Mt.coping); cp.rotation.x = -slope; add(o, cp, sx * (hw + 0.45), y0 + rise / 2 + 1.5, k0 + run / 2);
+        add(o, box(1.0, y0 + 8, 1.0, Mt.stoneS), sx * (hw + 0.45), (y0 + 8) / 2 - 8, k0); }   // the foot of each side wall
+      add(o, box(hw * 2 + 1.8, 8 + y0, 1.2, Mt.stoneS), 0, (y0 + 8) / 2 - 8, k0 - 0.3);   // and the face down into the water
+      const lp = new THREE.Group(); lp.position.set(hw + 1.6, y1, k1 + 1.5); o.add(lp); o.updateMatrixWorld(true); put('lpost', winG, Mt.black, lp, 0, 2, 0, 0, 0.18, 4, 0.18); put('lbox', winG, Mt.lamp, lp, 0, 4.25, 0, 0, 0.55, 0.65, 0.55); put('lcap', winG, Mt.black, lp, 0, 4.7, 0, 0.79, 0.75, 0.22, 0.75);
+    }
+    // ---------------- the Crown's treasury: an iron-bound pay chest under a little colonnaded porch at the Governor's side door ----------------
+    { const o = grp(-206, -21.6, -Math.PI / 2);   // facing out from the house's side
+      add(o, box(5.4, 0.4, 4, Mt.stoneS), 0, 0.2, 0); for (const sx of [-2.2, 2.2]) add(o, new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 3.6, 10), Mt.white), sx, 2.2, 1.6);
+      add(o, box(5.6, 0.5, 4.2, Mt.coping), 0, 4.2, 0); add(o, box(5.8, 0.25, 4.4, Mt.slate), 0, 4.55, 0);
+      add(o, box(2.2, 1.2, 1.4, mat(0x3a2414)), 0, 1.0, 0); const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.2, 12, 1, false, 0, Math.PI), mat(0x3a2414)); lid.rotation.z = Math.PI / 2; add(o, lid, 0, 1.6, 0);
+      for (const x of [-0.8, 0, 0.8]) add(o, box(0.14, 1.32, 1.46, Mt.gold), x, 1.05, 0); add(o, box(0.5, 0.5, 0.12, Mt.gold), 0, 1.25, 0.74);   // brass bands and a lock plate stamped with the crown
+      const wp = W(-206, -21.6); CAMP_CHESTS.push({ x: wp.x, z: wp.y, home: c, cd: 0, big: true, crown: true }); colliders.push({ x: wp.x, z: wp.y, r: 1.3 }); }
     for (const [, L] of INS) instanced(L.geo, L.m, L.list, g);
   }
   // the Union flag on a pole's halyard, waving like the fleet's banners do
