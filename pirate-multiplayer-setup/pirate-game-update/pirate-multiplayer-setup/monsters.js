@@ -517,14 +517,14 @@ function createMonsters({ sendTo, broadcast, raiders, sinkRaider, adminOk, hornO
   const GW = createWhale({
     deep: krDeep, targets: whaleTargets,
     env: () => { const e = env(); return { night: e.t >= 20 || e.t < 5, fog: e.w === 'fog' }; },
-    spawnNear: () => { const caps = whaleTargets().filter(T => T.k === 'ship' && krDeep(T.x, T.z)); if (!caps.length) return null; const T = caps[Math.floor(Math.random() * caps.length)]; return deepNear(T.x, T.z, 1200, 2200); },
+    spawnNear: () => { const caps = whaleTargets().filter(T => T.k === 'ship' && krDeep(T.x, T.z)); if (!caps.length) return null; const T = caps[Math.floor(Math.random() * caps.length)]; return deepNear(T.x, T.z, 2000, 3200); },
     emit: (k, d) => broadcast('gwev', Object.assign({ k }, d)),
   });
   const gwRate = new Map();
   function whaleHandle(from, d, players) {
     const q = players.get(from), S = GW.S; if (!q || !q.p) return;
     const px = q.p.sh ? q.p.sh.x : q.p.x, pz = q.p.sh ? q.p.sh.z : q.p.z, big = bigOk(q, d);
-    if (Math.min(Math.hypot(px - S.x, pz - S.z), Math.hypot(q.p.x - S.x, q.p.z - S.z)) > (big ? 1700 : 700)) return;
+    if (Math.min(Math.hypot(px - S.x, pz - S.z), Math.hypot(q.p.x - S.x, q.p.z - S.z)) > (big ? 1700 : 700) + 160 * (S.K || 1)) return;   // (measured from its middle: it's 320 m long)
     const now = Date.now(), rt = gwRate.get(from) || { t: now, n: 0 }; if (now - rt.t > 1000) { rt.t = now; rt.n = 0; }
     let n = Math.max(0, Math.min(big ? 1000 : 160, +d.dmg || 0)); if (!big) n = Math.min(n, 900 - rt.n); if (n <= 0) return; rt.n += n; gwRate.set(from, rt);
     GW.hurt(from, n);

@@ -17600,7 +17600,7 @@ window.__pgBoot = () => {
   }
 
   // ---------- The Ghost Whale ----------
-  // A pale, half-there whale some 45 m long (whale-core.js runs it: online the server, one for everyone; offline yer own
+  // A pale, half-there whale some 320 m long, twice the Titan (whale-core.js runs it: online the server, one for everyone; offline yer own
   // game). It rises in the fog and at night, hunts ships, sings a song that leaves sails slack, swallows ships in its
   // jaws (shoot it hard enough and it spits ye out, or it bites down), slams its flukes on hulls, and fades to a ghost
   // when it's hurt. Cannon shot reaches it near the surface; blades reach its head when it's up beside the hull.
@@ -17628,11 +17628,12 @@ window.__pgBoot = () => {
     for (const sd of [-1, 1]) { const f = blob(7, 0.55, 2.6, sd * 5.2, 0, -4.2, ghost, tail2); f.rotation.y = sd * 0.45; }   // the flukes
     // a pale mist trailing off it
     const mist = []; for (let i = 0; i < 7; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xcfe6f0, transparent: true, opacity: 0.25, depthWrite: false })); sp.scale.set(26, 16, 1); sp.position.set((Math.random() - 0.5) * 10, 6 + Math.random() * 4, 10 - i * 7); body.add(sp); mist.push(sp); }
-    G.visible = false; scene.add(G);
+    G.scale.setScalar(GWK); G.visible = false; scene.add(G);
     const tag = document.createElement('div'); tag.className = 'tag etag'; tag.innerHTML = 'The Ghost Whale<div class="ehp"><div></div></div>'; tag.style.display = 'none'; tagLayer.appendChild(tag);
     GWH.tag = tag; GWH.bar = tag.querySelector('.ehp div');
     return { G, body, jaw, tail, tail2, mats: [ghost, scar], eyeM, mist };
   }
+  const GWK = window.WhaleCore.K || 5.25;   // its size: 320 m from snout to flukes
   const gwMe = () => (window.__mpMe && voyOnline() ? window.__mpMe() : 'me');
   function whaleTarget() { const t = megTarget(); return t ? { id: gwMe(), k: t.ship ? 'ship' : 'swim', x: t.x, z: t.z } : null; }
   // offline: yer own whale
@@ -17640,7 +17641,7 @@ window.__pgBoot = () => {
     deep: (x, z) => krDeep(x, z),
     targets: () => { const t = whaleTarget(); return t && !TUT.on ? [t] : []; },
     env: () => ({ night: isNight(), fog: weatherKey === 'fog' }),
-    spawnNear: () => { const t = whaleTarget(); if (!t || t.k !== 'ship' || !krDeep(t.x, t.z)) return null; for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, r = 1200 + Math.random() * 1000, x = t.x + Math.sin(a) * r, z = t.z + Math.cos(a) * r; if (krDeep(x, z)) return { x, z }; } return null; },
+    spawnNear: () => { const t = whaleTarget(); if (!t || t.k !== 'ship' || !krDeep(t.x, t.z)) return null; for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, r = 2000 + Math.random() * 1200, x = t.x + Math.sin(a) * r, z = t.z + Math.cos(a) * r; if (krDeep(x, z)) return { x, z }; } return null; },
     emit: (k, d) => whaleEvent(Object.assign({ k }, d)),
   });
   function whaleEvent(d) {
@@ -17648,8 +17649,8 @@ window.__pgBoot = () => {
     switch (d.k) {
       case 'appear': if (Math.hypot(d.x - P.pos.x, d.z - P.pos.z) < 6000) toast(isNight() ? 'A long, low moan rolls across the dark water... something pale is rising out there.' : 'Out of the fog comes a long, low moan... something pale is rising.'); break;
       case 'hunt': if (!mine) break; GWH.told = {}; try { tutCard('THE GHOST WHALE', 'IT SINGS IN THE DARK', 3.4); } catch (e) {} toast('The Ghost Whale has found ye! Keep yer guns on it whenever it\'s near the surface.'); break;
-      case 'song': if (!(mine || Math.hypot(d.x - P.pos.x, d.z - P.pos.z) < 700)) break;
-        GWH.songT = 6; if (onShip || sailing || krSwimming()) hurtPlayer(6); for (let k = 0; k < 3; k++) setTimeout(() => puff(d.x, 6, d.z, { color: 0xbfe8ff, size: 30, life: 2.2, grow: 6, op: 0.35 }), k * 300);
+      case 'song': if (!(mine || Math.hypot(d.x - P.pos.x, d.z - P.pos.z) < 1200)) break;
+        GWH.songT = 6; if (onShip || sailing || krSwimming()) hurtPlayer(6); for (let k = 0; k < 3; k++) setTimeout(() => puff(d.x, 30, d.z, { color: 0xbfe8ff, size: 120, life: 2.6, grow: 5, op: 0.35 }), k * 300);
         try { SFX.horn(); } catch (e) {} toast('The whale\'s song fills the air: yer sails hang slack and the crew clutch their ears!'); break;
       case 'grab': if (!mine) break;
         if (ship && (onShip || sailing) && !ship.sinking) { GWH.held = 10; GWH.holdAt = { x: ship.x, z: ship.z }; SEACTL.shake = Math.max(SEACTL.shake, 1.2); SFX.crash({ x: ship.x, z: ship.z }); toast('The Ghost Whale rises beneath ye and takes yer ship in its jaws! Pour everything into it to make it let go!'); }
@@ -17659,7 +17660,7 @@ window.__pgBoot = () => {
       case 'slam': if (!mine) break;
         if (ship && (onShip || sailing) && !ship.sinking) { damageShip(ship, Math.max(20, ship.maxHp * 0.12)); ship.krJolt = 2.2; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.25; if (onShip && Math.random() < 0.5) hurtPlayer(12); }
         else hurtPlayer(30);
-        SFX.crash({ x: P.pos.x, z: P.pos.z }); for (let k = 0; k < 16; k++) wSplash(GWH.x + (Math.random() - 0.5) * 30, 1, GWH.z + (Math.random() - 0.5) * 30, true); toast('Its flukes come crashing down across yer deck!'); break;
+        SFX.crash({ x: P.pos.x, z: P.pos.z }); { const tp = whalePt(-34 * GWK); for (let k = 0; k < 24; k++) wSplash(tp.x + (Math.random() - 0.5) * 90, 1, tp.z + (Math.random() - 0.5) * 90, true); } toast('Its flukes come crashing down across yer deck!'); break;
       case 'fade': if (dc < 2000) toast('The whale fades to a ghost: yer shot passes right through it. Watch for where it comes back!'); break;
       case 'kill': if (dc < 2500) toast('The Ghost Whale gives a last, long moan... and rolls over.'); break;
       case 'leave': if (dc < 3000) toast(isNight() ? 'Dawn comes, and the Ghost Whale sinks away into the deep.' : 'The fog lifts, and the Ghost Whale sinks away into the deep.'); GWH.held = 0; break;
@@ -17668,8 +17669,8 @@ window.__pgBoot = () => {
   }
   function whaleReward() {
     STATE.whaleKills = (STATE.whaleKills || 0) + 1; save();
-    addGold(3000, 'The Ghost Whale'); addMat('amber', 3); addMat('pearl', 2); addMat('scale', 1); findRecipe(1, 'Swallowed long ago, in the whale\'s belly');
-    toast(`The Ghost Whale is laid to rest! Ye cut 3 lumps of ambergris from it, and find 2 pearls and a scale it had swallowed. (${STATE.whaleKills} laid to rest)`);
+    addGold(5000, 'The Ghost Whale'); addMat('amber', 4); addMat('pearl', 2); addMat('scale', 1); findRecipe(1, 'Swallowed long ago, in the whale\'s belly');
+    toast(`The Ghost Whale is laid to rest! Ye cut 4 lumps of ambergris from it, and find 2 pearls and a scale it had swallowed. (${STATE.whaleKills} laid to rest)`);
     try { SFX.fanfare(); } catch (e) {}
   }
   const whalePt = along => { const c = Math.cos(GWH.pitch); return { x: GWH.x + Math.sin(GWH.h) * along * c, y: GWH.y - Math.sin(GWH.pitch) * along, z: GWH.z + Math.cos(GWH.h) * along * c }; };
@@ -17680,16 +17681,20 @@ window.__pgBoot = () => {
     else GW_LOCAL.hurt('me', n);
     dmgNum(pos, GWH.fade > 0.5 ? 'passes through' : `${Math.round(n)}`, 'heavy'); puff(pos.x, pos.y, pos.z, { color: 0xcfe8ff, size: 3, life: 1.2, grow: 1.8, vy: 1, op: 0.75 });
   }
+  // how far a point is from the whale's spine (its body is about 7 × GWK thick around it, thinning to the tail)
+  function whaleSpine(x, y, z) {
+    const a = whalePt(22 * GWK), b = whalePt(-30 * GWK), abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, L2 = abx * abx + aby * aby + abz * abz;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (y - a.y) * aby + (z - a.z) * abz) / L2));
+    return { d: Math.hypot(x - (a.x + abx * t), y - (a.y + aby * t), z - (a.z + abz * t)), r: GWK * (t < 0.6 ? 7 : 7 - (t - 0.6) * 12), t };
+  }
   function whaleBallHit(x, y, z, dmg) {
-    if (!whaleOut() || GWH.y < -14) return false;
-    const a = whalePt(24), b = whalePt(-32), abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, L2 = abx * abx + aby * aby + abz * abz;
-    const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (y - a.y) * aby + (z - a.z) * abz) / L2)), d = Math.hypot(x - (a.x + abx * t), y - (a.y + aby * t), z - (a.z + abz * t));
-    if (d > 10) return false;
+    if (!whaleOut() || GWH.y < -14 * GWK) return false;
+    const w = whaleSpine(x, y, z); if (w.d > w.r + 2) return false;
     whaleHurt(dmg, { x, y: Math.max(y, 1), z }); return true;
   }
   function whaleSwordHit(sw) {
-    if (!whaleOut() || !['hold', 'rise', 'slam', 'sing'].includes(GWH.st)) return;
-    const hp = whalePt(16); if (Math.hypot(P.pos.x - hp.x, P.pos.z - hp.z) < sw.reach + 12 && Math.abs(P.pos.y - hp.y) < 14) whaleHurt(sw.dmg * 1.2, hp);
+    if (!whaleOut() || !['hold', 'rise', 'slam', 'sing', 'circle'].includes(GWH.st)) return;
+    const w = whaleSpine(P.pos.x, P.pos.y + 1, P.pos.z); if (w.d < w.r + sw.reach + 2) whaleHurt(sw.dmg * 1.2, { x: P.pos.x + Math.sin(P.facing) * 2, y: P.pos.y + 1.5, z: P.pos.z + Math.cos(P.facing) * 2 });
   }
   function updateWhale(dt, t) {
     let S;
@@ -17705,22 +17710,22 @@ window.__pgBoot = () => {
     if (!S || S.st === 'gone' || S.st === 'dead') { if (GWH.m) { GWH.m.G.visible = false; GWH.tag.style.display = 'none'; } GWH.st = S ? S.st : 'gone'; return; }
     if (!GWH.m) GWH.m = makeWhale();
     const camD = Math.hypot(S.x - camera.position.x, S.z - camera.position.z);
-    if (GWH.st === 'gone' || Math.hypot(S.x - GWH.x, S.z - GWH.z) > 300) { GWH.x = S.x; GWH.z = S.z; GWH.y = S.y; GWH.h = S.h; }
+    if (GWH.st === 'gone' || Math.hypot(S.x - GWH.x, S.z - GWH.z) > 300 * GWK) { GWH.x = S.x; GWH.z = S.z; GWH.y = S.y; GWH.h = S.h; }
     const k = Math.min(1, dt * 8);
     GWH.x += (S.x - GWH.x) * k; GWH.z += (S.z - GWH.z) * k; GWH.y += (S.y - GWH.y) * k; GWH.h += angDiff(GWH.h, S.h) * k; GWH.pitch += (S.pitch - GWH.pitch) * k; GWH.roll += (S.roll - GWH.roll) * k;
     GWH.open += (S.open - GWH.open) * k; GWH.fade += (S.fade - GWH.fade) * k; GWH.st = S.st; GWH.hp = S.hp; GWH.max = S.max;
-    if (S.st !== GWH.prev) { if (camD < 2500 && (S.st === 'rise' || S.st === 'slam')) { for (let q = 0; q < 20; q++) wSplash(GWH.x + (Math.random() - 0.5) * 30, 1, GWH.z + (Math.random() - 0.5) * 30, true); SFX.splash({ x: GWH.x, z: GWH.z }, true); } GWH.prev = S.st; }
+    if (S.st !== GWH.prev) { if (camD < 4000 && (S.st === 'rise' || S.st === 'slam')) { for (let q = 0; q < 30; q++) wSplash(GWH.x + (Math.random() - 0.5) * 60 * GWK, 1, GWH.z + (Math.random() - 0.5) * 60 * GWK, true); SFX.splash({ x: GWH.x, z: GWH.z }, true); } GWH.prev = S.st; }
     // draw it
     const C = GWH.m, G = C.G;
-    G.visible = !inInterior && !DUN.on && camD < 7000;
+    G.visible = !inInterior && !DUN.on && camD < 13000;
     G.position.set(GWH.x, GWH.y + waveHeight(GWH.x, GWH.z, t) * 0.3, GWH.z); G.rotation.set(0, 0, 0); G.rotateY(GWH.h); G.rotateX(GWH.pitch); G.rotateZ(GWH.roll);
     GWH.wt += dt * (S.st === 'hunt' ? 2.4 : 1.2);
     C.tail.rotation.x = Math.sin(GWH.wt) * 0.12; C.tail2.rotation.x = Math.sin(GWH.wt - 0.9) * 0.3; C.jaw.rotation.x = GWH.open * 0.6;
     const op = 0.85 * (1 - 0.8 * GWH.fade) * (S.st === 'dying' ? 1 : 1);
     for (const m of C.mats) m.opacity = op; C.eyeM.opacity = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * 2.4)) * (1 - GWH.fade * 0.7);
     for (const sp of C.mist) sp.material.opacity = 0.18 + 0.25 * GWH.fade;
-    if (camD < 2500 && GWH.y > -6 && Math.random() < dt * 0.4) { const p = whalePt(18); for (let q = 0; q < 6; q++) puff(p.x, 4 + q * 3, p.z, { color: 0xe8f4ff, size: 4 + q, life: 2, grow: 1.5, vy: 6, op: 0.5 }); }   // it blows
-    if (camD < 2400 && GWH.y > -16 && S.st !== 'dying' && !inInterior) { tmp2.set(GWH.x, GWH.y + 26, GWH.z).project(camera);
+    if (camD < 5000 && GWH.y > -6 * GWK && Math.random() < dt * 0.4) { const p = whalePt(18 * GWK); for (let q = 0; q < 8; q++) puff(p.x, GWH.y + 7 * GWK + q * 10, p.z, { color: 0xe8f4ff, size: 16 + q * 4, life: 2.6, grow: 1.5, vy: 14, op: 0.5 }); }   // it blows
+    if (camD < 4000 && GWH.y > -16 * GWK && S.st !== 'dying' && !inInterior) { tmp2.set(GWH.x, GWH.y + 12 * GWK, GWH.z).project(camera);
       if (tmp2.z < 1) { GWH.tag.style.display = 'block'; GWH.tag.style.transform = `translate(-50%,-100%) translate(${(tmp2.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp2.y * 0.5 + 0.5) * innerHeight}px)`; GWH.bar.style.width = Math.max(0, GWH.hp / GWH.max * 100) + '%'; } else GWH.tag.style.display = 'none'; }
     else GWH.tag.style.display = 'none';
   }
