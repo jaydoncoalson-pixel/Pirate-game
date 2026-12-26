@@ -1,15 +1,14 @@
-// Natural disasters: hurricanes that sweep across the sea, Smoke Peak erupting, maelstroms that drag ships in, and
-// waterspouts that wander and toss whatever they touch. A big one (hurricane or eruption) comes every 45-90 minutes, with
-// two minutes' warning; a smaller one (maelstrom or waterspouts) every 15-25 minutes, ahead of some captain under sail.
+// Natural disasters: vast hurricanes that sweep across the sea, Smoke Peak erupting, and waterspouts that wander and
+// toss whatever they touch. A big one (hurricane or eruption) comes every 45-90 minutes, with two minutes' warning;
+// waterspouts every 15-25 minutes, ahead of some captain under sail.
 // Online the server schedules them and every captain sees the same; offline the game does. Where a disaster is at any
 // moment follows from the event itself (its start, path and seed), so nothing needs streaming. The game does the rest.
 (function (root) {
   'use strict';
   const WARN = 120;
   const KINDS = {
-    hurricane: { dur: 15 * 60, R: 3200, eye: 350, wall: 1500, path: 26000 },   // crosses ~26 km in 15 minutes
+    hurricane: { dur: 20 * 60, R: 9000, eye: 900, wall: 4000, path: 54000 },   // 18 km across; crosses ~54 km in 20 minutes
     eruption: { dur: 9 * 60, R: 2600 },
-    maelstrom: { dur: 4 * 60, R: 420, core: 70 },
     spouts: { dur: 3.5 * 60, R: 1400, n: 3, hit: 32 },
   };
   const MAJOR = [45 * 60, 90 * 60], MINOR = [15 * 60, 25 * 60];
@@ -54,7 +53,7 @@
         const caps = captains().filter(c => c.sea);
         if (!caps.length) { nextMinor = T + 60; return; }   // nobody at sea to meet it: try again in a minute
         nextMinor = T + span(MINOR);
-        fire(rand() < 0.5 ? 'maelstrom' : 'spouts', 0, { near: caps[Math.floor(rand() * caps.length)] });
+        fire('spouts', 0, { near: caps[Math.floor(rand() * caps.length)] });
       }
     }
     return { tick, fire, now: () => T };

@@ -20,7 +20,7 @@ function createDisasters({ broadcast }) {
     if (!DC.KINDS[k]) return false;
     const sh = me && me.p && me.p.sh, near = sh && typeof sh.x === 'number' ? { near: { x: sh.x, z: sh.z, h: sh.h || 0 } } : null;
     // (a hurricane is sent already well on its way, its eye a couple of kilometres off and heading for ye)
-    if (k === 'hurricane' && near) near.shift = DC.KINDS.hurricane.dur * 0.42;
+    if (k === 'hurricane' && near) near.shift = DC.KINDS.hurricane.dur * (0.5 - (DC.KINDS.hurricane.R + 2500) / DC.KINDS.hurricane.path);
     return !!sched.fire(k, k === 'eruption' ? 20 : 0, near && k !== 'eruption' ? near : undefined);
   }
   return { tick, list, admin, _ACTIVE: ACTIVE };

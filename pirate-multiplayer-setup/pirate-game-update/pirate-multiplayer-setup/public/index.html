@@ -8170,7 +8170,7 @@ window.__pgBoot = () => {
     c = sec('The Ghost Whale' + (onServer ? ' (everyone on the server)' : ''));
     btn(c, 'Raise the Ghost Whale near my ship', () => { whaleAdmin(); closeUI(); });
     c = sec('Natural disasters' + (onServer ? ' (everyone on the server)' : ''));
-    [['Hurricane', 'hurricane'], ['Smoke Peak erupts', 'eruption'], ['Maelstrom', 'maelstrom'], ['Waterspouts', 'spouts']].forEach(([n, k]) => btn(c, n, () => { disAdminFire(k); closeUI(); }));
+    [['Hurricane', 'hurricane'], ['Smoke Peak erupts', 'eruption'], ['Waterspouts', 'spouts']].forEach(([n, k]) => btn(c, n, () => { disAdminFire(k); closeUI(); }));
     c = sec('Blackwater raid (everyone on the server)');
     btn(c, 'Start a raid', () => { if (window.__mpRaid && window.__mpEnv && window.__mpEnv()) { window.__mpRaid('start'); closeUI(); } else toast('Raids run on the server. Join one first.'); });
     btn(c, 'Start a veteran raid', () => { if (window.__mpRaid && window.__mpEnv && window.__mpEnv()) { window.__mpRaid('start2'); closeUI(); } else toast('Raids run on the server. Join one first.'); });
@@ -13310,10 +13310,10 @@ window.__pgBoot = () => {
     if (VOY.detour) { const E = VOY.enc.get(VOY.detour.id); if (!E || !autoRoute || !autoRoute.active) { if (!E) endDetour(); else VOY.detour = null; } }
   }
   // ===================== Natural disasters =====================
-  // Hurricanes, Smoke Peak erupting, maelstroms and waterspouts (the rules and the timetable are in disaster-core.js:
-  // online the server schedules them for everyone, offline yer own game does). Each is dangerous but survivable: a
-  // ship that heeds the warning (furls her sails in a hurricane, keeps clear of the volcano, crowds on sail out of a
-  // maelstrom, dodges the spouts) comes through; one that doesn't can go down.
+  // Hurricanes, Smoke Peak erupting and waterspouts (the rules and the timetable are in disaster-core.js: online the
+  // server schedules them for everyone, offline yer own game does). A hurricane is 18 km across and will very likely
+  // sink a ship that sails into it under full canvas; furled, a sound hull comes out the far side badly battered.
+  // Keep clear of the volcano; dodge the spouts.
   const DCORE = window.DisasterCore;
   const DIS = { list: new Map(), sky: 0, wave: 0, ash: 0, acc: 0, lavaAcc: 0, strikeT: 4, spoutCd: 0, told: new Set(), bombs: [], crater: null };
   const disNow = () => performance.now() / 1000;
@@ -13325,9 +13325,9 @@ window.__pgBoot = () => {
     const E = Object.assign({}, ev, { t0: disNow() - (ev.age || 0), objs: null }); DIS.list.set(ev.id, E);
     const me = disWhere(), age = ev.age || 0;
     if (E.k === 'hurricane') { const p = DCORE.eye(E, Math.max(0, age)), d = Math.hypot(p.x - me.x, p.z - me.z), mid = DCORE.eye(E, DCORE.KINDS.hurricane.dur / 2), cl = Math.hypot(mid.x - me.x, mid.z - me.z);
-      toast(`⚠ ${age < 0 ? 'A hurricane is forming' : 'A hurricane is raging'} ${(d / 1000).toFixed(0)} km ${disCompass(p.x - me.x, p.z - me.z)} of ye${cl < 6000 ? ', and its path runs right through these waters' : ''}! It's on the chart. Furl yer sails (S) to ride it out, or run from its path.`); try { SFX.horn(); } catch (e) {} }
+      toast(`⚠ ${age < 0 ? 'A hurricane is forming' : 'A hurricane is raging'} ${(d / 1000).toFixed(0)} km ${disCompass(p.x - me.x, p.z - me.z)} of ye${cl < 12000 ? ', and its path runs right through these waters' : ''}! It's on the chart: 18 km of wind that tears ships apart. Run from its path, or furl yer sails (S) and hope yer hull holds.`); try { SFX.horn(); } catch (e) {} }
     else if (E.k === 'eruption') { toast(`⚠ The ground shakes on Smoke Peak: the volcano ${age < 0 ? 'will erupt within two minutes' : 'is erupting'}! Keep clear of the island.`); try { SFX.horn(); } catch (e) {} }
-    else { const d = Math.hypot(E.x - me.x, E.z - me.z); if (d < 6000) toast(E.k === 'maelstrom' ? `⚠ A maelstrom opens ${(d / 1000).toFixed(1)} km ${disCompass(E.x - me.x, E.z - me.z)} of ye! Keep clear of its pull.` : `⚠ Waterspouts on the water ${(d / 1000).toFixed(1)} km ${disCompass(E.x - me.x, E.z - me.z)} of ye!`); }
+    else { const d = Math.hypot(E.x - me.x, E.z - me.z); if (d < 6000) toast(`⚠ Waterspouts on the water ${(d / 1000).toFixed(1)} km ${disCompass(E.x - me.x, E.z - me.z)} of ye!`); }
   }
   function disDrop(E) { if (E.objs) { for (const o of E.objs) { scene.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); }); } E.objs = null; } }
   function disDel(id) { const E = DIS.list.get(id); if (!E) return; disDrop(E); DIS.list.delete(id); }
@@ -13345,12 +13345,15 @@ window.__pgBoot = () => {
     const objs = [];
     if (E.k === 'hurricane') {   // banks of storm cloud wheeling in spiral arms round a clear eye, with a towering eyewall
       const K = DCORE.KINDS.hurricane, g = new THREE.Group(), R = DCORE.seeded(E.s), mat = c => new THREE.SpriteMaterial({ map: cloudTex, color: c, transparent: true, opacity: 0.93, depthWrite: false, fog: false });
-      for (let arm = 0; arm < 3; arm++) for (let i = 0; i < 24; i++) {
-        const u = i / 23, r = K.eye * 1.3 + u * (K.R * 1.05 - K.eye * 1.3), ang = arm * Math.PI * 2 / 3 + u * 3.6 + (R() - 0.5) * 0.25;
-        const sp = new THREE.Sprite(mat(R() < 0.5 ? 0x3a3f46 : 0x4c5259)), sz = 700 + r * 0.38 + R() * 300;
-        sp.scale.set(sz, sz * 0.55, 1); sp.position.set(Math.cos(ang) * r, 450 + R() * 550, Math.sin(ang) * r); g.add(sp);
+      for (let arm = 0; arm < 4; arm++) for (let i = 0; i < 34; i++) {
+        const u = i / 33, r = K.eye * 1.3 + u * (K.R * 1.05 - K.eye * 1.3), ang = arm * Math.PI / 2 + u * 3.8 + (R() - 0.5) * 0.25;
+        const sp = new THREE.Sprite(mat(R() < 0.5 ? 0x30353c : 0x444a52)), sz = 1400 + r * 0.32 + R() * 600;
+        sp.scale.set(sz, sz * 0.5, 1); sp.position.set(Math.cos(ang) * r, 700 + R() * 900, Math.sin(ang) * r); g.add(sp);
       }
-      for (let i = 0; i < 26; i++) { const ang = i / 26 * 6.28, sp = new THREE.Sprite(mat(0x2e3238)), sz = 650 + R() * 250; sp.scale.set(sz, sz * 1.3, 1); sp.position.set(Math.cos(ang) * K.eye * 1.7, 250 + (i % 3) * 380, Math.sin(ang) * K.eye * 1.7); g.add(sp); }
+      // a low, ragged scud of rain cloud under the arms, out to the edge
+      for (let i = 0; i < 40; i++) { const ang = R() * 6.28, r = K.eye * 2 + R() * (K.R - K.eye * 2), sp = new THREE.Sprite(mat(0x262a30)), sz = 900 + R() * 700; sp.scale.set(sz, sz * 0.35, 1); sp.position.set(Math.cos(ang) * r, 260 + R() * 200, Math.sin(ang) * r); g.add(sp); }
+      // the eyewall: a towering ring of cloud round the clear eye
+      for (let i = 0; i < 40; i++) { const ang = i / 40 * 6.28, sp = new THREE.Sprite(mat(i % 2 ? 0x2a2e34 : 0x363b42)), sz = 1100 + R() * 400; sp.scale.set(sz, sz * 1.4, 1); sp.position.set(Math.cos(ang) * K.eye * 1.6, 350 + (i % 4) * 520, Math.sin(ang) * K.eye * 1.6); g.add(sp); }
       g.userData.spin = [g]; objs.push(g);
     } else if (E.k === 'eruption') {
       const C = DIS.crater, g = new THREE.Group(); g.position.set(C.x, C.y, C.z);
@@ -13370,24 +13373,61 @@ window.__pgBoot = () => {
         const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 3, 3.2, 6, false), m = new THREE.Mesh(geo, lavaM); m.frustumCulled = false;
         geo.setDrawRange(0, 0); scene.add(m); objs.push(m); E.flows.push({ m, pts, n: geo.index.count });
       }
-    } else if (E.k === 'maelstrom') {
-      const K = DCORE.KINDS.maelstrom, g = new THREE.Group();
-      const disk = new THREE.Mesh(new THREE.CircleGeometry(K.R, 64), new THREE.MeshBasicMaterial({ map: disSwirlTex(), color: 0xe8f8ff, transparent: true, opacity: 0.9, depthWrite: false }));
-      disk.rotation.x = -Math.PI / 2; disk.position.y = 2.2; g.add(disk);
-      const hole = new THREE.Mesh(new THREE.CircleGeometry(K.core * 1.3, 32), new THREE.MeshBasicMaterial({ color: 0x062030, transparent: true, opacity: 0.92, depthWrite: false })); hole.rotation.x = -Math.PI / 2; hole.position.y = 2.35; g.add(hole);
-      const pit = new THREE.Mesh(new THREE.ConeGeometry(K.core * 1.6, 60, 32, 1, true), new THREE.MeshLambertMaterial({ color: 0x0a2a3a, side: THREE.DoubleSide })); pit.rotation.x = Math.PI; pit.position.y = -28; g.add(pit);
-      const lip = new THREE.Mesh(new THREE.RingGeometry(K.core * 1.2, K.core * 1.9, 48), new THREE.MeshBasicMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); lip.rotation.x = -Math.PI / 2; lip.position.y = 2.4; g.add(lip);
-      g.position.set(E.x, 0, E.z); g.userData.spin = [disk]; objs.push(g);
     } else {
       const K = DCORE.KINDS.spouts; E.cols = [];
-      for (let i = 0; i < K.n; i++) {
-        const tex = disStripeTex().clone(); tex.needsUpdate = true; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 6);
-        const c = new THREE.Mesh(new THREE.CylinderGeometry(55, 12, 520, 20, 1, true), new THREE.MeshLambertMaterial({ map: tex, color: 0xcfd6dc, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false, fog: false }));
-        c.position.y = 258; const g = new THREE.Group(); g.add(c); g.userData.spin = [c]; objs.push(g); E.cols.push(g);
-      }
+      for (let i = 0; i < K.n; i++) { const g = makeSpout(DCORE.seeded(E.s + i * 31)); objs.push(g); E.cols.push(g); }
     }
     for (const o of objs) if (!o.parent) scene.add(o);
     E.objs = objs;
+  }
+  // A waterspout: a slender, twisting rope of spray hanging from a dark wall cloud, flaring out where it meets the
+  // cloud, with a boiling skirt of spray where it touches the sea. The funnel bends and sways; its streaks spiral upward.
+  const disSpoutTex = (() => { let t = null; return () => t || (t = canvasTex(128, 256, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = 'rgba(220,228,234,0.28)'; c.fillRect(0, 0, w, h);
+    for (let k = 0; k < 60; k++) { const x0 = Math.random() * w, a = 0.3 + Math.random() * 0.2, wd = 1 + Math.random() * 4, al = 0.1 + Math.random() * 0.35;
+      c.strokeStyle = `rgba(235,242,246,${al})`; c.lineWidth = wd; for (const o of [-w, 0, w]) { c.beginPath(); c.moveTo(x0 + o, h); c.lineTo(x0 + o + h * a, 0); c.stroke(); } }
+    const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); })); })();
+  const SPOUT_H = 620, SPOUT_RINGS = 36, SPOUT_SEG = 28;
+  function spoutGeo() {   // a tube up a spine; the spine is bent every frame by animSpout
+    const pos = [], uv = [], idx = [];
+    for (let j = 0; j <= SPOUT_RINGS; j++) for (let i = 0; i <= SPOUT_SEG; i++) { pos.push(0, 0, 0); uv.push(i / SPOUT_SEG, j / SPOUT_RINGS); }
+    for (let j = 0; j < SPOUT_RINGS; j++) for (let i = 0; i < SPOUT_SEG; i++) { const a = j * (SPOUT_SEG + 1) + i, b = a + SPOUT_SEG + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); return geo;
+  }
+  function makeSpout(R) {
+    const g = new THREE.Group(), tex = disSpoutTex().clone(); tex.needsUpdate = true; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 3);
+    tex.repeat.set(3, 2); const tex2 = tex.clone(); tex2.needsUpdate = true; tex2.repeat.set(4, 4);
+    const outer = new THREE.Mesh(spoutGeo(), new THREE.MeshBasicMaterial({ map: tex, color: 0xc4ccd2, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+    const core = new THREE.Mesh(spoutGeo(), new THREE.MeshBasicMaterial({ map: tex2, color: 0x8a96a0, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+    outer.frustumCulled = core.frustumCulled = false; core.renderOrder = 1; outer.renderOrder = 2; g.add(core, outer);
+    // the wall cloud it hangs from
+    const cloud = []; for (let k = 0; k < 14; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: k < 5 ? 0x2c3036 : 0x40464e, transparent: true, opacity: 0.95, depthWrite: false, fog: false })); const a = R() * 6.28, r = k < 5 ? R() * 50 : 90 + R() * 260, sz = k < 5 ? 190 + R() * 60 : 260 + R() * 260; sp.scale.set(sz, sz * 0.45, 1); sp.userData.y0 = k < 5 ? 25 + R() * 15 : 70 + R() * 50; sp.renderOrder = k < 5 ? 3 : 0; sp.position.set(Math.cos(a) * r, SPOUT_H + sp.userData.y0, Math.sin(a) * r); g.add(sp); cloud.push(sp); }
+    // the spray skirt boiling round its foot
+    const skirt = []; for (let k = 0; k < 12; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xf2f6f8, transparent: true, opacity: 0.7, depthWrite: false, fog: false })); sp.userData.a = k / 12 * 6.28; sp.userData.r = 35 + R() * 55; sp.renderOrder = 3; sp.userData.ph = R() * 6.28; g.add(sp); skirt.push(sp); }
+    g.userData = { outer, core, cloud, skirt, ph: R() * 6.28, lean: (R() - 0.5) * 0.6, spin: [] };
+    return g;
+  }
+  function animSpout(g, f, t, dt) {
+    const U = g.userData, ph = U.ph, f2 = Math.max(0.05, f);
+    // the spine: rising from the sea, bowed and sinuous, swaying; its top drifts with the cloud
+    for (const [m, rk] of [[U.outer, 1], [U.core, 0.55]]) {
+      const P = m.geometry.attributes.position.array; let n = 0;
+      for (let j = 0; j <= SPOUT_RINGS; j++) {
+        const u = j / SPOUT_RINGS, y = u * SPOUT_H * f2;
+        const bend = Math.sin(u * Math.PI) * (60 + 30 * Math.sin(t * 0.4 + ph)), wig = Math.sin(u * 9 - t * 2.2 + ph) * 6 * Math.sin(u * Math.PI);
+        const cx = Math.cos(ph + t * 0.15) * bend + wig + U.lean * u * 120, cz = Math.sin(ph + t * 0.15) * bend + Math.cos(u * 7 - t * 1.7 + ph) * 5 * Math.sin(u * Math.PI);
+        // thin rope for most of its height, a skirt at the foot, a wide funnel flaring into the cloud
+        const r = rk * (8 + 20 * Math.exp(-u * 30) + Math.pow(u, 3.2) * 75 + Math.sin(u * 23 - t * 3 + ph) * 1.4) * (0.4 + 0.6 * f2);
+        for (let i = 0; i <= SPOUT_SEG; i++) { const a = i / SPOUT_SEG * Math.PI * 2; P[n++] = cx + Math.cos(a) * r; P[n++] = y; P[n++] = cz + Math.sin(a) * r; }
+      }
+      m.geometry.attributes.position.needsUpdate = true;
+      m.material.map.offset.x -= dt * (rk === 1 ? 0.35 : 0.6); m.material.map.offset.y -= dt * (rk === 1 ? 0.5 : 0.8);   // streaks spiralling up
+      m.material.opacity = (rk === 1 ? 0.8 : 0.85) * Math.min(1, f * 2);
+    }
+    for (const sp of U.cloud) { sp.material.opacity = 0.95 * Math.min(1, f * 1.5); sp.position.y = Math.max(60, SPOUT_H * f2 + sp.userData.y0); }
+    for (const sp of U.skirt) { const u = sp.userData; u.a += dt * 1.3; const r = u.r * (0.6 + 0.4 * f2), s = (80 + 35 * Math.sin(t * 2 + u.ph)) * f2;
+      sp.position.set(Math.cos(u.a) * r, 8 + 10 * Math.sin(t * 1.6 + u.ph), Math.sin(u.a) * r); sp.scale.set(s * 1.4, s, 1); sp.material.opacity = 0.65 * Math.min(1, f * 2); }
   }
   function findCrater() {
     const I = ISLANDS.find(i => i.name === 'Smoke Peak'); if (!I) return null;
@@ -13415,21 +13455,31 @@ window.__pgBoot = () => {
       if (E.k === 'hurricane') {
         const p = DCORE.eye(E, age); E.px = p.x; E.pz = p.z;
         const d = Math.hypot(p.x - me.x, p.z - me.z);
-        if (on && d < 30000 && !E.objs) disBuild(E); else if ((!on || d > 34000) && E.objs) disDrop(E);
-        if (E.objs) { const g = E.objs[0]; g.position.set(p.x, 0, p.z); g.rotation.y += dt * 0.03; }
+        if (on && d < 26000 && !E.objs) disBuild(E); else if ((!on || d > 30000) && E.objs) disDrop(E);
+        if (E.objs) { const g = E.objs[0]; g.position.set(p.x, 0, p.z); g.rotation.y += dt * 0.02; }
         if (!on) continue;
         const wallK = d < K.eye ? 0 : d < K.wall ? 1 : Math.max(0, 1 - (d - K.wall) / (K.R - K.wall));
         sky = Math.max(sky, f * (d < K.eye ? 0.35 : disSmooth(K.R * 1.7, K.R, d))); wave = Math.max(wave, f * wallK);
         if (wallK > 0.05 && aboard) {
-          const ux = (me.x - p.x) / (d || 1), uz = (me.z - p.z) / (d || 1), w = 9 * wallK * f;   // the wind wheels round the eye, and in towards it
-          disPush((-uz - ux * 0.3) * w, (ux - uz * 0.3) * w, dt);
-          const sails = (ship.sailSet || 0) > 0.5;
-          disShipHurt((0.25 + 0.95 * wallK) * (sails ? 1.5 : 0.55) * f * dt);
-          tellOnce(E, 'wall', `The hurricane is on ye! Furl the sails (S) and hold her steady: full sail in this wind tears the rigging and the hull.`);
-          if ((DIS.strikeT -= dt) <= 0) { DIS.strikeT = 6 + Math.random() * 8;
-            if (Math.random() < 0.45 * wallK) { strikeAt(ship.x, ship.z); damageShip(ship, 18 + Math.floor(Math.random() * 10)); if ((onShip || sailing) && Math.random() < 0.4) hurtPlayer(8); tellOnce(E, 'bolt', 'Lightning strikes yer ship!'); }
-            else { const a = Math.random() * 6.28, r = 150 + Math.random() * 600; strikeAt(me.x + Math.cos(a) * r, me.z + Math.sin(a) * r); } }
-          if (Math.random() < dt * 0.25 * wallK) { ship.krJolt = Math.max(ship.krJolt || 0, 1.2); ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.12; }
+          // the wind wheels round the eye and drags ye in towards it; the hull is worn down by the sea, a share of her
+          // strength every second (furled: a sound ship comes out the far side half wrecked; under full sail, she won't)
+          const ux = (me.x - p.x) / (d || 1), uz = (me.z - p.z) / (d || 1), w = 17 * wallK * f;
+          disPush((-uz - ux * 0.45) * w, (ux - uz * 0.45) * w, dt);
+          const sails = (ship.sailSet || 0) > 0.5, mh = ship.maxHp || 300;
+          disShipHurt(mh * (0.0002 + 0.0011 * wallK) * (sails ? 2.6 : 1) * f * dt);   // (furled, a whole crossing costs her ~35% from this; ~80% with the lightning and the waves)
+          tellOnce(E, 'wall', `The hurricane is on ye! Furl the sails (S) NOW and run for the edge: in this wind full canvas will tear her apart.`);
+          if (sails && wallK > 0.4 && Math.random() < dt * 0.05) { ship.sailTarget = 0; ship.sailSet = 0.2; damageShip(ship, Math.round(mh * 0.05)); toast('A gust rips yer sails to rags! The yards come crashing down!'); }
+          if ((DIS.strikeT -= dt) <= 0) { DIS.strikeT = 3 + Math.random() * 5;
+            if (Math.random() < 0.2 * wallK) { strikeAt(ship.x, ship.z); damageShip(ship, Math.round(mh * 0.025 + 4)); if ((onShip || sailing) && Math.random() < 0.5) hurtPlayer(14); tellOnce(E, 'bolt', 'Lightning strikes yer ship!'); }
+            else { for (let q = 0; q < 2; q++) { const a = Math.random() * 6.28, r = 100 + Math.random() * 700; strikeAt(me.x + Math.cos(a) * r, me.z + Math.sin(a) * r); } } }
+          // rogue waves out of the murk: a great green wall breaks over the deck
+          if (Math.random() < dt * 0.012 * wallK) { damageShip(ship, Math.round(mh * 0.06)); ship.krJolt = 3; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.4; SEACTL.shake = Math.max(SEACTL.shake, 1.4); for (let q = 0; q < 20; q++) wSplash(ship.x + (Math.random() - 0.5) * 60, 2, ship.z + (Math.random() - 0.5) * 60, true);
+            if (onShip && !sailing) { hurtPlayer(22); toast('A rogue wave breaks over the deck and hurls ye against the rail!'); } else { if (sailing) hurtPlayer(8); toast('A rogue wave crashes over the bow! She shudders from stem to stern.'); } }
+          if (Math.random() < dt * 0.4 * wallK) { ship.krJolt = Math.max(ship.krJolt || 0, 1.4); ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.16; }
+          if ((onShip || sailing) && Math.random() < dt * 0.06 * wallK) { hurtPlayer(6); tellOnce(E, 'debris', 'Splintered spars and loose rigging whip across the deck!'); }
+        } else if (wallK > 0.3 && onFoot && !inInterior) {   // ashore it's flying debris: get indoors
+          if (Math.random() < dt * 0.12 * wallK) { hurtPlayer(8); toast('Flying debris strikes ye! Get inside!'); }
+          if ((DIS.strikeT -= dt) <= 0) { DIS.strikeT = 4 + Math.random() * 6; const a = Math.random() * 6.28, r = 60 + Math.random() * 500; strikeAt(P.pos.x + Math.cos(a) * r, P.pos.z + Math.sin(a) * r); }
         } else if (d < K.eye && aboard) tellOnce(E, 'eye', 'Ye\'re in the eye of the hurricane. Blue sky, still water... and the other wall is coming.');
       } else if (E.k === 'eruption') {
         if (!DIS.crater) DIS.crater = findCrater(); const C = DIS.crater; if (!C) continue;
@@ -13456,22 +13506,12 @@ window.__pgBoot = () => {
         // lava underfoot burns
         if (onFoot && E.flows) { let hot = false; for (const F of E.flows) { const n = Math.floor(F.pts.length * Math.min(1, age / 150)); for (let i = 0; i < n && !hot; i++) if (Math.hypot(F.pts[i].x - P.pos.x, F.pts[i].z - P.pos.z) < 5) hot = true; }
           if (hot) { DIS.lavaAcc += 18 * dt; if (DIS.lavaAcc >= 1) { const k = Math.floor(DIS.lavaAcc); DIS.lavaAcc -= k; hurtPlayer(k); } tellOnce(E, 'lava', 'Lava! Get off it!'); } }
-      } else if (E.k === 'maelstrom') {
-        const d = Math.hypot(E.x - me.x, E.z - me.z);
-        if (!E.objs && d < 6000) disBuild(E); else if (E.objs && d > 7000) disDrop(E);
-        if (E.objs) { const g = E.objs[0]; g.position.y = 0; g.scale.setScalar(Math.max(0.05, f)); for (const s of g.userData.spin) s.rotation.z += dt * 0.6; if (d < 2000 && Math.random() < dt * 6) { const a = Math.random() * 6.28, r = K.core * 2 + Math.random() * (K.R - K.core * 2); puff(E.x + Math.cos(a) * r, 1, E.z + Math.sin(a) * r, { color: 0xffffff, size: 3, life: 1.2, grow: 1, vx: -Math.sin(a) * 6, vz: Math.cos(a) * 6, op: 0.7 }); } }
-        if (d < K.R && f > 0.1) {
-          const k = 1 - d / K.R, ux = (E.x - me.x) / (d || 1), uz = (E.z - me.z) / (d || 1), pull = 9 * Math.pow(k, 0.7) * f, swirl = 12 * k * f;
-          if (aboard) { disPush(ux * pull - uz * swirl, uz * pull + ux * swirl, dt); ship.heading += dt * 0.35 * k * f; tellOnce(E, 'in', 'The maelstrom has ye! Crowd on all sail (W) and steer out of its pull!');
-            if (d < K.core) { disShipHurt(8 * dt); tellOnce(E, 'core', 'Ye\'re in the throat of the maelstrom! She\'s breaking up!'); } }
-          else if (onFoot && (krSwimming() || heightAt(P.pos.x, P.pos.z) < -1)) { P.pos.x += (ux * pull - uz * swirl) * 0.6 * dt; P.pos.z += (uz * pull + ux * swirl) * 0.6 * dt; if (d < K.core) { DIS.lavaAcc += 6 * dt; if (DIS.lavaAcc >= 1) { const n = Math.floor(DIS.lavaAcc); DIS.lavaAcc -= n; hurtPlayer(n); } } }
-        }
       } else {   // waterspouts
         const d = Math.hypot(E.x - me.x, E.z - me.z);
         if (!E.objs && d < 7000) disBuild(E); else if (E.objs && d > 8000) disDrop(E);
         for (let i = 0; i < K.n; i++) {
           const p = DCORE.spout(E, i, Math.max(0, age));
-          if (E.cols) { const g = E.cols[i]; g.position.set(p.x, 0, p.z); g.scale.set(Math.max(0.05, f), Math.max(0.05, f), Math.max(0.05, f)); g.userData.spin[0].rotation.y += dt * 1.6; if (Math.hypot(p.x - me.x, p.z - me.z) < 2500 && Math.random() < dt * 5 * f) puff(p.x + (Math.random() - 0.5) * 30, 2, p.z + (Math.random() - 0.5) * 30, { color: 0xffffff, size: 6, life: 1.4, grow: 1.5, vy: 6, op: 0.6 }); }
+          if (E.cols) { const g = E.cols[i]; g.position.set(p.x, 0, p.z); animSpout(g, f, t, dt); if (Math.hypot(p.x - me.x, p.z - me.z) < 2500 && Math.random() < dt * 8 * f) { const a = Math.random() * 6.28, r = 25 + Math.random() * 35; puff(p.x + Math.cos(a) * r, 2, p.z + Math.sin(a) * r, { color: 0xffffff, size: 8 + Math.random() * 8, life: 1.6, grow: 1.8, vx: -Math.sin(a) * 22, vz: Math.cos(a) * 22, vy: 10 + Math.random() * 10, op: 0.6 }); } }
           if (f < 0.3 || DIS.spoutCd > 0) continue;
           if (aboard && Math.hypot(p.x - ship.x, p.z - ship.z) < K.hit + ship.T.B * 0.5) {
             DIS.spoutCd = 5; damageShip(ship, 22); ship.krJolt = 2.2; ship.krRz = (ship.krRz || 0) + (Math.random() < 0.5 ? -1 : 1) * 0.35;
@@ -13496,7 +13536,7 @@ window.__pgBoot = () => {
     }
     DIS.sky = sky; DIS.wave = wave; DIS.ash = ash;
   }
-  // the chart: the hurricane, where it's bound and how far its winds reach; the volcano; the maelstrom; the spouts
+  // the chart: the hurricane, where it's bound and how far its winds reach; the volcano; the spouts
   function drawDisasters(ctx, S, big) {
     for (const E of DIS.list.values()) {
       const K = DCORE.KINDS[E.k], age = disNow() - E.t0, rad = (x, z, r) => { const [a] = S(x, z), [b] = S(x + r, z); return Math.max(4, Math.abs(b - a)); };
@@ -13510,15 +13550,14 @@ window.__pgBoot = () => {
         const C = DIS.crater || findCrater(); if (!C) continue; DIS.crater = C; const [x, y] = S(C.x, C.z), r = rad(C.x, C.z, K.R);
         ctx.strokeStyle = age < 0 ? 'rgba(255,170,60,.9)' : '#ff4a1a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
         if (big) { ctx.font = 'bold 12px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd0a0'; ctx.fillText(age < 0 ? `Eruption (in ${Math.ceil(-age)} s)` : 'Erupting!', x, y - r - 6); }
-      } else if (E.k === 'maelstrom') { const [x, y] = S(E.x, E.z), r = rad(E.x, E.z, K.R); ctx.strokeStyle = '#7ad0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r, age, age + 5); ctx.stroke(); if (big) { ctx.font = 'italic 11px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#d8f0ff'; ctx.fillText('Maelstrom', x, y - r - 4); } }
-      else { for (let i = 0; i < K.n; i++) { const p = DCORE.spout(E, i, Math.max(0, age)), [x, y] = S(p.x, p.z); ctx.fillStyle = '#e8eef4'; ctx.beginPath(); ctx.arc(x, y, big ? 4 : 2.5, 0, 7); ctx.fill(); } if (big) { const [x, y] = S(E.x, E.z); ctx.font = 'italic 11px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8eef4'; ctx.fillText('Waterspouts', x, y); } }
+      } else { for (let i = 0; i < K.n; i++) { const p = DCORE.spout(E, i, Math.max(0, age)), [x, y] = S(p.x, p.z); ctx.fillStyle = '#e8eef4'; ctx.beginPath(); ctx.arc(x, y, big ? 4 : 2.5, 0, 7); ctx.fill(); } if (big) { const [x, y] = S(E.x, E.z); ctx.font = 'italic 11px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8eef4'; ctx.fillText('Waterspouts', x, y); } }
     }
   }
   // admin: one now
   function disAdminFire(k) {
     if (window.__mpDis && voyOnline()) { window.__mpDis(k); return; }
     const near = ship ? { x: ship.x, z: ship.z, h: ship.heading } : { x: P.pos.x, z: P.pos.z, h: 0 };
-    DIS.sched.fire(k, k === 'eruption' ? 20 : 0, k === 'eruption' ? undefined : { near, shift: k === 'hurricane' ? DCORE.KINDS.hurricane.dur * 0.42 : 0 });
+    DIS.sched.fire(k, k === 'eruption' ? 20 : 0, k === 'eruption' ? undefined : { near, shift: k === 'hurricane' ? DCORE.KINDS.hurricane.dur * (0.5 - (DCORE.KINDS.hurricane.R + 2500) / DCORE.KINDS.hurricane.path) : 0 });
   }
   // the chart: things spotted at sea, treasure maps' X, where yer passengers are bound
   function drawVoyage(ctx, S, big) {
